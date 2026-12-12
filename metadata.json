@@ -1,0 +1,8 @@
+{
+  "name": "PDF Reader Pro",
+  "description": "PDF reader, editor, and teaching presentation app with Teacher Class Mode, highlights, annotations, and PDF tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

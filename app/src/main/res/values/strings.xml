@@ -1,0 +1,1832 @@
+<resources>
+    <string name="app_name">PDF Reader Pro</string>
+    <string name="hello_blank_fragment">Hello blank fragment</string>
+
+
+    <string name="intro_title_1">Explore PDFs Seamlessly</string>
+    <string name="intro_sub_title_1">Dive into the world of PDFs with effortless reading</string>
+
+    <string name="intro_title_2">Your PDF Collection</string>
+    <string name="intro_sub_title_2">Efficiently locate and access any PDF you want</string>
+
+    <string name="intro_title_3">Tailor Your PDF Experience</string>
+    <string name="intro_sub_title_3">Customize, search, and explore advanced PDF features.</string>
+
+    <string name="greeting_with_emoji">%1$s %2$s</string>
+
+    <string name="let_s_start">Let\'s Start</string>
+
+    <string name="permission_normal_title">Let’s Get those PDFs</string>
+    <string name="permission_allowed_title">We\'re all set</string>
+    <string name="permission_error_title">Some Error Occurred</string>
+
+    <string name="permission_normal_sub_title">Allow storage access, and we will allow you to access, search and filter as you want and many more.</string>
+    <string name="permission_allowed_sub_title">Let’s Jump into the app</string>
+    <string name="permission_error_sub_title">We couldn\'t get the permission properly. May be something went wrong.</string>
+
+
+    <string name="permission_below_11_normal_description">Please click Allow button in the next dialog.</string>
+    <string name="permission_above_11_normal_description">Please turn on the Switch in the next Page</string>
+
+    <string name="permission_error_description">Please turn on the Switch in the next Page</string>
+
+
+    <string name="allow_access">Allow Access</string>
+    <string name="lets_go">Let\'s Go</string>
+    <string name="try_again">Try Again</string>
+
+    <string name="app_settings">App Settings</string>
+    <string name="how_to_allow_access">How To Allow Access</string>
+
+    <string name="settings">Settings</string>
+    <string name="search_pdf">Search PDF</string>
+    <string name="overview">PDF Overview</string>
+    <string name="no_file_image">No File Image</string>
+    <string name="sorry_no_file">Sorry! We couldn’t find any PDF in your device.</string>
+    <string name="option_menu">Option Menu</string>
+    <string name="files">Files</string>
+    <string name="folders">Folders</string>
+    <string name="sort_by">Sort By</string>
+    <string name="date">Date</string>
+    <string name="name">Name</string>
+    <string name="size">Size</string>
+    <string name="info">Info</string>
+    <string name="share">Share</string>
+    <string name="rename">Rename</string>
+    <string name="add_to_favorite">Add to Favorite</string>
+    <string name="remove_from_recent">Remove from Recent</string>
+    <string name="delete">Delete</string>
+    <string name="do_you_want_to_delete_this_file">Do you want to Delete this file?</string>
+    <string name="cancel">Cancel</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="size_t">Size:</string>
+    <string name="last_modified_t">Last Modified:</string>
+    <string name="pages_t">Pages:</string>
+    <string name="path_t">Path:</string>
+    <string name="enter_file_name">Enter File Name</string>
+    <string name="total_size">Total Size</string>
+    <string name="no_pdf_found_by_that_name">No PDF found by that name</string>
+    <string name="back_press">BackPress</string>
+    <string name="rotate">Rotate</string>
+    <string name="dark_mode">Dark Mode</string>
+    <string name="brightness">Brightness</string>
+    <string name="jump_to_page">Jump to Page</string>
+    <string name="scroll_orient">Scroll Orientation</string>
+    <string name="jump">Jump</string>
+    <string name="enter_page_number">Enter Page Number</string>
+    <string name="remove">Remove</string>
+
+    <!-- Common Actions -->
+    <string name="done">Done</string>
+    <string name="save">Save</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="open">Open</string>
+    <string name="open_with">Open With</string>
+    <string name="open_in_app">Open in App</string>
+    <string name="clear_all">Clear All</string>
+    <string name="show_all">Show All</string>
+    <string name="show_less">Show Less</string>
+    <string name="select_all">Select All</string>
+    <string name="deselect_all">Deselect All</string>
+    <string name="merge">Merge</string>
+    <string name="download">Download</string>
+    <string name="update">Update</string>
+    <string name="skip">Skip</string>
+    <string name="continue_text">Continue</string>
+    <string name="confirm">Confirm</string>
+    <string name="apply">Apply</string>
+    <string name="reset">Reset</string>
+    <string name="preview">Preview</string>
+    <string name="change_file">Change File</string>
+    <string name="add_files">Add Files</string>
+    <string name="select_file">Select File</string>
+    <string name="select_pdf">Select PDF</string>
+    <string name="select_images">Select Images</string>
+
+    <!-- Sort Options -->
+    <string name="sort_files">Sort Files</string>
+    <string name="sort_folders">Sort Folders</string>
+    <string name="choose_sort_pdfs">Choose how to organize your PDFs</string>
+    <string name="choose_sort_folders">Choose how to organize folders</string>
+    <string name="sort_desc_name">Sort by file name</string>
+    <string name="sort_desc_date">Sort by last modified time</string>
+    <string name="sort_desc_size">Sort by storage size</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_largest">Largest</string>
+    <string name="sort_smallest">Smallest</string>
+    <string name="folder_sort_desc_name">Sort by folder name</string>
+    <string name="folder_sort_title_count">PDF Count</string>
+    <string name="folder_sort_desc_count">Sort by number of PDFs</string>
+    <string name="sort_most">Most</string>
+    <string name="sort_least">Least</string>
+    <string name="sort_by_name">By Name</string>
+    <string name="sort_by_date">By Date</string>
+    <string name="sort_by_size">By Size</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
+
+    <!-- Home Screen -->
+    <string name="good_morning">Good morning</string>
+    <string name="good_afternoon">Good afternoon</string>
+    <string name="good_evening">Good evening</string>
+    <string name="welcome_to_library">Welcome to your PDF library</string>
+    <string name="all_files">All Files</string>
+    <string name="favorites">Favorites</string>
+    <string name="recent">Recent</string>
+    <string name="no_files">No files</string>
+    <string name="no_favorites">No favorites yet</string>
+    <string name="no_recent">No recent files</string>
+    <string name="add_favorites_hint">Add PDFs to favorites to see them here</string>
+    <string name="open_pdf_hint">Open some PDFs to see them here</string>
+    <string name="delete_warning">This action cannot be undone. The files will be permanently deleted from your device.</string>
+
+    <!-- Folders Screen -->
+    <string name="all_folders">All Folders</string>
+    <string name="search_folders">Search folders…</string>
+    <string name="search_folders_hint">Search folders...</string>
+    <string name="no_folders_found">No folders found</string>
+    <string name="try_different_search">Try a different search term</string>
+    <string name="folder_count">%d folders</string>
+    <string name="file_count">%d files</string>
+    <string name="pdfs">PDFs</string>
+    <string name="search_folders_desc">Search folders</string>
+    <string name="sort_folders_desc">Sort folders</string>
+    <string name="clear_search">Clear search</string>
+    <string name="close_search">Close search</string>
+
+    <!-- Search Screen -->
+    <string name="search_your_pdfs">Search your PDFs…</string>
+    <string name="search_your_pdfs_hint">Search your PDFs...</string>
+    <string name="recent_searches">Recent Searches</string>
+    <string name="search_tips">Search Tips</string>
+    <string name="results_for">Results for \"%s\"</string>
+    <string name="no_results">No results found</string>
+    <string name="clear">Clear</string>
+    <string name="show_all_count">Show All (%d)</string>
+    <string name="file_found">%d file found</string>
+    <string name="files_found">%d files found</string>
+    <string name="options">Options</string>
+    <string name="tip_search_filename_title">Search by filename</string>
+    <string name="tip_search_filename_desc">Type part of the PDF name to find it quickly</string>
+    <string name="tip_search_folder_title">Search by folder</string>
+    <string name="tip_search_folder_desc">Enter a folder name to find all PDFs in it</string>
+    <string name="tip_partial_matches_title">Partial matches work</string>
+    <string name="tip_partial_matches_desc">You don\'t need the exact name - try shorter words</string>
+
+    <!-- File Info -->
+    <string name="file_information">File Information</string>
+    <string name="file_name">File Name</string>
+    <string name="file_path">File Path</string>
+    <string name="file_size">File Size</string>
+    <string name="page_count">Page Count</string>
+    <string name="last_modified">Last Modified</string>
+    <string name="created">Created</string>
+
+    <!-- Delete Confirmation -->
+    <string name="delete_file">Delete File</string>
+    <string name="delete_files">Delete Files</string>
+    <string name="action_cannot_be_undone">This action cannot be undone</string>
+    <string name="confirm_delete_file">Are you sure you want to permanently delete this file?</string>
+    <string name="confirm_delete_files">Are you sure you want to permanently delete these files?</string>
+
+    <!-- Rename -->
+    <string name="rename_file">Rename File</string>
+    <string name="new_name">New Name</string>
+
+    <!-- Stats -->
+    <string name="library_statistics">Library Statistics</string>
+    <string name="total_files">Total Files</string>
+    <string name="favorite_files">Favorite Files</string>
+    <string name="recent_files">Recent Files</string>
+
+    <!-- Settings Screen -->
+    <string name="appearance">Appearance</string>
+    <string name="reader">Reader</string>
+    <string name="updates">Updates</string>
+    <string name="about">About</string>
+    <string name="theme">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_system">System</string>
+    <string name="dynamic_colors">Dynamic Colors</string>
+    <string name="scroll_direction">Scroll Direction</string>
+    <string name="vertical">Vertical</string>
+    <string name="horizontal">Horizontal</string>
+    <string name="page_layout">Page Layout</string>
+    <string name="single_page">Single Page</string>
+    <string name="two_pages">Two Pages</string>
+    <string name="page_alignment">Page Alignment</string>
+    <string name="align_left">Left</string>
+    <string name="align_center">Center</string>
+    <string name="align_right">Right</string>
+    <string name="quick_zoom">Quick Zoom</string>
+    <string name="fit_width">Fit Width</string>
+    <string name="fit_page">Fit Page</string>
+    <string name="actual_size">Actual Size</string>
+    <string name="reading_theme">Reading Theme</string>
+    <string name="keep_screen_on">Keep Screen On</string>
+    <string name="check_for_updates">Check for Updates</string>
+    <string name="auto_check_updates">Auto Check Updates</string>
+    <string name="version">Version %s</string>
+    <string name="gpl_license">GPL 3.0</string>
+    <string name="adjust_brightness">Adjust screen brightness</string>
+    <string name="changelog">Changelog</string>
+    <string name="latest">LATEST</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="your_privacy_protected">Your Privacy is Protected</string>
+    <string name="last_updated">Last updated: %s</string>
+    <string name="open_source_licenses">Open Source Licenses</string>
+    <string name="about_creator">About the Creator</string>
+    <string name="creator_name">K M Rejowan Ahmmed</string>
+    <string name="creator_title">Senior Android Developer</string>
+    <string name="creator_description">PDF Reader Pro was created to provide a free, open-source, and privacy-focused PDF reading experience. With features like bookmarks, favorites, reading themes, and customizable settings, it aims to be a complete PDF solution for Android users.</string>
+    <string name="gnu_license">GNU General Public License v3.0</string>
+
+    <!-- Tool categories -->
+    <string name="tool_category_organize">Organize</string>
+    <string name="tool_category_edit">Edit</string>
+    <string name="tool_category_security">Security</string>
+    <string name="tool_category_convert">Convert</string>
+
+    <!-- Tools -->
+    <string name="tool_split_pdf">Split PDF</string>
+    <string name="tool_split_desc">Split a PDF into multiple files</string>
+    <string name="tool_compress_desc">Reduce file size while maintaining quality</string>
+    <string name="tool_rotate_pages">Rotate Pages</string>
+    <string name="tool_rotate_desc">Rotate individual or all pages</string>
+    <string name="tool_reorder_pages">Reorder Pages</string>
+    <string name="tool_reorder_desc">Rearrange page order in PDF</string>
+    <string name="tool_remove_pages">Remove Pages</string>
+    <string name="tool_watermark">Add Watermark</string>
+    <string name="tool_watermark_desc">Add text or image watermark</string>
+    <string name="tool_page_numbers">Add Page Numbers</string>
+    <string name="tool_page_numbers_desc">Insert page numbers to PDF</string>
+    <string name="tool_unlock_pdf">Unlock PDF</string>
+    <string name="tool_unlock_desc">Remove password from PDF</string>
+    <string name="tool_pdf_to_image">PDF to Images</string>
+    <string name="tool_pdf_to_image_desc">Export PDF pages as image files</string>
+
+    <!-- Update Sheet -->
+    <string name="update_available">Update Available</string>
+    <string name="current">Current</string>
+    <string name="new_version">New</string>
+    <string name="whats_new">What\'s New</string>
+    <string name="skip_version">Skip this version</string>
+    <string name="download_update">Download Update</string>
+
+    <!-- Download Progress -->
+    <string name="downloading">Downloading…</string>
+    <string name="download_complete">Download Complete</string>
+    <string name="download_failed">Download Failed</string>
+    <string name="install">Install</string>
+    <string name="retry">Retry</string>
+
+    <!-- Reader Screen -->
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="no_bookmarks">No bookmarks</string>
+    <string name="add_bookmark">Add Bookmark</string>
+    <string name="remove_bookmark">Remove Bookmark</string>
+    <string name="bookmark_added">Bookmark added</string>
+    <string name="bookmark_removed">Bookmark removed</string>
+    <!-- Highlights -->
+    <string name="highlight">Highlight</string>
+    <string name="highlights">Highlights</string>
+    <string name="no_highlights">No highlights</string>
+    <string name="no_highlights_hint">Select any text and tap Highlight to mark it</string>
+    <string name="highlight_color">Highlight colour</string>
+    <string name="highlight_color_yellow">Yellow</string>
+    <string name="highlight_color_green">Green</string>
+    <string name="highlight_color_blue">Blue</string>
+    <string name="highlight_color_pink">Pink</string>
+    <string name="highlight_color_red">Red</string>
+    <string name="delete_highlight">Delete highlight</string>
+    <string name="highlight_page">Page %d</string>
+    <string name="highlight_count">%d highlight</string>
+    <string name="view_manage_highlights">View and manage highlights</string>
+    <string name="highlight_in_file">Saved in the file</string>
+    <string name="search_highlights">Search highlights</string>
+    <string name="save_with_highlights">Save a copy with highlights</string>
+    <string name="save_with_highlights_desc">Write highlights into a new PDF file</string>
+    <string name="bake_highlights_title">Save a copy with highlights</string>
+    <string name="bake_highlights_caveat">Once a PDF contains highlight, text or ink annotations, some editing features stop working on it. You will choose where to save the copy.</string>
+    <string name="bake_highlights_confirm_check">I understand this creates a separate copy</string>
+    <string name="bake_highlights_action">Save copy</string>
+    <string name="bake_highlights_failed">Could not save the copy: %s</string>
+    <string name="save_decrypted_copy">Save a copy without the password</string>
+    <string name="save_decrypted_copy_desc">Write an unprotected copy of this document</string>
+    <string name="save_decrypted_done">Saved a copy with the password removed</string>
+    <string name="save_decrypted_failed">Could not save the copy: %s</string>
+    <string name="save_decrypted_no_password">Open the document with its password first</string>
+    <string name="sign_tab_draw">Draw</string>
+    <string name="sign_tab_type">Type</string>
+    <string name="sign_tab_image">Image</string>
+    <string name="sign_type_placeholder">Your name</string>
+    <string name="sign_type_label">Type your signature</string>
+    <string name="sign_pick_image">Choose an image</string>
+    <string name="sign_clear">Clear</string>
+    <string name="sign_place">Place</string>
+    <string name="sign_new">New signature</string>
+    <string name="sign_saved_title">Signature</string>
+    <string name="sign_section_placed">On this document</string>
+    <string name="sign_section_saved">Your signatures</string>
+    <string name="sign_placed_on_page">Page %d</string>
+    <string name="sign_remove_placed">Remove</string>
+    <string name="sign_save_into_file">Save into this file</string>
+    <string name="sign_cannot_save_into_file">This document was opened as a copy, so it can only be saved as a new file.</string>
+    <string name="sign_save_as_copy">Save as a copy</string>
+    <string name="sign_discard_all">Remove all</string>
+    <string name="sign_nothing_placed">Nothing placed yet. Pick a signature below, or make a new one.</string>
+    <string name="sign_saved_empty">Draw, type or add an image of your signature</string>
+    <string name="sign_remember">Remember this signature</string>
+    <string name="sign_delete">Delete</string>
+    <string name="sign_placed">Signature placed. Drag to move, or place another.</string>
+    <string name="sign_place_failed">Could not place the signature</string>
+    <string name="sign_document">Signature</string>
+    <string name="sign_document_desc">Add, manage and save signatures</string>
+    <string name="sign_done">Saved a signed copy</string>
+    <string name="sign_failed">Could not save the signed copy: %s</string>
+    <string name="sign_saving">Saving the signed copy…</string>
+    <string name="sign_save">Save copy</string>
+    <string name="sign_discard">Discard</string>
+    <string name="sign_save_here">Save</string>
+    <string name="sign_save_confirm_title">Save into this document?</string>
+    <string name="sign_save_confirm_body">The signatures will be written into %s. This cannot be undone.</string>
+    <string name="sign_save_confirm_action">Save</string>
+    <string name="sign_save_confirm_cancel">Cancel</string>
+    <string name="sign_cannot_save_here">This document was opened as a copy, so it can only be saved as a new file</string>
+    <string name="sign_saved_in_place">Signatures written into this file</string>
+    <string name="sign_cancel">Cancel</string>
+    <string name="tool_sign_pdf">Sign PDF</string>
+    <string name="tool_sign_pdf_desc">Add your handwritten signature</string>
+    <string name="print_preparing">Preparing pages for printing…</string>
+    <string name="print_preparing_percent">Preparing pages for printing… %1$d%%</string>
+    <string name="bake_highlights_none">There are no highlights to save</string>
+    <string name="next_highlight">Next highlight</string>
+    <string name="previous_highlight">Previous highlight</string>
+    <string name="close_highlight_nav">Stop stepping through highlights</string>
+    <string name="no_matching_highlights">No matches</string>
+    <string name="no_matching_highlights_hint">Try a different search or colour</string>
+
+    <string name="lock_horizontal_scroll">Lock horizontal scroll</string>
+    <string name="lock_horizontal_scroll_desc">Hold the page where it is when zoomed in</string>
+    <string name="lock_horizontal_scroll_unavailable">Only available with vertical scrolling</string>
+
+    <string name="table_of_contents">Table of Contents</string>
+    <string name="no_table_of_contents">No table of contents</string>
+    <string name="attachments">Attachments</string>
+    <string name="no_attachments">No attachments</string>
+    <string name="zoom">Zoom</string>
+    <string name="auto_scroll">Auto Scroll</string>
+    <string name="auto_scroll_speed">Speed</string>
+    <string name="print">Print</string>
+    <string name="pdf_info">PDF Info</string>
+    <string name="more_options">More Options</string>
+    <string name="view_mode">View Mode</string>
+    <string name="display">Display</string>
+    <string name="reading_tools">Reading Tools</string>
+    <string name="document">Document</string>
+    <string name="find_in_document">Find in Document</string>
+    <string name="search_text">Search text…</string>
+    <string name="no_matches">No matches</string>
+    <string name="match_count">%1$d of %2$d</string>
+
+    <!-- Remove Favorite -->
+    <string name="remove_favorite">Remove Favorite</string>
+    <string name="remove_from_favorites">Remove from Favorites</string>
+    <string name="confirm_remove_favorite">Are you sure you want to remove this file from favorites?</string>
+
+    <!-- Exit Confirmation -->
+    <string name="exit_app">Exit App</string>
+    <string name="confirm_exit">Are you sure you want to exit?</string>
+    <string name="exit">Exit</string>
+
+    <!-- Tools Screen -->
+    <string name="pdf_tools">PDF Tools</string>
+    <string name="reader_pdf_tools_desc">Split, compress, rotate and more</string>
+    <string name="reader_pdf_tools_subtitle">Use a tool on this document</string>
+    <string name="merge_pdfs">Merge PDFs</string>
+    <string name="split_pdf">Split PDF</string>
+    <string name="compress_pdf">Compress PDF</string>
+    <string name="rotate_pdf">Rotate PDF</string>
+    <string name="lock_pdf">Lock PDF</string>
+    <string name="unlock_pdf">Unlock PDF</string>
+    <string name="add_watermark">Add Watermark</string>
+    <string name="remove_pages">Remove Pages</string>
+    <string name="reorder_pages">Reorder Pages</string>
+    <string name="add_page_numbers">Add Page Numbers</string>
+    <string name="images_to_pdf">Images to PDF</string>
+    <string name="pdf_to_images">PDF to Images</string>
+
+    <!-- Tool Common -->
+    <string name="select_source_file">Select a PDF file to get started</string>
+    <string name="processing">Processing…</string>
+    <string name="success">Success!</string>
+    <string name="error_occurred">An error occurred</string>
+    <string name="output_file_name">Output File Name</string>
+    <string name="overwrite_original">Overwrite Original</string>
+    <string name="pages">Pages</string>
+    <string name="all_pages">All Pages</string>
+    <string name="custom_pages">Custom Pages</string>
+    <string name="page_range">Page Range</string>
+    <string name="page_range_hint">e.g., 1-3, 5, 7-10</string>
+    <string name="invalid_page_range">Invalid page range</string>
+
+    <!-- Merge -->
+    <string name="add_pdfs">Add PDFs to merge</string>
+    <string name="drag_to_reorder">Drag to reorder</string>
+    <string name="merge_files">Merge Files</string>
+    <string name="merge_more">Merge More</string>
+    <string name="merged_successfully">PDFs merged successfully</string>
+
+    <!-- Split -->
+    <string name="split_mode">Split Mode</string>
+    <string name="split_by_pages">Split by Pages</string>
+    <string name="split_by_range">Split by Range</string>
+    <string name="extract_pages">Extract Pages</string>
+    <string name="pages_per_file">Pages per File</string>
+    <string name="split">Split</string>
+    <string name="split_more">Split More</string>
+    <string name="split_successfully">PDF split successfully</string>
+
+    <!-- Compress -->
+    <string name="compression_level">Compression Level</string>
+    <string name="low">Low</string>
+    <string name="medium">Medium</string>
+    <string name="high">High</string>
+    <string name="estimated_size">Estimated size: %s</string>
+    <string name="compress">Compress</string>
+    <string name="compress_more">Compress More</string>
+    <string name="compressed_successfully">PDF compressed successfully</string>
+    <string name="size_reduced">Size Reduced</string>
+    <string name="compress_low_label">Low</string>
+    <string name="compress_low_desc">Minimal compression, best quality</string>
+    <string name="compress_medium_label">Medium</string>
+    <string name="compress_medium_desc">Balanced compression and quality</string>
+    <string name="compress_high_label">High</string>
+    <string name="compress_high_desc">Maximum compression, smaller file</string>
+
+    <!-- Compress Screen -->
+    <string name="compress_share_pdf">Share PDF</string>
+    <string name="compress_empty_title">Compress PDF File</string>
+    <string name="compress_empty_desc">Select a PDF file to reduce its file size while maintaining quality</string>
+    <string name="already_optimized">Already optimized</string>
+    <string name="limited_potential">Limited potential</string>
+    <string name="size_save_format">(save %1$s • %2$d%%)</string>
+    <string name="contains_images_hint">Contains images • Good compression potential</string>
+    <string name="mostly_text_hint">Mostly text content</string>
+    <string name="compress_pdf_btn">Compress PDF</string>
+    <string name="compression_complete">Compression Complete!</string>
+    <string name="original_size">Original Size</string>
+    <string name="compressed_size">Compressed Size</string>
+    <string name="compressed_size_reduced">Size Reduced</string>
+    <string name="saved_format">(%1$s saved)</string>
+
+    <!-- Rotate -->
+    <string name="rotation">Rotation</string>
+    <string name="rotate_left">Rotate Left</string>
+    <string name="rotate_right">Rotate Right</string>
+    <string name="rotate_180">Rotate 180°</string>
+    <string name="rotate_90_right">90° Right</string>
+    <string name="rotate_90_left">90° Left</string>
+    <string name="apply_to_all">Apply to All Pages</string>
+    <string name="rotate_more">Rotate More</string>
+    <string name="rotated_successfully">PDF rotated successfully</string>
+
+    <!-- Lock/Unlock -->
+    <string name="password">Password</string>
+    <string name="enter_password">Enter Password</string>
+    <string name="user_password">User Password</string>
+    <string name="owner_password">Owner Password</string>
+    <string name="permissions">Permissions</string>
+    <string name="allow_printing">Allow Printing</string>
+    <string name="allow_copying">Allow Copying</string>
+    <string name="allow_modifying">Allow Modifying</string>
+    <string name="allow_annotations">Allow Annotations</string>
+    <string name="lock">Lock</string>
+    <string name="unlock">Unlock</string>
+    <string name="lock_more">Lock More</string>
+    <string name="unlock_more">Unlock More</string>
+    <string name="locked_successfully">PDF locked successfully</string>
+    <string name="unlocked_successfully">PDF unlocked successfully</string>
+    <string name="incorrect_password">Incorrect password</string>
+    <string name="pdf_not_protected">This PDF is not password protected</string>
+    <string name="pdf_protected">This PDF is password protected</string>
+
+    <!-- Watermark -->
+    <string name="watermark">Watermark</string>
+    <string name="text_watermark">Text Watermark</string>
+    <string name="image_watermark">Image Watermark</string>
+    <string name="watermark_text">Watermark Text</string>
+    <string name="select_image">Select Image</string>
+    <string name="position">Position</string>
+    <string name="opacity">Opacity</string>
+    <string name="font_size">Font Size</string>
+    <string name="color">Color</string>
+    <string name="add">Add</string>
+    <string name="watermark_more">Add More</string>
+    <string name="watermark_empty_title">Add Watermark</string>
+    <string name="watermark_empty_desc">Add text or image watermark to your PDF pages</string>
+    <string name="watermark_sample">Sample</string>
+    <string name="tap_to_select_image">Tap to select image</string>
+    <string name="custom_watermark_color">Custom watermark color</string>
+    <string name="position_center">Center</string>
+    <string name="position_tiled">Tiled</string>
+    <string name="watermark_added">Watermark Added!</string>
+
+    <!-- Remove Pages -->
+    <string name="select_pages_to_remove">Select pages to remove</string>
+    <string name="remove_selected">Remove Selected</string>
+    <string name="remove_more">Remove More</string>
+
+    <!-- Reorder -->
+    <string name="drag_to_reorder_pages">Drag pages to reorder</string>
+    <string name="reorder">Reorder</string>
+    <string name="reorder_more">Reorder More</string>
+    <string name="reordered_successfully">Pages reordered successfully</string>
+
+    <!-- Page Numbers -->
+    <string name="number_format">Number Format</string>
+    <string name="start_number">Start Number</string>
+    <string name="number_position">Position</string>
+    <string name="add_numbers">Add Numbers</string>
+    <string name="numbers_added">Page numbers added successfully</string>
+    <string name="number_more">Number More</string>
+    <string name="tool_add_page_numbers_desc">Insert page numbers to your PDF document</string>
+    <string name="section_format">FORMAT</string>
+    <string name="section_margins">MARGINS</string>
+    <string name="section_apply_to_pages">APPLY TO PAGES</string>
+    <string name="horizontal_margin">Horizontal Margin</string>
+    <string name="vertical_margin">Vertical Margin</string>
+
+    <!-- Formats -->
+    <string name="format_number_only">Number only</string>
+    <string name="format_number_only_example">1</string>
+    <string name="format_page_x">Page X</string>
+    <string name="format_page_x_example">Page 1</string>
+    <string name="format_x_of_y">X of Y</string>
+    <string name="format_x_of_y_example">1 of 10</string>
+    <string name="format_dash_x">- X -</string>
+    <string name="format_dash_x_example">- 1 -</string>
+    <string name="format_custom">Custom</string>
+    <string name="format_custom_example">P.1</string>
+
+    <!-- Preview -->
+    <string name="preview_info_format">%1$s • %2$dpt • %3$s</string>
+
+    <!-- Color picker -->
+    <string name="pick_color">Pick Color</string>
+    <string name="page_number_color">Page number color</string>
+
+    <!-- Page selection -->
+    <string name="page_numbers_selection_all">All (%1$d)</string>
+    <string name="page_selection_odd">Odd</string>
+    <string name="page_selection_even">Even</string>
+    <string name="page_selection_skip_first">Skip First</string>
+    <string name="title_page_selection_custom">Custom</string>
+
+    <!-- Success -->
+    <string name="adding_numbers">Adding Numbers…</string>
+
+    <!-- Images to PDF -->
+    <string name="add_images">Add images to convert</string>
+    <string name="image_quality">Image Quality</string>
+    <string name="convert">Convert</string>
+    <string name="convert_more">Convert More</string>
+    <string name="converted_successfully">Images converted to PDF</string>
+
+    <!-- PDF to Images -->
+    <string name="output_format">Output Format</string>
+    <string name="png">PNG</string>
+    <string name="jpg">JPG</string>
+    <string name="image_resolution">Resolution</string>
+    <string name="export">Export</string>
+    <string name="export_more">Export More</string>
+    <string name="exported_successfully">PDF exported as images</string>
+    <string name="share_all">Share All</string>
+    <string name="view_images">View Images</string>
+    <string name="images_saved_to">Images saved to: %s</string>
+    <string name="share_images">Share Images</string>
+    <string name="share_image">Share Image</string>
+    <string name="view_image">View Image</string>
+
+    <!-- Error Messages -->
+    <string name="error_loading_pdf">Error loading PDF</string>
+    <string name="error_file_not_found">File not found</string>
+    <string name="error_permission_denied">Permission denied</string>
+    <string name="error_invalid_pdf">Invalid PDF file</string>
+    <string name="error_corrupted_pdf">PDF file is corrupted</string>
+    <string name="error_password_required">Password required</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="error_wrong_password">Incorrect password</string>
+    <string name="error_storage_full">Storage is full</string>
+    <string name="error_network">Network error</string>
+    <string name="error_timeout">Operation timed out</string>
+    <string name="error_out_of_memory">Not enough memory</string>
+    <string name="error_failed_load_pdf">Failed to load PDF file</string>
+    <string name="error_failed_load_pdf_with_message">Failed to load PDF: %1$s</string>
+    <string name="error_select_pdf_first">Please select a PDF file first</string>
+    <string name="error_enter_output_name">Please enter an output file name</string>
+    <string name="error_failed_replace_original">Failed to replace original file</string>
+    <string name="error_compression_failed">Compression failed</string>
+    <string name="error_add_one_image">Please add at least one image</string>
+    <string name="error_convert_images_failed">Failed to convert images to PDF</string>
+    <string name="error_owner_password_required">Owner password is required</string>
+    <string name="error_owner_password_min_length">Owner password must be at least 4 characters</string>
+    <string name="error_user_password_min_length">User password must be at least 4 characters</string>
+    <string name="error_lock_failed">Failed to lock PDF</string>
+    <string name="error_skipped_password_protected">Skipped password-protected: %1$s</string>
+    <string name="error_select_two_files">Select at least 2 PDF files</string>
+    <string name="error_no_pages_selected">No pages selected for: %1$s</string>
+    <string name="error_merge_failed">Merge failed</string>
+    <string name="error_add_page_numbers_failed">Failed to add page numbers</string>
+    <string name="error_export_images_failed">Failed to export images</string>
+    <string name="error_select_at_least_one_page">Please select at least one page to remove</string>
+    <string name="error_cannot_remove_all_pages">Cannot remove all pages from PDF</string>
+    <string name="error_remove_pages_failed">Failed to remove pages</string>
+    <string name="error_no_changes_made">No changes made to page order</string>
+    <string name="error_reorder_failed">Reorder failed</string>
+    <string name="error_select_at_least_one_page_rotate">Please select at least one page to rotate</string>
+    <string name="error_rotation_failed">Rotation failed</string>
+    <string name="error_failed_load_file">Failed to load file</string>
+    <string name="error_invalid_format">Invalid format: %1$s</string>
+    <string name="error_invalid_range">Invalid range: %1$s</string>
+    <string name="error_invalid_page">Invalid page: %1$s</string>
+    <string name="error_page_at_least_one">Page must be at least 1</string>
+    <string name="error_start_page_at_least_one">Start page must be at least 1</string>
+    <string name="error_end_page_at_least_one">End page must be at least 1</string>
+    <string name="error_page_exceeds_max">Page %1$d exceeds max (%2$d)</string>
+    <string name="error_start_page_exceeds_max">Start page %1$d exceeds max (%2$d)</string>
+    <string name="error_end_page_exceeds_max">End page %1$d exceeds max (%2$d)</string>
+    <string name="error_start_greater_than_end">Invalid range: start &gt; end in %1$s</string>
+    <string name="error_no_pdf_selected">No PDF file selected</string>
+    <string name="error_enter_output_prefix">Enter an output prefix</string>
+    <string name="error_enter_page_ranges">Enter page ranges</string>
+    <string name="error_enter_pages_to_extract">Enter pages to extract</string>
+    <string name="error_split_failed">Split failed</string>
+    <string name="error_invalid_page_ranges">Invalid page ranges</string>
+    <string name="error_invalid_page_selection">Invalid page selection</string>
+    <string name="error_not_password_protected">This PDF is not password protected</string>
+    <string name="error_enter_password">Please enter the password</string>
+    <string name="error_unlock_failed">Failed to unlock PDF</string>
+    <string name="error_failed_load_image">Failed to load image</string>
+    <string name="error_enter_watermark_text">Please enter watermark text</string>
+    <string name="error_select_watermark_image">Please select a watermark image</string>
+    <string name="error_add_watermark_failed">Failed to add watermark</string>
+
+    <!-- Error Recovery Hints -->
+    <string name="error_hint_corrupted_pdf">The file may be damaged. Try downloading it again.</string>
+    <string name="error_hint_invalid_pdf">This file is not a valid PDF document.</string>
+    <string name="error_hint_password_required">Enter the password to open this PDF.</string>
+    <string name="error_hint_wrong_password">Please check your password and try again.</string>
+    <string name="error_hint_storage_full">Free up space by deleting unused files or apps.</string>
+    <string name="error_hint_permission_denied">Grant storage permission in Settings.</string>
+    <string name="error_hint_network">Check your internet connection and try again.</string>
+    <string name="error_hint_timeout">The operation took too long. Try again.</string>
+    <string name="error_hint_out_of_memory">Close other apps and try again with a smaller file.</string>
+    <string name="error_hint_generic">Please try again. If the problem persists, restart the app.</string>
+
+    <!-- PDF Thumbnail -->
+    <string name="pdf">PDF</string>
+    <string name="pdf_thumbnail">PDF thumbnail</string>
+    <string name="loading">Loading…</string>
+
+    <!-- Misc -->
+    <string name="pdf_reader_pro">PDF Reader Pro</string>
+    <string name="no_pdf_data">No PDF data received</string>
+
+    <!-- Content Descriptions - Accessibility -->
+    <string name="sort_files_desc">Sort files</string>
+    <string name="library_stats_desc">Library statistics</string>
+    <string name="grid_view">Grid view</string>
+    <string name="list_view">List view</string>
+    <string name="more">More</string>
+    <string name="favorite">Favorite</string>
+
+    <!-- Content Descriptions - Navigation -->
+    <string name="cd_navigate_back">Navigate back</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_dismiss">Dismiss</string>
+    <string name="cd_menu">Menu</string>
+    <string name="cd_options">Options</string>
+    <string name="cd_expand">Expand</string>
+    <string name="cd_collapse">Collapse</string>
+
+    <!-- Content Descriptions - Actions -->
+    <string name="cd_add">Add</string>
+    <string name="cd_remove">Remove</string>
+    <string name="cd_delete">Delete</string>
+    <string name="cd_edit">Edit</string>
+    <string name="cd_save">Save</string>
+    <string name="cd_share">Share</string>
+    <string name="cd_download">Download</string>
+    <string name="cd_upload">Upload</string>
+    <string name="cd_refresh">Refresh</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_close_search">Close search</string>
+    <string name="cd_previous_result">Previous result</string>
+    <string name="cd_next_result">Next result</string>
+    <string name="cd_select">Select</string>
+    <string name="cd_deselect">Deselect</string>
+    <string name="cd_select_all">Select all</string>
+    <string name="cd_deselect_all">Deselect all</string>
+    <string name="cd_reorder">Reorder</string>
+    <string name="cd_drag_handle">Drag to reorder</string>
+    <string name="cd_copy">Copy</string>
+    <string name="cd_move">Move</string>
+    <string name="cd_rename">Rename</string>
+    <string name="cd_info">Information</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_print">Print</string>
+    <string name="cd_open">Open</string>
+    <string name="cd_open_with">Open with</string>
+    <string name="cd_retry">Retry</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_more_options">More options</string>
+
+    <!-- Content Descriptions - PDF Reader -->
+    <string name="cd_zoom_in">Zoom in</string>
+    <string name="cd_zoom_out">Zoom out</string>
+    <string name="cd_fit_width">Fit to width</string>
+    <string name="cd_fit_page">Fit to page</string>
+    <string name="cd_next_page">Next page</string>
+    <string name="cd_previous_page">Previous page</string>
+    <string name="cd_first_page">Go to first page</string>
+    <string name="cd_last_page">Go to last page</string>
+    <string name="cd_go_to_page">Go to page</string>
+    <string name="cd_bookmark">Bookmark</string>
+    <string name="cd_add_bookmark">Add bookmark</string>
+    <string name="cd_remove_bookmark">Remove bookmark</string>
+    <string name="cd_table_of_contents">Table of contents</string>
+    <string name="cd_rotate_left">Rotate left</string>
+    <string name="cd_rotate_right">Rotate right</string>
+    <string name="cd_toggle_night_mode">Toggle night mode</string>
+    <string name="cd_auto_scroll">Auto scroll</string>
+    <string name="cd_increase_speed">Increase speed</string>
+    <string name="cd_decrease_speed">Decrease speed</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_stop">Stop</string>
+
+    <!-- Content Descriptions - Files -->
+    <string name="cd_pdf_file">PDF file</string>
+    <string name="cd_folder">Folder</string>
+    <string name="cd_image">Image</string>
+    <string name="cd_file_thumbnail">File thumbnail</string>
+    <string name="cd_add_files">Add files</string>
+    <string name="cd_file_options">File options</string>
+    <string name="cd_folder_options">Folder options</string>
+    <string name="cd_selected">Selected</string>
+    <string name="cd_not_selected">Not selected</string>
+
+    <!-- Content Descriptions - Status -->
+    <string name="cd_loading">Loading</string>
+    <string name="cd_success">Success</string>
+    <string name="cd_error">Error</string>
+    <string name="cd_warning">Warning</string>
+    <string name="cd_processing">Processing</string>
+    <string name="cd_completed">Completed</string>
+    <string name="cd_progress">Progress indicator</string>
+    <string name="cd_checked">Checked</string>
+    <string name="cd_unchecked">Unchecked</string>
+    <string name="cd_toggle">Toggle</string>
+    <string name="cd_enabled">Enabled</string>
+    <string name="cd_disabled">Disabled</string>
+
+    <!-- Content Descriptions - PDF Tools -->
+    <string name="cd_merge_pdfs">Merge PDFs</string>
+    <string name="cd_split_pdf">Split PDF</string>
+    <string name="cd_compress_pdf">Compress PDF</string>
+    <string name="cd_rotate_pdf">Rotate PDF</string>
+    <string name="cd_add_watermark">Add watermark</string>
+    <string name="cd_add_page_numbers">Add page numbers</string>
+    <string name="cd_lock_pdf">Lock PDF</string>
+    <string name="cd_unlock_pdf">Unlock PDF</string>
+    <string name="cd_page_preview">Page preview</string>
+    <string name="cd_page_number">Page %1$d</string>
+    <string name="cd_page_selected">Page %1$d selected</string>
+    <string name="cd_page_not_selected">Page %1$d not selected</string>
+
+    <!-- Content Descriptions - UI Elements -->
+    <string name="cd_app_logo">PDF Reader Pro logo</string>
+    <string name="cd_illustration">Illustration</string>
+    <string name="cd_sort_ascending">Sort ascending</string>
+    <string name="cd_sort_descending">Sort descending</string>
+    <string name="cd_current_page">Current page</string>
+    <string name="cd_password_visibility">Toggle password visibility</string>
+    <string name="cd_color_picker">Color picker</string>
+    <string name="cd_slider">Slider</string>
+    <string name="cd_dropdown">Dropdown menu</string>
+
+    <!-- Navigation -->
+    <string name="home">Home</string>
+    <string name="tools">Tools</string>
+
+    <!-- Empty States -->
+    <string name="no_pdfs_title">No PDFs here yet</string>
+    <string name="no_pdfs_message">We couldn\'t find any PDF files on your device. Try scanning again or add some PDFs to get started!</string>
+    <string name="scan_for_pdfs">Scan for PDFs</string>
+    <string name="recent_journey_title">Your reading journey starts here</string>
+    <string name="recent_journey_message">PDFs you open will show up here for quick access. Start exploring your files!</string>
+    <string name="browse_files">Browse Files</string>
+    <string name="no_favorites_title">No favorites yet</string>
+    <string name="no_favorites_message">Tap the heart icon on any PDF to save it here for easy access later.</string>
+    <string name="no_matches_title">No matches found</string>
+    <string name="no_matches_message">We couldn\'t find anything for \"%s\". Try a different search term.</string>
+    <string name="no_folders_title">No folders yet</string>
+    <string name="no_folders_message">PDF folders will appear here once your files are scanned. Let\'s find them!</string>
+    <string name="permission_title">We need your permission</string>
+    <string name="permission_message">To show your PDF files here, please allow access to your storage</string>
+
+    <!-- Stats Sheet -->
+    <string name="library_stats">Library Stats</string>
+    <string name="library_stats_subtitle">Your PDF collection at a glance</string>
+    <string name="total_pdfs">Total PDFs</string>
+    <string name="files_in_library">files in your library</string>
+    <string name="storage_used">Storage Used</string>
+    <string name="total_file_size">total file size</string>
+    <string name="percent_of_library">%d%% of your library</string>
+    <string name="no_files_yet">no files yet</string>
+    <string name="recently_opened">recently opened</string>
+
+    <!-- Exit Confirmation -->
+    <string name="stay">Stay</string>
+    <string name="exit_confirm_message">Are you sure you want to close the app?</string>
+
+    <!-- Rename Sheet -->
+    <string name="file_name_label">File name</string>
+    <string name="invalid_file_name">Invalid file name</string>
+    <string name="pdf_extension_hint">The .pdf extension will be added automatically</string>
+
+    <!-- File Options -->
+    <string name="quick_actions">Quick Actions</string>
+    <string name="add_to_favorites">Add to Favorites</string>
+    <string name="remove_from_favorites_action">Remove from Favorites</string>
+    <string name="add_favorites_desc">Save to your favorites for quick access</string>
+    <string name="remove_favorites_desc">Remove from your starred collection</string>
+    <string name="remove_from_recents">Remove from Recents</string>
+    <string name="remove_recents_desc">Clear from recent history</string>
+    <string name="share_pdf">Share</string>
+    <string name="share_pdf_desc">Send this PDF to other apps</string>
+    <string name="rename_action">Rename</string>
+    <string name="rename_desc">Change the file name</string>
+    <string name="file_info">File Info</string>
+    <string name="file_info_desc">View file details and properties</string>
+    <string name="delete_action">Delete</string>
+    <string name="delete_desc">Permanently remove this file</string>
+    <string name="cd_toggle_scroll_direction">Toggle scroll direction</string>
+    <string name="cd_fit_to_screen">Fit to screen</string>
+
+    <!-- Folder Options -->
+    <string name="folder_options">Folder Options</string>
+    <string name="pdf_files">PDF Files</string>
+    <string name="file_singular">%d file</string>
+    <string name="files_plural">%d files</string>
+    <string name="location">Location</string>
+    <string name="actions">Actions</string>
+    <string name="open_folder">Open Folder</string>
+    <string name="open_folder_desc">View PDF files inside</string>
+    <string name="copy_path">Copy Path</string>
+    <string name="copy_path_desc">Copy folder location to clipboard</string>
+    <string name="path_copied">Path copied to clipboard</string>
+
+    <!-- Download Progress -->
+    <string name="download_progress">Download Progress</string>
+    <string name="starting_download">Starting Download…</string>
+    <string name="downloading_update">Downloading Update</string>
+    <string name="version_label">Version %s</string>
+    <string name="download_background_hint">You can dismiss this sheet. Download will continue in the background with a notification.</string>
+    <string name="cancel_download">Cancel Download</string>
+    <string name="version_ready_to_install">Version %s is ready to install</string>
+    <string name="install_update">Install Update</string>
+    <string name="permission_required">Permission Required</string>
+    <string name="allow_install_apps">Allow installing apps from this source</string>
+    <string name="grant_permission">Grant Permission</string>
+    <string name="later">Later</string>
+    <string name="download_cancelled">Download Cancelled</string>
+    <string name="try_again_settings">You can try again later from Settings</string>
+
+    <!-- Update Sheet -->
+    <string name="no_release_notes">No release notes available.</string>
+
+    <!-- Recent Items -->
+    <string name="item_selected">Selected</string>
+    <string name="item_not_selected">Not selected</string>
+    <string name="page_progress">Page %1$d/%2$d</string>
+    <string name="page_progress_time">Page %1$d of %2$d • %3$s</string>
+    <string name="just_now">Just now</string>
+    <string name="minutes_ago">%dm ago</string>
+    <string name="hours_ago">%dh ago</string>
+    <string name="days_ago">%dd ago</string>
+
+    <!-- Permission Bottom Sheet -->
+    <string name="quick_access_needed">Quick access needed</string>
+    <string name="storage_access_message">Allow storage access so we can find and display your PDF files</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="not_now">Not now</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_folders">Folders</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Home sub-tabs -->
+    <string name="home_tab_recent">Recent</string>
+    <string name="home_tab_favorites">Favorites</string>
+    <string name="home_tab_all_files">All Files</string>
+
+    <!-- Error Activity -->
+    <string name="unexpected_error">An unexpected error occurred</string>
+    <string name="something_went_wrong">Oops! Something went wrong</string>
+    <string name="go_back">Go Back</string>
+    <string name="restart_app">Restart App</string>
+    <string name="close_app">Close App</string>
+
+    <!-- Password Dialog -->
+    <string name="password_required">Password Required</string>
+    <string name="password_protected_message">This PDF is password protected. Enter the password to open it.</string>
+    <string name="incorrect_password_error">Incorrect password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="show_password">Show password</string>
+    <string name="remember_password">Remember password for this file</string>
+
+    <!-- More Options Sheet -->
+    <string name="additional_tools">Additional tools and actions</string>
+    <string name="view_manage_bookmarks">View and manage saved pages</string>
+    <string name="auto_scroll_desc">Hands-free reading mode</string>
+    <string name="go_to_page_desc">Jump to a specific page</string>
+    <string name="share_document">Share this document</string>
+    <string name="print_document">Print this document</string>
+    <string name="document_info">Document Info</string>
+    <string name="view_file_details">View file details and metadata</string>
+
+    <!-- View Mode Sheet -->
+    <string name="view_options">View Options</string>
+    <string name="customize_reading_layout">Customize your reading layout</string>
+    <string name="scroll_mode">Scroll Mode</string>
+    <string name="wrapped">Wrapped</string>
+    <string name="single_page_mode">Single Page</string>
+    <string name="spread_mode">Page Spread</string>
+    <string name="single_layout">Single</string>
+    <string name="two_page_layout">Two-Page</string>
+    <string name="spread_odd">Odd</string>
+    <string name="spread_even">Even</string>
+    <string name="left_align">Left</string>
+    <string name="center_align">Center</string>
+    <string name="right_align">Right</string>
+    <string name="option_selected">Selected</string>
+    <string name="snap_to_page">Snap to Page</string>
+    <string name="snap_to_page_desc">Automatically align to page boundaries</string>
+    <string name="single_page_arrangement">Single Page Arrangement</string>
+    <string name="single_page_arrangement_desc">Remove margins between pages</string>
+    <string name="scroll_speed_limit">Scroll Speed Limit</string>
+    <string name="scroll_speed_limit_desc">Prevent accidental page skipping</string>
+    <string name="auto_hide_toolbar">Auto-Hide Toolbar</string>
+    <string name="auto_hide_toolbar_desc">Hide toolbar after 5 seconds</string>
+    <string name="scrubber_on_scroll">Page Slider on Scroll</string>
+    <string name="scrubber_on_scroll_desc">Show the page slider while scrolling when the toolbar is hidden</string>
+    <string name="tap_to_turn_page">Tap to Turn Page</string>
+    <string name="tap_to_turn_page_desc">Tap the sides of the page to move between pages</string>
+
+    <!-- Display Sheet -->
+    <string name="display_settings">Display Settings</string>
+    <string name="theme_brightness_options">Theme, brightness &amp; screen options</string>
+    <string name="light_theme">Light</string>
+    <string name="dark_theme">Dark</string>
+    <string name="sepia_theme">Sepia</string>
+    <string name="black_theme">Black</string>
+    <string name="low_brightness">Low brightness</string>
+    <string name="high_brightness">High brightness</string>
+    <string name="prevent_screen_off">Prevent screen from turning off</string>
+    <string name="keep_image_colors">Keep Image Colors</string>
+    <string name="keep_image_colors_desc">Show pictures in their real colors</string>
+
+    <!-- Page Jump Sheet -->
+    <string name="jump_to_page_title">Jump to Page</string>
+    <string name="enter_page_range">Enter a page number (1 - %d)</string>
+    <string name="page_number_placeholder">Page number</string>
+    <string name="enter_valid_page">Please enter a number between 1 and %d</string>
+
+    <!-- Auto Scroll Sheet -->
+    <string name="auto_scroll_title">Auto-Scroll</string>
+    <string name="hands_free_reading">Hands-free reading mode</string>
+    <string name="speed_presets">Speed Presets</string>
+    <string name="speed_slow">Slow</string>
+    <string name="speed_medium">Medium</string>
+    <string name="speed_fast">Fast</string>
+    <string name="speed_very_fast">Very Fast</string>
+    <string name="custom_speed">Custom Speed</string>
+    <string name="speed_pixels">%d px/s</string>
+    <string name="slower">Slower</string>
+    <string name="faster">Faster</string>
+    <string name="start_auto_scroll">Start Auto-Scroll</string>
+    <string name="auto_scroll_hint">Tap screen to pause/resume. Use overlay to stop.</string>
+
+    <!-- Zoom Sheet -->
+    <string name="zoom_display">Zoom &amp; Display</string>
+    <string name="adjust_view_orientation">Adjust view size and orientation</string>
+    <string name="screen_orientation">Screen Orientation</string>
+    <string name="orientation_auto">Auto</string>
+    <string name="orientation_portrait">Portrait</string>
+    <string name="orientation_landscape">Landscape</string>
+    <string name="lock_portrait">Lock to portrait mode</string>
+    <string name="lock_landscape">Lock to landscape mode</string>
+    <string name="current_zoom_label">Current Zoom</string>
+
+    <!-- Bookmarks Sheet -->
+    <string name="bookmark_count">%d bookmark</string>
+    <string name="bookmarks_count">%d bookmarks</string>
+    <string name="delete_bookmark">Delete bookmark</string>
+    <string name="bookmark_hint">Tap the bookmark icon to save pages</string>
+    <string name="page_number_title">Page %d</string>
+
+    <!-- PDF Info Dialog -->
+    <string name="document_information">Document Information</string>
+    <string name="pdf_version_label">PDF %s</string>
+    <string name="document_section">Document</string>
+    <string name="subject_label">Subject</string>
+    <string name="keywords_label">Keywords</string>
+    <string name="language_label">Language</string>
+    <string name="author_creator">Author &amp; Creator</string>
+    <string name="author_label">Author</string>
+    <string name="creator_label">Creator</string>
+    <string name="producer_label">Producer</string>
+    <string name="dates_section">Dates</string>
+    <string name="created_label">Created</string>
+    <string name="modified_label">Modified</string>
+    <string name="security_features">Security &amp; Features</string>
+    <string name="encrypted_label">Encrypted</string>
+    <string name="encrypted_type">Encrypted (%s)</string>
+    <string name="forms_label">Forms</string>
+    <string name="signatures_label">Signatures</string>
+    <string name="xfa_label">XFA</string>
+    <string name="web_optimized">Web Optimized</string>
+    <string name="location_section">Location</string>
+
+    <!-- Top Bar Menu Panel -->
+    <string name="document_options">Document Options</string>
+    <string name="share_print_manage">Share, print, and manage</string>
+    <string name="document_actions">Document Actions</string>
+    <string name="document_info_title">Document Info</string>
+    <string name="view_details_metadata">View file details and metadata</string>
+    <string name="share_this_document">Share this document</string>
+    <string name="print_this_document">Print this document</string>
+    <string name="open_in_another_app">Open in another app</string>
+    <string name="save_as">Save As</string>
+    <string name="save_copy_location">Save a copy to your chosen location</string>
+    <string name="file_management">File Management</string>
+    <string name="remove_from_favourites">Remove from Favourites</string>
+    <string name="add_to_favourites">Add to Favourites</string>
+    <string name="remove_from_favourites_desc">Remove from your favourites list</string>
+    <string name="add_to_favourites_desc">Add to your favourites list</string>
+    <string name="delete_file_permanently">Permanently delete this file</string>
+
+    <!-- Delete Confirm Dialog -->
+    <string name="delete_pdf_question">Delete PDF?</string>
+    <string name="action_cannot_undo">This action cannot be undone</string>
+
+    <!-- Remove Favorite Sheet -->
+    <string name="remove_from_favourites_question">Remove from Favourites?</string>
+    <string name="remove_from_list_message">This will remove from your list</string>
+
+    <!-- Reader Components -->
+    <string name="go_to_page">Go to page</string>
+    <string name="back_to_page">Back to page %d</string>
+    <string name="enter_page">Enter page number (1-%d)</string>
+    <string name="invalid_page">Please enter a valid page number</string>
+    <string name="go">Go</string>
+    <string name="current_zoom">Current: %d%%</string>
+    <string name="zoom_level">Zoom Level</string>
+    <string name="scroll_direction_label">Scroll Direction</string>
+    <string name="page_layout_label">Page Layout</string>
+    <string name="fit_mode">Fit Mode</string>
+    <string name="reading_mode">Reading Mode</string>
+    <string name="auto_scroll_settings">Auto Scroll Settings</string>
+    <string name="scroll_speed">Scroll Speed</string>
+    <string name="slow">Slow</string>
+    <string name="fast">Fast</string>
+    <string name="tap_to_start">Tap to start auto-scroll</string>
+    <string name="start_scroll">Start</string>
+    <string name="stop_scroll">Stop</string>
+    <string name="bookmarks_title">Bookmarks</string>
+    <string name="no_bookmarks_yet">No bookmarks yet</string>
+    <string name="add_bookmark_hint">Add bookmarks while reading to quickly return to important pages</string>
+    <string name="page_label">Page %d</string>
+    <string name="toc_title">Table of Contents</string>
+    <string name="no_toc">No table of contents available</string>
+    <string name="attachments_title">Attachments</string>
+    <string name="no_attachments_available">No attachments available</string>
+    <string name="more_options_title">More Options</string>
+    <string name="view_mode_title">View Mode</string>
+    <string name="continuous">Continuous</string>
+    <string name="page_by_page">Page by Page</string>
+    <string name="remove_favorite_title">Remove from Favorites?</string>
+    <string name="remove_favorite_message">This file will be removed from your favorites list</string>
+    <string name="pdf_information">PDF Information</string>
+    <string name="document_title">Title</string>
+    <string name="author">Author</string>
+    <string name="subject">Subject</string>
+    <string name="creator">Creator</string>
+    <string name="producer">Producer</string>
+    <string name="creation_date">Creation Date</string>
+    <string name="modification_date">Modification Date</string>
+    <string name="unknown">Unknown</string>
+    <string name="enter_password_to_open">Enter password to open this PDF</string>
+    <string name="password_hint">Password</string>
+    <string name="wrong_password">Wrong password. Please try again.</string>
+    <string name="open_pdf">Open</string>
+    <string name="error_loading">Error loading PDF</string>
+    <string name="try_again_message">Something went wrong while loading this PDF. Please try again.</string>
+    <string name="cd_page_thumbnails">Page Thumbnails</string>
+
+    <!-- Floating Search Bar -->
+    <string name="search_in_document">Search in document…</string>
+
+    <!-- Floating Control Bar -->
+    <string name="cd_view_options">View Options</string>
+    <string name="cd_zoom">Zoom</string>
+    <string name="cd_display_settings">Display Settings</string>
+    <string name="cd_control_more_options">More Options</string>
+
+    <!-- Reader Sidebar -->
+    <string name="reading">Reading</string>
+    <string name="settings_label">Settings</string>
+    <string name="progress">Progress</string>
+    <string name="page_current">Page %d</string>
+    <string name="of_total">of %d</string>
+    <string name="prevent_screen_timeout">Prevent screen timeout</string>
+    <string name="lock_rotation">Lock Rotation</string>
+    <string name="rotation_locked">Rotation locked</string>
+    <string name="auto_rotate">Auto-rotate</string>
+    <string name="swipe_to_close">Swipe right to close</string>
+
+    <!-- Tools Screen -->
+    <string name="coming_soon">Soon</string>
+
+    <!-- Enhanced Table of Contents -->
+    <string name="document_navigation">Document Navigation</string>
+    <string name="no_contents_available">No Contents Available</string>
+    <string name="no_toc_message">This PDF doesn\'t have a table of contents</string>
+    <string name="no_attachments_message">This PDF doesn\'t have any embedded files</string>
+    <string name="toc_section_count">%1$d section</string>
+    <string name="toc_sections_count">%1$d sections</string>
+    <string name="toc_file_count">%1$d file</string>
+    <string name="toc_files_count">%1$d files</string>
+    <string name="toc_browse_structure">Browse document structure</string>
+    <string name="toc_tab_contents">Contents</string>
+    <string name="toc_tab_attachments">Attachments</string>
+    <string name="attachment_type_hint">%1$s file · Tap to open</string>
+    <string name="attachment_tap_hint">Tap to open</string>
+
+    <!-- Settings Panel (Reader) -->
+    <string name="reading_settings">Reading Settings</string>
+    <string name="full_screen_mode">Full Screen Mode</string>
+    <string name="auto_rotate_enabled">Auto-rotate enabled</string>
+    <string name="delete_pdf">Delete PDF</string>
+
+    <!-- Folder Detail Screen -->
+    <string name="delete_files_warning">This action cannot be undone. The files will be permanently deleted from your device.</string>
+
+    <!-- Settings Screen -->
+    <string name="reader_section">Reader</string>
+    <string name="about_section">About</string>
+    <string name="app_name_full">PDF Reader Pro</string>
+    <string name="version_format">Version %s</string>
+    <string name="license_gpl">GPL 3.0</string>
+    <string name="latest_badge">LATEST</string>
+    <string name="privacy_protected">Your Privacy is Protected</string>
+    <string name="about_app_description">PDF Reader Pro was created to provide a free, open-source, and privacy-focused PDF reading experience. With features like bookmarks, favorites, reading themes, and customizable settings, it aims to be a complete PDF solution for Android users.</string>
+    <string name="gpl_full_name">GNU General Public License v3.0</string>
+    <string name="key_terms">Key Terms</string>
+    <string name="view_gpl_license">View Full GPL v3.0 License</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="system_default">System Default</string>
+    <string name="default_zoom">Default Zoom</string>
+    <string name="double_tap_zoom">Double Tap Zoom</string>
+    <string name="double_tap_zoom_subtitle">Zoom level when double tapping</string>
+    <string name="show_tools_tab">Show Tools Tab</string>
+    <string name="show_tools_tab_subtitle">Hide to use the app as a PDF reader only</string>
+    <string name="hide_hidden_files">Hide Hidden Files</string>
+    <string name="hide_hidden_files_subtitle">Skip files and folders whose names start with a dot</string>
+    <string name="tap_to_check">Tap to check for updates</string>
+    <string name="checking">Checking…</string>
+    <string name="update_available_version">Update available: v%s</string>
+    <string name="up_to_date">You\'re up to date</string>
+    <string name="error_message">Error: %s</string>
+    <string name="view_changelog">View changelog</string>
+    <string name="view_privacy_policy">View our privacy policy</string>
+    <string name="view_third_party">View third-party libraries</string>
+    <string name="about_developer">About the developer</string>
+    <string name="app_license">App License</string>
+    <string name="follow_system_brightness">Follow system brightness</string>
+
+    <!-- Settings Screen - Remaining strings -->
+    <string name="install_pending_update">Install Pending Update</string>
+    <string name="install_downloaded_version">Install downloaded v%s</string>
+    <string name="contact_developer">Contact Developer</string>
+    <string name="get_in_touch">Get in touch with the developer</string>
+    <string name="github_repository">GitHub Repository</string>
+    <string name="view_source_code">View source code</string>
+    <string name="help_translate">Help Translate</string>
+    <string name="help_translate_desc">Translate the app into your language on Crowdin</string>
+    <string name="choose_appearance">Choose app appearance</string>
+    <string name="always_light">Always use light theme</string>
+    <string name="always_dark">Always use dark theme</string>
+    <string name="follow_system">Follow system setting</string>
+    <string name="system_theme">System</string>
+    <string name="choose_scroll">Choose how pages scroll</string>
+    <string name="scroll_up_down">Scroll up and down</string>
+    <string name="scroll_left_right">Scroll left and right</string>
+    <string name="choose_spread">Choose page spread mode</string>
+    <string name="spread_single_desc">Show one page at a time</string>
+    <string name="spread_odd_desc">First page alone, then pairs</string>
+    <string name="spread_even_desc">Start with page pairs</string>
+    <string name="position_pages">Position pages on screen</string>
+    <string name="left">Left</string>
+    <string name="center">Center</string>
+    <string name="right">Right</string>
+    <string name="align_pages_left">Align pages to left</string>
+    <string name="center_pages">Center pages</string>
+    <string name="align_pages_right">Align pages to right</string>
+    <string name="initial_zoom">Initial zoom when opening PDFs</string>
+    <string name="show_entire_page">Show entire page</string>
+    <string name="match_width">Match page width to screen</string>
+    <string name="actual_size_desc">Actual size</string>
+    <string name="background_color">Background color while reading</string>
+    <string name="sepia">Sepia</string>
+    <string name="black">Black</string>
+    <string name="white_background">White background</string>
+    <string name="warm_paper">Warm paper tone</string>
+    <string name="dark_gray">Dark gray background</string>
+    <string name="pure_black">Pure black (AMOLED)</string>
+    <string name="update_interval">Update Check Interval</string>
+    <string name="update_interval_desc">How often to check for updates</string>
+    <string name="never">Never</string>
+    <string name="daily">Daily</string>
+    <string name="every_3_days">Every 3 days</string>
+    <string name="weekly">Weekly</string>
+    <string name="every_2_weeks">Every 2 weeks</string>
+    <string name="monthly">Monthly</string>
+    <string name="manual_check_only">Manual check only</string>
+    <string name="check_every_day">Check every day</string>
+    <string name="check_every_3_days">Check every 3 days</string>
+    <string name="check_once_week">Check once a week</string>
+    <string name="check_every_2_weeks">Check every 2 weeks</string>
+    <string name="check_once_month">Check once a month</string>
+    <string name="set_custom_level">Set custom level</string>
+    <string name="custom">Custom</string>
+    <string name="app_logo">App Logo</string>
+
+    <!-- Privacy Policy -->
+    <string name="no_data_collection">No data collection or sharing</string>
+    <string name="no_analytics">No analytics or tracking</string>
+    <string name="optional_updates">Optional update checks only</string>
+    <string name="local_storage">All data stored locally</string>
+    <string name="privacy_no_collection_title">No Data Collection</string>
+    <string name="privacy_no_collection_content">PDF Reader Pro does not collect, store, transmit, or share any personal data. The app operates completely offline and does not require an internet connection. There are no analytics, tracking, or telemetry of any kind.</string>
+    <string name="privacy_local_storage_title">Local Data Storage</string>
+    <string name="privacy_local_storage_content">All bookmarks, favorites, and app preferences are stored exclusively on your device. This data never leaves your device and is not accessible to anyone except you. You have complete control and can delete this data at any time.</string>
+    <string name="privacy_file_access_title">File Access</string>
+    <string name="privacy_file_access_content">PDF Reader Pro requires storage permission to read PDF files from your device. This access is used solely to display your documents and is never used to collect or transmit any information.</string>
+    <string name="privacy_password_title">Password Storage</string>
+    <string name="privacy_password_content">If you choose to save passwords for protected PDFs, they are stored locally using encrypted storage. Passwords never leave your device.</string>
+    <string name="privacy_update_title">Update Checking</string>
+    <string name="privacy_update_content">The app can optionally check for updates via GitHub\'s public API. This feature only retrieves release information and does not send any personal data, device identifiers, or usage statistics. You can disable automatic update checks in Settings or check manually whenever you prefer.</string>
+
+    <!-- GPL License Terms -->
+    <string name="gpl_freedom_use">Freedom to use the software for any purpose</string>
+    <string name="gpl_freedom_study">Freedom to study and modify the source code</string>
+    <string name="gpl_freedom_distribute">Freedom to distribute copies</string>
+    <string name="gpl_freedom_modify">Freedom to distribute modified versions</string>
+    <string name="gpl_derivative">Derivative works must be open source under GPL v3.0</string>
+    <string name="gpl_notice">PDF Reader Pro - Open Source PDF Viewer\nCopyright (C) %d K M Rejowan Ahmmed\n\nThis program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">Welcome to\nPDF Reader Pro</string>
+    <string name="onboarding_welcome_desc">A clean, lightweight PDF reader built for simplicity. Open source, ad-free, and respects your privacy.</string>
+    <string name="onboarding_all_pdfs">All Your PDFs\nin One Place</string>
+    <string name="onboarding_all_pdfs_desc">Automatically discovers PDFs across your device. Browse by folders, sort by name, date, or size, and find any document instantly with search.</string>
+    <string name="onboarding_powerful">Powerful Reader\n&amp; PDF Tools</string>
+    <string name="onboarding_powerful_desc">Search text, customize themes, and adjust display settings. Plus built-in tools to merge, split, compress, and organize your PDFs.</string>
+    <string name="onboarding_storage">Storage Access\nRequired</string>
+    <string name="onboarding_storage_desc">Grant access to scan and display your PDF files. Your documents stay private and are never uploaded.</string>
+    <string name="onboarding_grant_access">Grant Access</string>
+    <string name="onboarding_continue">Continue</string>
+
+    <!-- Folder -->
+    <string name="folder_empty">This folder is empty</string>
+    <string name="no_pdf_in_folder">No PDF files found in this folder.</string>
+
+    <!-- Settings - Update Interval (renamed) -->
+    <string name="auto_check_interval">Auto-check Interval</string>
+
+    <!-- Install pending -->
+    <string name="pending_update_ready">v%1$s is ready to install</string>
+
+    <!-- Creator links -->
+    <string name="link_website">Website</string>
+    <string name="link_email">Email</string>
+    <string name="link_github">GitHub</string>
+    <string name="link_linkedin">LinkedIn</string>
+
+    <!-- Selected -->
+
+    <!-- Additional accessibility strings (unique) -->
+    <string name="cd_preview">Preview</string>
+    <string name="cd_view">View</string>
+    <string name="cd_sort">Sort</string>
+    <string name="cd_low">Low</string>
+    <string name="cd_high">High</string>
+    <string name="cd_list_view">List view</string>
+    <string name="cd_grid_view">Grid view</string>
+    <string name="cd_drag_to_reorder">Drag to reorder</string>
+    <string name="cd_watermark_image">Watermark image</string>
+    <string name="cd_watermark_preview">Watermark preview</string>
+    <string name="cd_reset_order">Reset order</string>
+    <string name="cd_add_more_pdfs">Add more PDFs</string>
+    <string name="cd_pdf_preview">PDF preview</string>
+    <string name="cd_show_password">Show password</string>
+    <string name="cd_hide_password">Hide password</string>
+    <string name="cd_favorite">Favorite</string>
+
+    <!-- Tool Screen Titles -->
+    <string name="tool_lock_pdf">Lock PDF</string>
+    <string name="tool_compress_pdf">Compress PDF</string>
+    <string name="tool_merge_pdfs">Merge PDFs</string>
+    <string name="tool_pdf_to_images">PDF to Images</string>
+    <string name="tool_image_to_pdf">Image to PDF</string>
+    <string name="tool_add_page_numbers">Add Page Numbers</string>
+    <string name="tool_add_watermark">Add Watermark</string>
+    <string name="tool_rotate_pdf_pages">Rotate PDF Pages</string>
+    <string name="tool_reorder_pdf_pages">Reorder PDF Pages</string>
+
+    <!-- Tool Screen Subtitles/Descriptions -->
+    <string name="tool_lock_desc">Add password protection to prevent unauthorized access</string>
+    <string name="tool_merge_desc">Combine multiple PDF files into one</string>
+    <string name="tool_pdf_to_images_desc">Export PDF pages as image files</string>
+    <string name="tool_image_to_pdf_desc">Convert your images into a single PDF document</string>
+
+    <!-- Common Tool Actions -->
+    <string name="new_file">New File</string>
+    <string name="new_export">New Export</string>
+    <string name="new_conversion">New Conversion</string>
+    <string name="add_more">Add More</string>
+    <string name="share_all_images">Share All Images</string>
+    <string name="export_images">Export Images</string>
+    <string name="rotate_pages">Rotate Pages</string>
+    <string name="save_reordered_pdf">Save Reordered PDF</string>
+    <string name="create_pdf">Create PDF</string>
+    <string name="overwrite_original_file">Overwrite original file</string>
+
+    <!-- Loading/Processing Messages -->
+    <string name="loading_pages">Loading pages…</string>
+    <string name="loading_pdf">Loading PDF…</string>
+    <string name="checking_pdf">Checking PDF…</string>
+    <string name="rotating">Rotating…</string>
+    <string name="saving">Saving…</string>
+    <string name="locking">Locking…</string>
+    <string name="unlocking">Unlocking…</string>
+    <string name="splitting">Splitting…</string>
+    <string name="compressing">Compressing…</string>
+    <string name="merging">Merging…</string>
+    <string name="exporting">Exporting…</string>
+    <string name="creating_pdf">Creating PDF…</string>
+    <string name="removing_pages">Removing…</string>
+    <string name="adding_page_numbers">Adding page numbers…</string>
+    <string name="adding_watermark">Adding watermark…</string>
+
+    <!-- Success Messages -->
+    <string name="rotation_complete">Rotation Complete!</string>
+    <string name="pages_reordered">Pages Reordered!</string>
+    <string name="pdf_locked">PDF Locked!</string>
+    <string name="pdf_unlocked">PDF Unlocked!</string>
+    <string name="pdf_split">PDF Split!</string>
+    <string name="pdf_compressed">PDF Compressed!</string>
+    <string name="pdfs_merged">PDFs Merged!</string>
+    <string name="images_exported">Images Exported!</string>
+    <string name="pdf_created">PDF Created!</string>
+    <string name="page_numbers_added">Page Numbers Added!</string>
+
+    <!-- Success Descriptions -->
+    <string name="pages_rotated_count">%d page(s) rotated</string>
+    <string name="pdf_saved_new_order">Your PDF has been saved with the new page order</string>
+    <string name="pdf_password_protected">Your PDF is now password protected</string>
+    <string name="password_protection_removed">Password protection has been removed</string>
+    <string name="images_created_count">%1$d %2$s image(s) created</string>
+    <string name="images_converted_count">%d image(s) converted</string>
+    <string name="pages_removed_count">%d page(s) removed</string>
+
+    <!-- Section Labels -->
+    <string name="section_rotation">ROTATION</string>
+    <string name="section_select_pages">SELECT PAGES</string>
+    <string name="section_owner_password">OWNER PASSWORD (REQUIRED)</string>
+    <string name="section_user_password">USER PASSWORD (OPTIONAL)</string>
+    <string name="section_permissions">PERMISSIONS</string>
+    <string name="section_enter_password">ENTER PASSWORD</string>
+    <string name="section_output_format">OUTPUT FORMAT</string>
+    <string name="section_pages_to_export">PAGES TO EXPORT</string>
+    <string name="section_images">IMAGES</string>
+    <string name="section_split_mode">SPLIT MODE</string>
+    <string name="section_compression_level">COMPRESSION LEVEL</string>
+    <string name="section_position">POSITION</string>
+    <string name="section_appearance">APPEARANCE</string>
+    <string name="section_watermark_type">WATERMARK TYPE</string>
+    <string name="section_text_settings">TEXT SETTINGS</string>
+    <string name="section_start_page">START PAGE</string>
+
+    <!-- Password Descriptions -->
+    <string name="owner_password_desc">Full access password for editing permissions</string>
+    <string name="user_password_desc">Required to open the PDF. Leave empty for no open password.</string>
+    <string name="enter_password_desc">Enter the password to unlock this PDF</string>
+    <string name="permissions_desc">What users can do when opening with user password</string>
+    <string name="allow_copying_content">Allow Copying Content</string>
+
+    <!-- Protection Status -->
+    <string name="password_protected">Password protected</string>
+    <string name="not_protected">Not protected</string>
+    <string name="no_password_protection">No Password Protection</string>
+
+    <!-- Page Selection -->
+    <string name="selected_of_count">%1$d of %2$d selected</string>
+    <string name="page_numbers_label">Page numbers</string>
+    <string name="page_numbers_hint">e.g., 1-5, 8, 10-12</string>
+    <string name="all_pages_label">All Pages (%d)</string>
+    <string name="quick_select_all">All</string>
+    <string name="quick_select_odd">Odd</string>
+    <string name="quick_select_even">Even</string>
+    <string name="quick_select_first_half">1st ½</string>
+    <string name="quick_select_second_half">2nd ½</string>
+    <string name="was_page">was %d</string>
+    <string name="page_selection_all">All pages (1-%1$d)</string>
+    <string name="page_selection_range">Pages %1$d-%2$d</string>
+    <string name="page_selection_custom">Pages %1$s</string>
+
+    <!-- Reorder -->
+    <string name="drag_hint">Long press and drag pages to reorder</string>
+
+    <!-- Format Options -->
+    <string name="format_png">PNG</string>
+    <string name="format_jpg">JPG</string>
+    <string name="format_lossless">Lossless quality</string>
+    <string name="format_smaller_size">Smaller file size</string>
+    <string name="will_create_images">Will create %1$d %2$s image(s)</string>
+
+    <!-- Compression Levels -->
+    <string name="compression_low">Low</string>
+    <string name="compression_medium">Medium</string>
+    <string name="compression_high">High</string>
+    <string name="compression_extreme">Extreme</string>
+    <string name="compression_low_desc">Best quality, larger file</string>
+    <string name="compression_medium_desc">Balanced quality and size</string>
+    <string name="compression_high_desc">Smaller file, reduced quality</string>
+    <string name="compression_extreme_desc">Smallest file, lowest quality</string>
+
+    <!-- Split Modes -->
+    <string name="split_extract_pages">Extract Pages</string>
+    <string name="split_single_pages">Single Pages</string>
+    <string name="split_range_desc">Split into a single PDF from page range</string>
+    <string name="split_extract_desc">Extract specific pages as a new PDF</string>
+    <string name="split_single_desc">Each page as separate PDF file</string>
+
+    <!-- Merge -->
+    <string name="no_pdfs_selected">No PDFs Selected</string>
+    <string name="add_pdfs_to_merge">Add two or more PDF files to merge them into a single document</string>
+    <string name="files_selected">%d files selected</string>
+    <string name="files_merged">%d files merged</string>
+
+    <!-- Image to PDF -->
+    <string name="images_selected">%d image(s) selected</string>
+
+    <!-- Page Numbers -->
+    <string name="position_bottom_left">Bottom Left</string>
+    <string name="position_bottom_center">Bottom Center</string>
+    <string name="position_bottom_right">Bottom Right</string>
+    <string name="position_top_left">Top Left</string>
+    <string name="position_top_center">Top Center</string>
+    <string name="position_top_right">Top Right</string>
+    <string name="format_simple">1, 2, 3</string>
+    <string name="format_dash">- 1 -</string>
+    <string name="format_page_of">Page 1 of N</string>
+
+    <!-- Watermark -->
+    <string name="watermark_text_label">Watermark Text</string>
+    <string name="watermark_text_hint">Enter watermark text</string>
+    <string name="watermark_type_text">Text</string>
+    <string name="watermark_type_image">Image</string>
+    <string name="scale">Scale</string>
+    <string name="watermark_preview_area">Watermark preview area</string>
+    <string name="no_image_selected">No image selected</string>
+
+    <!-- Remove Pages -->
+    <string name="pages_to_remove">%d pages to remove</string>
+    <string name="remove_selected_pages">Remove %d Pages</string>
+    <string name="remove_pages_btn">Remove Pages</string>
+    <string name="select_pages_to_remove_hint">Tap pages to select them for removal</string>
+
+    <!-- File Info in Results -->
+
+    <!-- Merge Screen -->
+    <string name="pdf_extension">.pdf</string>
+    <string name="select_pdfs">Select PDFs</string>
+    <string name="output_filename_label">Output filename</string>
+    <string name="range_option">Range</string>
+    <string name="from_page">From</string>
+    <string name="to_page">To</string>
+    <string name="page_numbers_example">e.g., 1, 3, 5-8, 12</string>
+    <string name="page_numbers_help">Enter page numbers or ranges separated by commas</string>
+    <string name="merge_empty_title">Merge PDF Files</string>
+    <string name="merge_empty_desc">Select multiple PDF files to combine them into a single document</string>
+    <string name="add_more_files">Add more files</string>
+    <string name="saved_to_path">Saved to: %1$s</string>
+    <string name="merging_pdfs">Merging PDFs…</string>
+    <string name="merge_complete">Merge Complete!</string>
+    <string name="merge_more_files">Merge More Files</string>
+    <string name="select_pages">Select Pages</string>
+    <string name="selection_mode">Selection Mode</string>
+    <string name="pages_range_info">Pages %1$s to %2$s will be included</string>
+
+    <!-- Split Screen -->
+    <string name="change">Change</string>
+    <string name="page_ranges_label">Page Ranges</string>
+    <string name="page_ranges_example">e.g., 1-5, 6-10, 11-15</string>
+    <string name="pages_to_extract_label">Pages to Extract</string>
+    <string name="split_range_help">Each range creates a separate PDF. Pages: 1-%d</string>
+    <string name="extract_pages_help">Creates a single PDF with selected pages. Pages: 1-%d</string>
+    <string name="output_prefix_label">Output prefix</string>
+    <string name="split_another_pdf">Split Another PDF</string>
+    <string name="split_empty_title">Split PDF File</string>
+    <string name="split_empty_desc">Select a PDF file to split into multiple parts or extract specific pages</string>
+    <string name="split_mode_title">Split Mode</string>
+    <string name="split_mode_by_ranges_label">By Ranges</string>
+    <string name="split_mode_by_ranges_desc">Multiple PDFs</string>
+    <string name="split_mode_every_n_label">Every N Pages</string>
+    <string name="split_mode_every_n_desc">Auto split</string>
+    <string name="split_mode_single_pages_label">Single Pages</string>
+    <string name="split_mode_single_pages_desc">1 page = 1 PDF</string>
+    <string name="split_mode_extract_label">Extract Pages</string>
+    <string name="split_mode_extract_desc">Single PDF</string>
+    <string name="split_options_title">Options</string>
+    <string name="split_will_create_one_pdf">Will create 1 PDF file</string>
+    <string name="split_will_create_pdfs">Will create %1$d PDF files</string>
+    <string name="split_every_one_page">Split every 1 page</string>
+    <string name="split_every_n_pages">Split every %1$d pages</string>
+    <string name="split_will_create_one_file_max">Will create 1 file (max: %1$d pages)</string>
+    <string name="split_will_create_files_max">Will create %1$d files (max: %2$d pages)</string>
+    <string name="split_into_individual_pages">Split into individual pages</string>
+    <string name="split_will_create_one_page_pdf">Will create 1 PDF with 1 page</string>
+    <string name="split_will_create_one_pdf_pages">Will create 1 PDF with %1$d pages</string>
+    <string name="splitting_pdf">Splitting PDF…</string>
+    <string name="split_complete">Split Complete!</string>
+    <string name="one_file_created">1 file created</string>
+    <string name="files_created_count">%1$d files created</string>
+
+    <!-- Remove Pages Screen -->
+    <string name="select_page_range">Select Page Range</string>
+    <string name="select_action">Select</string>
+    <string name="selected_for_removal_format">%1$d of %2$d selected for removal</string>
+    <string name="tool_remove_pages_desc">Select and delete unwanted pages from your PDF</string>
+    <string name="tap_to_select">TAP TO SELECT</string>
+    <string name="selected_pages_will_be_removed">Selected pages will be removed from the PDF</string>
+    <string name="quick_select_range">Range</string>
+    <string name="quick_select_first_n">First N</string>
+    <string name="quick_select_last_n">Last N</string>
+    <string name="quick_select_before">Before</string>
+    <string name="quick_select_after">After</string>
+    <string name="select_pages_range_hint">Select pages from start to end (inclusive)</string>
+    <string name="error_start_page_range">Start page must be 1-%1$d</string>
+    <string name="error_end_page_range">End page must be 1-%1$d</string>
+    <string name="error_start_less_than_end">Start must be less than end</string>
+    <string name="dialog_select_before_page">Select Before Page</string>
+    <string name="dialog_select_after_page">Select After Page</string>
+    <string name="dialog_hint_before_page">Pages before this will be selected</string>
+    <string name="dialog_hint_after_page">Pages after this will be selected</string>
+    <string name="dialog_select_first_n">Select First N Pages</string>
+    <string name="dialog_select_last_n">Select Last N Pages</string>
+    <string name="dialog_hint_first_n">First N pages will be selected</string>
+    <string name="dialog_hint_last_n">Last N pages will be selected</string>
+    <string name="number_of_pages">Number of pages</string>
+    <string name="page_number_label">Page number</string>
+    <string name="error_value_range">Value must be 1-%1$d</string>
+    <string name="cannot_remove_all_pages">Cannot remove all pages</string>
+    <string name="remove_one_page">Remove 1 Page</string>
+    <string name="remove_pages_count">Remove %1$d Pages</string>
+    <string name="removing">Removing…</string>
+    <string name="pages_removed">Pages Removed!</string>
+    <string name="one_page_removed">1 page removed</string>
+
+    <!-- Page Numbers Screen -->
+    <string name="prefix_label">Prefix</string>
+    <string name="prefix_hint">e.g., Page</string>
+    <string name="suffix_label">Suffix</string>
+    <string name="suffix_hint">e.g., .</string>
+    <string name="hex_label">Hex</string>
+    <string name="hex_prefix">#</string>
+    <string name="hex_help">Enter 6 hex characters (0-9, A-F)</string>
+    <string name="color_r">R</string>
+    <string name="color_g">G</string>
+    <string name="color_b">B</string>
+    <string name="skip_first_pages">Skip first N pages</string>
+
+    <!-- Input Validation Messages -->
+    <string name="validation_password_required">Password is required</string>
+    <string name="validation_password_too_short">Password must be at least %1$d characters</string>
+    <string name="validation_password_too_long">Password cannot exceed %1$d characters</string>
+    <string name="validation_filename_required">File name is required</string>
+    <string name="validation_filename_too_long">File name cannot exceed %1$d characters</string>
+    <string name="validation_filename_invalid_chars">File name contains invalid characters</string>
+    <string name="validation_filename_starts_with_dot">File name cannot start with a dot</string>
+    <string name="validation_filename_ends_with_dot">File name cannot end with a dot</string>
+    <string name="validation_page_required">Page number is required</string>
+    <string name="validation_page_invalid">Invalid page number</string>
+    <string name="validation_page_too_low">Page number must be at least 1</string>
+    <string name="validation_page_too_high">Page number cannot exceed %1$d</string>
+    <string name="validation_page_range_required">Page range is required</string>
+    <string name="validation_page_range_format">Invalid format. Use: 1-5, 7, 10-12</string>
+    <string name="validation_page_range_invalid">Start page must be less than end page</string>
+    <string name="validation_value_required">Value is required</string>
+    <string name="validation_value_invalid">Invalid value</string>
+    <string name="validation_value_too_low">Value must be at least %1$d</string>
+    <string name="validation_value_too_high">Value cannot exceed %1$d</string>
+    <string name="validation_color_invalid">Invalid color value</string>
+    <string name="validation_color_range">Color value must be 0-255</string>
+    <string name="password_min_hint">Minimum 4 characters required</string>
+
+    <plurals name="sign_unsaved_count">
+        <item quantity="one">%d signature not saved</item>
+        <item quantity="other">%d signatures not saved</item>
+    </plurals>
+    <string name="sort_alphabetical">Alphabetical</string>
+    <string name="sort_date_modified">Date Modified</string>
+    <string name="cd_close_selection">Close selection</string>
+    <string name="folder_label">Folder</string>
+    <string name="crash_details">Crash details</string>
+    <string name="copy_details">Copy details</string>
+    <string name="crash_details_copied">Crash details copied</string>
+    <string name="crash_report_subject">PDF Reader Pro crash report</string>
+    <string name="report_on_github">Report on GitHub</string>
+    <string name="no_browser_found">No browser found to open the link</string>
+    <string name="no_app_to_open">No app found to open this</string>
+    <string name="choose_language">Choose the app\'s language</string>
+    <string name="language_follow_system">Use your phone\'s language</string>
+    <plurals name="delete_count_files">
+        <item quantity="one">Delete %d file?</item>
+        <item quantity="other">Delete %d files?</item>
+    </plurals>
+    <plurals name="highlights_count">
+        <item quantity="one">%d highlight</item>
+        <item quantity="other">%d highlights</item>
+    </plurals>
+    <plurals name="bake_highlights_body">
+        <item quantity="one">This writes your %d highlight into a new PDF file, so it shows up in other PDF readers too. Your highlight in this app is kept either way.</item>
+        <item quantity="other">This writes your %d highlights into a new PDF file, so they show up in other PDF readers too. Your highlights in this app are kept either way.</item>
+    </plurals>
+    <plurals name="bake_highlights_done">
+        <item quantity="one">Saved %d highlight into the copy</item>
+        <item quantity="other">Saved %d highlights into the copy</item>
+    </plurals>
+    <plurals name="compress_page_info">
+        <item quantity="one">%1$d page • %2$s</item>
+        <item quantity="other">%1$d pages • %2$s</item>
+    </plurals>
+    <plurals name="pages_count_format">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="applied_to_pages">
+        <item quantity="one">Applied to %1$d page</item>
+        <item quantity="other">Applied to %1$d pages</item>
+    </plurals>
+    <plurals name="pages_size_dash_format">
+        <item quantity="one">%1$d page - %2$s</item>
+        <item quantity="other">%1$d pages - %2$s</item>
+    </plurals>
+    <plurals name="numbered_pages_format">
+        <item quantity="one">Numbered %1$d of %2$d page</item>
+        <item quantity="other">Numbered %1$d of %2$d pages</item>
+    </plurals>
+    <plurals name="pages_count">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <plurals name="cd_matching_highlights">
+        <item quantity="one">%1$d matching highlight</item>
+        <item quantity="other">%1$d matching highlights</item>
+    </plurals>
+    <plurals name="delete_files_count">
+        <item quantity="one">Delete %d file?</item>
+        <item quantity="other">Delete %d files?</item>
+    </plurals>
+    <plurals name="all_pages_count">
+        <item quantity="one">%d page</item>
+        <item quantity="other">All %d pages</item>
+    </plurals>
+    <plurals name="pages_modified">
+        <item quantity="one">%d page • Modified</item>
+        <item quantity="other">%d pages • Modified</item>
+    </plurals>
+    <plurals name="page_selection_custom_long">
+        <item quantity="one">Pages %1$s… (%2$d page)</item>
+        <item quantity="other">Pages %1$s… (%2$d pages)</item>
+    </plurals>
+    <plurals name="create_pdf_pages">
+        <item quantity="one">Create PDF (%d page)</item>
+        <item quantity="other">Create PDF (%d pages)</item>
+    </plurals>
+    <plurals name="pages_size_format">
+        <item quantity="one">%1$d page • %2$s</item>
+        <item quantity="other">%1$d pages • %2$s</item>
+    </plurals>
+    <plurals name="files_selected_count">
+        <item quantity="one">%1$d file selected</item>
+        <item quantity="other">%1$d files selected</item>
+    </plurals>
+    <plurals name="file_size_pages">
+        <item quantity="one">%1$s • %2$d page</item>
+        <item quantity="other">%1$s • %2$d pages</item>
+    </plurals>
+    <plurals name="pages_partial_format">
+        <item quantity="one">%1$d/%2$d page</item>
+        <item quantity="other">%1$d/%2$d pages</item>
+    </plurals>
+    <plurals name="pages_all_format">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">All %1$d pages</item>
+    </plurals>
+    <plurals name="total_pages_format">
+        <item quantity="one">Total: %1$d page</item>
+        <item quantity="other">Total: %1$d pages</item>
+    </plurals>
+    <plurals name="all_pages_included">
+        <item quantity="one">The %1$d page will be included</item>
+        <item quantity="other">All %1$d pages will be included</item>
+    </plurals>
+    <plurals name="pages_count_with_mode">
+        <item quantity="one">%1$d page • %2$s</item>
+        <item quantity="other">%1$d pages • %2$s</item>
+    </plurals>
+    <plurals name="split_will_create_separate_pdfs">
+        <item quantity="one">Will create %1$d separate PDF file</item>
+        <item quantity="other">Will create %1$d separate PDF files</item>
+    </plurals>
+    <plurals name="pdf_count_short">
+        <item quantity="one">%d PDF</item>
+        <item quantity="other">%d PDFs</item>
+    </plurals>
+    <string name="n_selected">%1$d selected</string>
+    <string name="all_selected">All</string>
+    <string name="color_black">Black</string>
+    <string name="color_dark_gray">Dark gray</string>
+    <string name="color_gray">Gray</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_amber">Amber</string>
+    <plurals name="of_n_files">
+        <item quantity="one">of %1$d file</item>
+        <item quantity="other">of %1$d files</item>
+    </plurals>
+
+    <!-- Teacher Class Mode, Stealth Lock, Drawing & Notes -->
+    <string name="lock_screen">Lock screen</string>
+    <string name="unlock_screen">Unlock</string>
+    <string name="screen_locked_hint">Screen locked. Tap top-right corner to unlock.</string>
+    <string name="screen_unlocked">Screen unlocked</string>
+    <string name="teacher_class_mode">Teacher Class Mode</string>
+    <string name="teacher_draw">Draw</string>
+    <string name="teacher_hand">Scroll / Select</string>
+    <string name="teacher_pen">Pen</string>
+    <string name="teacher_laser">Laser</string>
+    <string name="teacher_eraser">Eraser</string>
+    <string name="teacher_undo">Undo</string>
+    <string name="teacher_redo">Redo</string>
+    <string name="teacher_clear_drawing">Clear page</string>
+    <string name="teacher_done">Done</string>
+    <string name="teacher_prev">Prev</string>
+    <string name="teacher_next">Next</string>
+    <string name="teacher_fit">Fit</string>
+    <string name="teacher_exit">Exit</string>
+    <string name="teacher_notes">Notes</string>
+    <string name="add_note">Add note</string>
+    <string name="edit_note">Edit note</string>
+    <string name="sticky_notes">Sticky notes</string>
+    <string name="add_sticky_note">Sticky note</string>
+    <string name="place_sticky_note_hint">Tap anywhere on the page to place a note</string>
+    <string name="sticky_note_title">Sticky note</string>
+    <string name="sticky_note_placeholder">Write a teaching note for this page…</string>
+    <string name="delete_note">Delete</string>
+    <string name="save_note">Save</string>
+    <string name="pen_color_red">Red pen</string>
+    <string name="pen_color_blue">Blue pen</string>
+    <string name="pen_color_green">Green pen</string>
+    <string name="pen_color_yellow">Yellow pen</string>
+    <string name="pen_thickness_fine">Fine stroke</string>
+    <string name="pen_thickness_medium">Medium stroke</string>
+    <string name="pen_thickness_bold">Bold stroke</string>
+    <string name="highlight_note_title">Highlight note</string>
+    <string name="highlight_note_label">Your teaching note</string>
+    <string name="highlight_note_placeholder">e.g. This is important for the exam</string>
+    <string name="remove_note">Remove note</string>
+</resources>
