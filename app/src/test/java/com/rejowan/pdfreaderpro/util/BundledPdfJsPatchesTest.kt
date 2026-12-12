@@ -13,7 +13,11 @@ import java.io.File
 class BundledPdfJsPatchesTest {
 
     private val assets = File("src/main/assets/com/rejowan/mozilla")
-    private val pdf by lazy { File(assets, "build/pdf.mjs").readText() }
+    private val pdf by lazy {
+        val primary = File(assets, "build/pdf.mjs")
+        val target = if (primary.exists()) primary else File(assets, "engine/pdf.mjs")
+        target.readText()
+    }
     private val viewer by lazy { File(assets, "pdfjs/pdf_viewer.mjs").readText() }
 
     @Test

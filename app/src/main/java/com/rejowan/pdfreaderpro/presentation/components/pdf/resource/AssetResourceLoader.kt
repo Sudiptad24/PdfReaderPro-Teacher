@@ -46,7 +46,8 @@ internal class AssetsPathHandler(
 ) : PathHandler by actualAssetLoader {
 
     override fun handle(path: String): WebResourceResponse? {
-        val error = assetExists(context, path)
+        val resolvedPath = resolveBuildAssetPath(context, path)
+        val error = assetExists(context, resolvedPath)
         if (error != null) {
             when ("$error") {
                 "java.io.FileNotFoundException: com/rejowan/mozilla/web/wasm/openjpeg.wasm",
@@ -56,7 +57,7 @@ internal class AssetsPathHandler(
                 "java.io.FileNotFoundException: com/rejowan/mozilla/web/wasm/qcms_bg.wasm"
                     -> onError(PdfException("Color profile not found. Please include icc module!"))
 
-                else -> if (path.startsWith("com/rejowan/mozilla/web/cmaps/")) {
+                else -> if (resolvedPath.startsWith("com/rejowan/mozilla/web/cmaps/")) {
                     // Character maps for CJK and other non-embedded fonts (#89).
                     onError(PdfException("Character map not found. Please include cmaps module!"))
                 } else {
@@ -66,8 +67,18 @@ internal class AssetsPathHandler(
             return null
         }
 
-        return actualAssetLoader.handle(path)
+        return actualAssetLoader.handle(resolvedPath)
     }
+}
+
+private fun resolveBuildAssetPath(context: Context, path: String): String {
+    if (path.startsWith("com/rejowan/mozilla/build/") && assetExists(context, path) != null) {
+        val fallback = path.replaceFirst("com/rejowan/mozilla/build/", "com/rejowan/mozilla/engine/")
+        if (assetExists(context, fallback) == null) {
+            return fallback
+        }
+    }
+    return path
 }
 
 private fun assetExists(context: Context, path: String): Exception? {

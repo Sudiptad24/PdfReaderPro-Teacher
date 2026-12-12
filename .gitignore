@@ -7,8 +7,10 @@ local.properties
 .idea/
 
 # Build files
-/build
-*/build/
+/build/
+/app/build/
+!app/src/main/assets/com/rejowan/mozilla/build/
+!app/src/main/assets/com/rejowan/mozilla/build/**
 *.apk
 *.aab
 
