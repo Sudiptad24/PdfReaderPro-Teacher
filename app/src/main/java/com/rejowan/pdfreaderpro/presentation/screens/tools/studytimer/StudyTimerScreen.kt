@@ -66,7 +66,7 @@ import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.data.local.AiPreferencesStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.get
+import org.koin.compose.koinInject
 import java.time.LocalDate
 import java.util.Locale
 
@@ -84,7 +84,7 @@ private enum class Phase { FOCUS, BREAK }
 fun StudyTimerScreen(
     navController: NavController
 ) {
-    val aiStore = get<AiPreferencesStore>()
+    val aiStore = koinInject<AiPreferencesStore>()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val stats by aiStore.studyDayStats.collectAsState(

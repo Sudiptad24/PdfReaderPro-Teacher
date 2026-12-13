@@ -45,7 +45,7 @@ import com.rejowan.pdfreaderpro.data.local.AiPreferencesStore
 import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.get
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,8 +53,8 @@ fun AiStudyAssistantSheet(
     initialText: String,
     onDismiss: () -> Unit
 ) {
-    val aiStore = get<AiPreferencesStore>()
-    val aiService = get<AiStudyService>()
+    val aiStore = koinInject<AiPreferencesStore>()
+    val aiService = koinInject<AiStudyService>()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
