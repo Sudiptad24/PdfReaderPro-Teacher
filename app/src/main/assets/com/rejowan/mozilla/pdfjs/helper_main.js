@@ -223,7 +223,9 @@ function setupHelper() {
 
     setupSelectionReporting();
     setupHighlightRendering();
+    setupInkRendering();
     setupHorizontalScrollLock();
+    setupPresentationPageLock();
 
     // Center the active match in the viewport instead of pinning it ~50px
     // below the top (PDF.js's MATCH_SCROLL_OFFSET_TOP). The original scroll

@@ -12,7 +12,9 @@ import com.rejowan.pdfreaderpro.domain.repository.PdfToolsRepository
 import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
 import com.rejowan.pdfreaderpro.domain.repository.RecentRepository
 import com.rejowan.pdfreaderpro.domain.repository.UpdateRepository
+import com.rejowan.pdfreaderpro.data.local.McqExamStore
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
+import com.rejowan.pdfreaderpro.util.QuizSoundEngine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.koin.android.ext.koin.androidContext
@@ -31,4 +33,6 @@ val repositoryModule = module {
     single<PdfToolsRepository> { PdfToolsRepositoryImpl(androidContext()) }
     single<UpdateRepository> { UpdateRepositoryImpl(get(), get()) }
     single { ApkDownloadManager(androidContext()) }
+    single { McqExamStore(androidContext()) }
+    factory { QuizSoundEngine() }
 }

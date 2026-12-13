@@ -1,6 +1,7 @@
 package com.rejowan.pdfreaderpro.presentation.screens.reader.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +46,11 @@ import androidx.compose.ui.semantics.Role
 @Composable
 fun BakeHighlightsDialog(
     highlightCount: Int,
+    inkCount: Int = 0,
+    stickyNoteCount: Int = 0,
+    canSaveInPlace: Boolean = false,
     onConfirm: () -> Unit,
+    onConfirmInPlace: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var isAcknowledged by remember { mutableStateOf(false) }
@@ -68,7 +74,7 @@ fun BakeHighlightsDialog(
         },
         title = {
             Text(
-                text = stringResource(R.string.bake_highlights_title),
+                text = stringResource(R.string.export_annotations_title),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.SemiBold
                 )
@@ -76,12 +82,19 @@ fun BakeHighlightsDialog(
         },
         text = {
             Column {
+                val summary = buildString {
+                    val parts = mutableListOf<String>()
+                    if (highlightCount > 0) parts += pluralStringResource(R.plurals.bake_highlights_count, highlightCount, highlightCount)
+                    if (inkCount > 0) parts += pluralStringResource(R.plurals.bake_ink_count, inkCount, inkCount)
+                    if (stickyNoteCount > 0) parts += pluralStringResource(R.plurals.bake_notes_count, stickyNoteCount, stickyNoteCount)
+                    append(parts.joinToString(", "))
+                }
                 Text(
-                    text = pluralStringResource(R.plurals.bake_highlights_body, highlightCount, highlightCount),
+                    text = stringResource(R.string.export_annotations_body, summary),
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                     text = stringResource(R.string.bake_highlights_caveat),
@@ -89,7 +102,7 @@ fun BakeHighlightsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier
@@ -105,9 +118,21 @@ fun BakeHighlightsDialog(
                     Spacer(modifier = Modifier.width(4.dp))
 
                     Text(
-                        text = stringResource(R.string.bake_highlights_confirm_check),
+                        text = stringResource(R.string.export_annotations_confirm_check),
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+
+                if (canSaveInPlace && onConfirmInPlace != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onConfirmInPlace,
+                        enabled = isAcknowledged,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.export_save_in_place))
+                    }
                 }
             }
         },

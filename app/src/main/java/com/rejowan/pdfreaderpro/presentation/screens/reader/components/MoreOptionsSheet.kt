@@ -355,8 +355,8 @@ private fun MoreOptionsSheetContent(
         if (hasHighlights) {
             OptionItem(
                 icon = Icons.Rounded.SaveAlt,
-                title = stringResource(R.string.save_with_highlights),
-                subtitle = stringResource(R.string.save_with_highlights_desc),
+                title = stringResource(R.string.export_annotations_title),
+                subtitle = stringResource(R.string.export_annotations_desc),
                 accentColor = AccentTeal,
                 onClick = {
                     onDismiss()

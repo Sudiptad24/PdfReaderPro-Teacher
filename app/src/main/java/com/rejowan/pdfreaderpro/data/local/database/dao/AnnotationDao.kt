@@ -22,6 +22,16 @@ interface AnnotationDao {
     @Query("SELECT * FROM annotations WHERE pdfPath = :pdfPath AND type = 'sticky_note' ORDER BY pageNumber ASC, createdAt ASC")
     fun getStickyNotesForPdf(pdfPath: String): Flow<List<AnnotationEntity>>
 
+    /** Page-anchored freehand ink drawings ordered for deterministic rendering and export. */
+    @Query("SELECT * FROM annotations WHERE pdfPath = :pdfPath AND type = 'ink_drawing' ORDER BY pageNumber ASC, createdAt ASC, id ASC")
+    fun getInkDrawingsForPdf(pdfPath: String): Flow<List<AnnotationEntity>>
+
+    @Query("DELETE FROM annotations WHERE pdfPath = :pdfPath AND pageNumber = :pageNumber AND type = 'ink_drawing'")
+    suspend fun deleteInkForPage(pdfPath: String, pageNumber: Int)
+
+    @Query("DELETE FROM annotations WHERE id IN (:ids)")
+    suspend fun deleteInkByIds(ids: List<Long>)
+
     @Query("SELECT * FROM annotations WHERE id = :id")
     suspend fun getById(id: Long): AnnotationEntity?
 

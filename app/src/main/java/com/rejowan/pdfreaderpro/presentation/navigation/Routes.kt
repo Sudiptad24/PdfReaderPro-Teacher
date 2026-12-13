@@ -96,6 +96,16 @@ data class ToolPdfToImage(
 )
 
 @Serializable
+data class ToolMcqExam(
+    val examId: String? = null
+)
+
+@Serializable
+data class ToolMcqCreator(
+    val examId: String? = null
+)
+
+@Serializable
 data class ToolResult(
     val toolType: String,
     val outputPath: String? = null,

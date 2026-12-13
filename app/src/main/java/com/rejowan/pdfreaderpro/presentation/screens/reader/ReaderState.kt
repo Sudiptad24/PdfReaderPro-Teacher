@@ -2,7 +2,9 @@ package com.rejowan.pdfreaderpro.presentation.screens.reader
 
 import com.rejowan.pdfreaderpro.data.local.database.entity.BookmarkEntity
 import com.rejowan.pdfreaderpro.domain.model.Highlight
+import com.rejowan.pdfreaderpro.domain.model.InkDrawing
 import com.rejowan.pdfreaderpro.domain.model.StickyNote
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.ScreenInkPoint
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SelectionAnchor
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
@@ -52,11 +54,11 @@ data class ReaderState(
     val activeDrawTool: TeacherDrawTool = TeacherDrawTool.PEN,
     val drawColor: Int = TeacherDrawColors.RED,
     val drawStrokeWidthDp: Float = 4f,
-    /** Per-page committed strokes (0-based page index -> strokes). */
-    val pageStrokes: Map<Int, List<DrawStroke>> = emptyMap(),
-    /** Per-page undo/redo snapshot stacks for Draw, Erase, and Clear All. */
-    val drawUndoStack: Map<Int, List<List<DrawStroke>>> = emptyMap(),
-    val drawRedoStack: Map<Int, List<List<DrawStroke>>> = emptyMap(),
+    /** Page-anchored ink strokes loaded from Room DB (survive zoom & page switches). */
+    val inkDrawings: List<InkDrawing> = emptyList(),
+    /** Per-page undo/redo operations backed by Room DB. */
+    val inkUndoStack: Map<Int, List<InkUndoOp>> = emptyMap(),
+    val inkRedoStack: Map<Int, List<InkUndoOp>> = emptyMap(),
     /** One-tap sticky note placement mode on the current page. */
     val isPlacingStickyNote: Boolean = false,
     val showQuickActions: Boolean = true,
@@ -242,10 +244,13 @@ data class ReaderState(
     /** The prev/next strip, shown after jumping to a highlight. */
     val isHighlightNavVisible: Boolean = false,
 
-    /** Confirmation for writing highlights into a copy of the PDF. */
+    /** Confirmation for exporting highlights, ink drawings, and sticky notes into a PDF. */
     val isBakeHighlightsDialogVisible: Boolean = false,
 
     val isBakingHighlights: Boolean = false,
+
+    /** True while baking all teacher annotations (ink + highlights + sticky notes) into a PDF. */
+    val isSavingAnnotatedPdf: Boolean = false,
 
     /**
      * Freezes horizontal panning at the page's current position. Stored per
@@ -350,6 +355,7 @@ sealed class ReaderEvent {
     data object ShareDocument : ReaderEvent()
     data object SaveDocumentPicker : ReaderEvent()
     data object BakeHighlightsPicker : ReaderEvent()
+    data object ExportAnnotatedPdfPicker : ReaderEvent()
     data object SaveDecryptedCopyPicker : ReaderEvent()
     data object SaveSignedCopyPicker : ReaderEvent()
     data object FavoriteAdded : ReaderEvent()
@@ -396,11 +402,20 @@ sealed class ReaderAction {
     data object RevealUnlockHint : ReaderAction()
     data object HideUnlockHint : ReaderAction()
     data object ToggleDrawingMode : ReaderAction()
+    data class EnterDrawingFromLock(val tool: TeacherDrawTool) : ReaderAction()
     data class SetDrawTool(val tool: TeacherDrawTool) : ReaderAction()
     data class SetDrawColor(val color: Int) : ReaderAction()
     data class SetDrawStrokeWidth(val widthDp: Float) : ReaderAction()
-    data class AddDrawStroke(val page: Int, val stroke: DrawStroke) : ReaderAction()
-    data class EraseDrawStroke(val page: Int, val strokeId: Long) : ReaderAction()
+    data class CommitInkStrokeFromScreen(
+        val screenPoints: List<ScreenInkPoint>,
+        val color: Int,
+        val strokeWidthCssPx: Float
+    ) : ReaderAction()
+    data class EraseInkAtScreen(
+        val xFrac: Float,
+        val yFrac: Float,
+        val radiusCssPx: Float
+    ) : ReaderAction()
     data class UndoDraw(val page: Int) : ReaderAction()
     data class RedoDraw(val page: Int) : ReaderAction()
     data class ClearPageDrawings(val page: Int) : ReaderAction()
@@ -536,6 +551,7 @@ sealed class ReaderAction {
     data object ShowBakeHighlightsDialog : ReaderAction()
     data object HideBakeHighlightsDialog : ReaderAction()
     data object ConfirmBakeHighlights : ReaderAction()
+    data object ConfirmBakeAnnotationsInPlace : ReaderAction()
 
     /** Write a copy of a password protected document with the encryption removed. */
     data object SaveDecryptedCopy : ReaderAction()
@@ -586,13 +602,11 @@ data class DrawPoint(
     val y: Float
 )
 
-/** Single freehand stroke on a PDF page. */
-data class DrawStroke(
-    val id: Long,
-    val points: List<DrawPoint>,
-    val color: Int,
-    val strokeWidthDp: Float
-)
+/** Undo/redo unit for persisted ink strokes on a page. */
+sealed class InkUndoOp {
+    data class Added(val stroke: InkDrawing) : InkUndoOp()
+    data class Removed(val strokes: List<InkDrawing>) : InkUndoOp()
+}
 
 /** High-contrast classroom ink palette for TV / projector mirroring. */
 object TeacherDrawColors {

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,8 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rejowan.pdfreaderpro.R
-import com.rejowan.pdfreaderpro.presentation.screens.reader.DrawPoint
-import com.rejowan.pdfreaderpro.presentation.screens.reader.DrawStroke
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.ScreenInkPoint
 import com.rejowan.pdfreaderpro.presentation.screens.reader.TeacherDrawColors
 import com.rejowan.pdfreaderpro.presentation.screens.reader.TeacherDrawTool
 import kotlinx.coroutines.delay
@@ -83,37 +83,58 @@ private data class LaserTrailPoint(
     val timestampMs: Long
 )
 
+private data class PendingInkRender(
+    val points: List<ScreenInkPoint>,
+    val color: Int,
+    val strokeWidthDp: Float
+)
+
 private const val LASER_LIFETIME_MS = 750L
 private val STROKE_WIDTH_PRESETS = listOf(3f, 6f, 10f)
 
 /**
- * High-contrast, low-latency Compose drawing & laser pointer overlay for Teacher Class Mode.
+ * Low-latency live drawing & laser pointer capture overlay for Teacher Mode.
  *
- * When [isDrawingMode] is false or [activeTool] is [TeacherDrawTool.HAND], this overlay attaches
- * NO pointer interception so WebView scrolling, zooming, text selection, and highlight taps work natively.
+ * Committed strokes are mapped to PDF page coordinates inside PDF.js SVG layers so they remain
+ * locked to lines and text across zoom, pan, and page turns. While a stroke is being drawn
+ * (and for a tiny handoff window after finger release), this canvas renders it smoothly at 60fps.
+ *
+ * When [isDrawingMode] is false or [activeTool] is [TeacherDrawTool.HAND], zero pointer
+ * interception happens so native 2-finger pinch-zoom, text selection, and sticky notes work.
  */
 @Composable
 fun TeacherDrawingOverlay(
     isDrawingMode: Boolean,
     activeTool: TeacherDrawTool,
     currentPage: Int,
-    strokes: List<DrawStroke>,
+    committedStrokeCount: Int,
     drawColor: Int,
     strokeWidthDp: Float,
-    onStrokeComplete: (DrawStroke) -> Unit,
-    onEraseStroke: (Long) -> Unit,
+    onScreenStrokeComplete: (points: List<ScreenInkPoint>, color: Int, strokeWidthDp: Float) -> Unit,
+    onEraseAtScreen: (xFrac: Float, yFrac: Float, radiusCssPx: Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val latestStrokes by rememberUpdatedState(strokes)
     val latestColor by rememberUpdatedState(drawColor)
     val latestWidthDp by rememberUpdatedState(strokeWidthDp)
-    val latestOnStrokeComplete by rememberUpdatedState(onStrokeComplete)
-    val latestOnEraseStroke by rememberUpdatedState(onEraseStroke)
+    val latestOnStrokeComplete by rememberUpdatedState(onScreenStrokeComplete)
+    val latestOnEraseAtScreen by rememberUpdatedState(onEraseAtScreen)
 
-    val activePoints = remember(currentPage) { mutableStateListOf<DrawPoint>() }
+    val activePoints = remember(currentPage) { mutableStateListOf<ScreenInkPoint>() }
+    var pendingHold by remember(currentPage) { mutableStateOf<PendingInkRender?>(null) }
     val laserTrail = remember { mutableStateListOf<LaserTrailPoint>() }
     var eraserPosition by remember { mutableStateOf<Offset?>(null) }
     var laserTickMs by remember { mutableLongStateOf(0L) }
+
+    // Clear the brief handoff preview once Room emits the committed stroke or after fallback timeout.
+    LaunchedEffect(committedStrokeCount) {
+        pendingHold = null
+    }
+    LaunchedEffect(pendingHold) {
+        if (pendingHold != null) {
+            delay(180L)
+            pendingHold = null
+        }
+    }
 
     // Animate laser point fade-out smoothly without holding permanent marks.
     LaunchedEffect(laserTrail.size) {
@@ -126,7 +147,8 @@ fun TeacherDrawingOverlay(
     }
 
     val density = LocalDensity.current
-    val eraserRadiusPx = with(density) { 22.dp.toPx() }
+    val eraserRadiusDp = 24f
+    val eraserRadiusPx = with(density) { eraserRadiusDp.dp.toPx() }
     val shouldInterceptTouches = isDrawingMode && activeTool != TeacherDrawTool.HAND
 
     val gestureModifier = if (shouldInterceptTouches) {
@@ -142,7 +164,7 @@ fun TeacherDrawingOverlay(
                     TeacherDrawTool.PEN -> {
                         activePoints.clear()
                         activePoints.add(
-                            DrawPoint(
+                            ScreenInkPoint(
                                 x = (down.position.x / w).coerceIn(0f, 1f),
                                 y = (down.position.y / h).coerceIn(0f, 1f)
                             )
@@ -160,7 +182,7 @@ fun TeacherDrawingOverlay(
                             }
                             if (change.position != change.previousPosition) {
                                 activePoints.add(
-                                    DrawPoint(
+                                    ScreenInkPoint(
                                         x = (change.position.x / w).coerceIn(0f, 1f),
                                         y = (change.position.y / h).coerceIn(0f, 1f)
                                     )
@@ -174,37 +196,29 @@ fun TeacherDrawingOverlay(
                             } else {
                                 activePoints.toList()
                             }
-                            latestOnStrokeComplete(
-                                DrawStroke(
-                                    id = System.nanoTime(),
-                                    points = finalized,
-                                    color = latestColor,
-                                    strokeWidthDp = latestWidthDp
-                                )
-                            )
+                            pendingHold = PendingInkRender(finalized, latestColor, latestWidthDp)
                             activePoints.clear()
+                            latestOnStrokeComplete(finalized, latestColor, latestWidthDp)
                         }
                     }
 
                     TeacherDrawTool.ERASER -> {
-                        fun eraseNear(pos: Offset) {
+                        var lastHitCheckPos: Offset? = null
+                        fun eraseNear(pos: Offset, force: Boolean = false) {
                             eraserPosition = pos
-                            val hit = latestStrokes.firstOrNull { stroke ->
-                                isPointNearStroke(
-                                    px = pos.x,
-                                    py = pos.y,
-                                    stroke = stroke,
-                                    canvasWidth = w,
-                                    canvasHeight = h,
-                                    thresholdPx = eraserRadiusPx + with(density) { stroke.strokeWidthDp.dp.toPx() / 2f }
-                                )
+                            val prev = lastHitCheckPos
+                            if (!force && prev != null && hypot(pos.x - prev.x, pos.y - prev.y) < 12f) {
+                                return
                             }
-                            if (hit != null) {
-                                latestOnEraseStroke(hit.id)
-                            }
+                            lastHitCheckPos = pos
+                            latestOnEraseAtScreen(
+                                (pos.x / w).coerceIn(0f, 1f),
+                                (pos.y / h).coerceIn(0f, 1f),
+                                eraserRadiusDp
+                            )
                         }
 
-                        eraseNear(down.position)
+                        eraseNear(down.position, force = true)
                         var pointerId = down.id
                         while (true) {
                             val event = awaitPointerEvent()
@@ -265,18 +279,18 @@ fun TeacherDrawingOverlay(
             .fillMaxSize()
             .then(gestureModifier)
     ) {
-        // 1. Committed strokes for the current page
-        strokes.forEach { stroke ->
-            drawSmoothStroke(
-                points = stroke.points,
-                color = Color(stroke.color),
-                strokeWidthPx = stroke.strokeWidthDp.dp.toPx()
+        // 1. Brief handoff render while stroke coordinates map to PDF.js SVG
+        pendingHold?.let { hold ->
+            drawSmoothScreenStroke(
+                points = hold.points,
+                color = Color(hold.color),
+                strokeWidthPx = hold.strokeWidthDp.dp.toPx()
             )
         }
 
         // 2. Live in-progress pen stroke
         if (activePoints.isNotEmpty()) {
-            drawSmoothStroke(
+            drawSmoothScreenStroke(
                 points = activePoints,
                 color = Color(drawColor),
                 strokeWidthPx = strokeWidthDp.dp.toPx()
@@ -328,13 +342,13 @@ fun TeacherDrawingOverlay(
         // 4. Visual eraser ring while dragging in eraser mode
         eraserPosition?.let { pos ->
             drawCircle(
-                color = Color.White.copy(alpha = 0.75f),
+                color = Color.White.copy(alpha = 0.8f),
                 radius = eraserRadiusPx,
                 center = pos,
                 style = Stroke(width = 2.dp.toPx())
             )
             drawCircle(
-                color = Color.Black.copy(alpha = 0.12f),
+                color = Color.Black.copy(alpha = 0.14f),
                 radius = eraserRadiusPx,
                 center = pos
             )
@@ -342,8 +356,8 @@ fun TeacherDrawingOverlay(
     }
 }
 
-private fun DrawScope.drawSmoothStroke(
-    points: List<DrawPoint>,
+private fun DrawScope.drawSmoothScreenStroke(
+    points: List<ScreenInkPoint>,
     color: Color,
     strokeWidthPx: Float
 ) {
@@ -380,51 +394,6 @@ private fun DrawScope.drawSmoothStroke(
     )
 }
 
-private fun isPointNearStroke(
-    px: Float,
-    py: Float,
-    stroke: DrawStroke,
-    canvasWidth: Float,
-    canvasHeight: Float,
-    thresholdPx: Float
-): Boolean {
-    val pts = stroke.points
-    if (pts.isEmpty()) return false
-    if (pts.size == 1) {
-        val sx = pts[0].x * canvasWidth
-        val sy = pts[0].y * canvasHeight
-        return hypot(px - sx, py - sy) <= thresholdPx
-    }
-    for (i in 1 until pts.size) {
-        val ax = pts[i - 1].x * canvasWidth
-        val ay = pts[i - 1].y * canvasHeight
-        val bx = pts[i].x * canvasWidth
-        val by = pts[i].y * canvasHeight
-        if (distanceToSegment(px, py, ax, ay, bx, by) <= thresholdPx) {
-            return true
-        }
-    }
-    return false
-}
-
-private fun distanceToSegment(
-    px: Float,
-    py: Float,
-    ax: Float,
-    ay: Float,
-    bx: Float,
-    by: Float
-): Float {
-    val dx = bx - ax
-    val dy = by - ay
-    val lenSq = dx * dx + dy * dy
-    if (lenSq == 0f) return hypot(px - ax, py - ay)
-    val t = (((px - ax) * dx + (py - ay) * dy) / lenSq).coerceIn(0f, 1f)
-    val projX = ax + t * dx
-    val projY = ay + t * dy
-    return hypot(px - projX, py - projY)
-}
-
 /**
  * Mirror-friendly compact floating drawing dock for teachers.
  */
@@ -437,12 +406,14 @@ fun TeacherDrawingDock(
     canUndo: Boolean,
     canRedo: Boolean,
     hasStrokes: Boolean,
+    hasAnyAnnotations: Boolean,
     onSelectTool: (TeacherDrawTool) -> Unit,
     onSelectColor: (Int) -> Unit,
     onSelectStrokeWidth: (Float) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onClearPage: () -> Unit,
+    onSaveToPdf: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -467,7 +438,7 @@ fun TeacherDrawingDock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Hand / Scroll & Text Selection pass-through
+                // Hand / Zoom & Text Selection pass-through
                 DockToolButton(
                     icon = Icons.Rounded.PanTool,
                     contentDescription = stringResource(R.string.teacher_hand),
@@ -612,6 +583,16 @@ fun TeacherDrawingDock(
                     tint = Color(0xFFFF8A80),
                     onClick = onClearPage,
                     testTag = "draw_clear"
+                )
+
+                // Save / Export to PDF
+                DockActionIcon(
+                    icon = Icons.Rounded.SaveAlt,
+                    contentDescription = stringResource(R.string.save_to_pdf),
+                    enabled = hasAnyAnnotations,
+                    tint = Color(0xFF80CBC4),
+                    onClick = onSaveToPdf,
+                    testTag = "draw_save_pdf"
                 )
 
                 Spacer(modifier = Modifier.width(2.dp))

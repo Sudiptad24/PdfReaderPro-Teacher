@@ -24,6 +24,8 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.rotate.RotateScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.watermark.WatermarkScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pagenumbers.PageNumbersScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.imagetopdf.ImageToPdfScreen
+import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreatorScreen
+import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.split.SplitScreen
 import org.koin.androidx.compose.koinViewModel
@@ -210,6 +212,24 @@ fun PdfReaderNavHost(
             )
         }
 
+        // Tool: MCQ Exam & Practice (Teacher Presentation Mode)
+        composable<ToolMcqExam> { backStackEntry ->
+            val route: ToolMcqExam = backStackEntry.toRoute()
+            McqExamScreen(
+                navController = navController,
+                initialExamId = route.examId
+            )
+        }
+
+        // Tool: MCQ JSON Creator & Re-Editor
+        composable<ToolMcqCreator> { backStackEntry ->
+            val route: ToolMcqCreator = backStackEntry.toRoute()
+            McqCreatorScreen(
+                navController = navController,
+                initialExamId = route.examId
+            )
+        }
+
         // Tool Result Screen
         composable<ToolResult> { backStackEntry ->
             val toolResult: ToolResult = backStackEntry.toRoute()
@@ -352,4 +372,12 @@ fun NavController.navigateToImageToPdfTool() {
  */
 fun NavController.navigateToPdfToImageTool(filePath: String) {
     navigate(ToolPdfToImage(filePath = filePath))
+}
+
+fun NavController.navigateToMcqExamTool(examId: String? = null) {
+    navigate(ToolMcqExam(examId = examId))
+}
+
+fun NavController.navigateToMcqCreatorTool(examId: String? = null) {
+    navigate(ToolMcqCreator(examId = examId))
 }

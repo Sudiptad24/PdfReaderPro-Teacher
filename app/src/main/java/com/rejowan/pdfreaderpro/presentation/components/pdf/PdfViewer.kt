@@ -36,8 +36,10 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.js.toJsHex
 import com.rejowan.pdfreaderpro.presentation.components.pdf.js.toJsRgba
 import com.rejowan.pdfreaderpro.presentation.components.pdf.js.toJsString
 import com.rejowan.pdfreaderpro.presentation.components.pdf.js.with
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.MappedInkStroke
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.PdfQuad
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedHighlight
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedInkStroke
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SideBarTreeItem
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
 import kotlinx.serialization.SerializationException
@@ -1806,6 +1808,80 @@ class PdfViewer @JvmOverloads constructor(
      */
     fun setHorizontalScrollLock(locked: Boolean) {
         webView callDirectly "setHorizontalScrollLock"(locked)
+    }
+
+    /**
+     * Freezes 1-finger page drag/scroll for TV mirroring lock mode while keeping
+     * 2-finger pinch-to-zoom, text selection, and highlight taps functional.
+     */
+    fun setPresentationPageLock(locked: Boolean) {
+        if (!isInitialized) return
+        webView callDirectly "setPresentationPageLock"(locked)
+    }
+
+    /**
+     * Replaces the freehand ink drawings anchored to PDF page coordinates.
+     */
+    fun setInkDrawings(strokes: List<RenderedInkStroke>) {
+        if (!isInitialized) return
+        val payload = Json.encodeToString(strokes)
+        webView callDirectly "applyStoredInkDrawings"(payload.toJsString())
+    }
+
+    /**
+     * Maps container-relative screen stroke fractions (0..1) into normalized PDF page
+     * coordinates for the page under the stroke.
+     */
+    fun mapScreenPointsToPdfInk(
+        pointsJson: String,
+        strokeWidthCssPx: Float,
+        callback: (MappedInkStroke?) -> Unit
+    ) {
+        if (!isInitialized) {
+            callback(null)
+            return
+        }
+        webView callDirectly "mapScreenPointsToPdfInk"(pointsJson.toJsString(), strokeWidthCssPx) { raw ->
+            callback(parseMappedInkResult(raw))
+        }
+    }
+
+    /**
+     * Hit-tests stored page-anchored ink strokes at container-relative fraction ([xFrac], [yFrac]).
+     */
+    fun findInkStrokeAtFraction(
+        xFrac: Float,
+        yFrac: Float,
+        radiusCssPx: Float,
+        callback: (Long?) -> Unit
+    ) {
+        if (!isInitialized) {
+            callback(null)
+            return
+        }
+        webView callDirectly "findInkStrokeAtFraction"(xFrac, yFrac, radiusCssPx) { raw ->
+            if (raw.isNullOrBlank() || raw == "null" || raw == "\"\"") {
+                callback(null)
+            } else {
+                val id = try {
+                    Json.decodeFromString<String>(raw).toLongOrNull()
+                } catch (_: Exception) {
+                    raw.trim('"').toLongOrNull()
+                }
+                callback(id)
+            }
+        }
+    }
+
+    private fun parseMappedInkResult(raw: String?): MappedInkStroke? {
+        if (raw.isNullOrBlank() || raw == "null" || raw == "\"\"") return null
+        return try {
+            val unwrapped = Json.decodeFromString<String>(raw)
+            if (unwrapped.isBlank()) return null
+            Json.decodeFromString<MappedInkStroke>(unwrapped).takeIf { it.points.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /**

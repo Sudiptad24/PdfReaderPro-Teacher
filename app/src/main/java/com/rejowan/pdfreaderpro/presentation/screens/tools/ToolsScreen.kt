@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
@@ -75,6 +77,8 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToRemovePagesToo
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToRotateTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSplitTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToImageToPdfTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqExamTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToPdfToImageTool
 import kotlinx.coroutines.delay
 
@@ -86,6 +90,7 @@ private val AccentAmber = Color(0xFFFFB74D)
 private val AccentGreen = Color(0xFF81C784)
 
 enum class ToolCategory(@StringRes val titleRes: Int, val accentColor: Color) {
+    EXAM(R.string.tool_category_exam, AccentGreen),
     ORGANIZE(R.string.tool_category_organize, AccentPurple),
     EDIT(R.string.tool_category_edit, AccentBlue),
     SECURITY(R.string.tool_category_security, AccentAmber),
@@ -102,6 +107,22 @@ data class PdfTool(
 )
 
 internal val pdfTools = listOf(
+    PdfTool(
+        "mcq_exam",
+        R.string.tool_mcq_exam,
+        R.string.tool_mcq_exam_desc,
+        Icons.Default.Quiz,
+        ToolCategory.EXAM,
+        isEnabled = true
+    ),
+    PdfTool(
+        "mcq_creator",
+        R.string.tool_mcq_creator,
+        R.string.tool_mcq_creator_desc,
+        Icons.Default.DataObject,
+        ToolCategory.EXAM,
+        isEnabled = true
+    ),
     PdfTool(
         "merge",
         R.string.tool_merge_pdfs,
@@ -256,6 +277,8 @@ fun ToolsScreen(
                         animationDelay = animationIndex * 50,
                         onClick = {
                             when (tool.id) {
+                                "mcq_exam" -> navController.navigateToMcqExamTool()
+                                "mcq_creator" -> navController.navigateToMcqCreatorTool()
                                 "merge" -> navController.navigateToMergeTool()
                                 "split" -> navController.navigateToSplitTool("")
                                 "compress" -> navController.navigateToCompressTool("")

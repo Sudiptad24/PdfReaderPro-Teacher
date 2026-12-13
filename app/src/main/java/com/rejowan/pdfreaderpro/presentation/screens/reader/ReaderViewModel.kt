@@ -15,8 +15,10 @@ import com.rejowan.pdfreaderpro.data.local.database.entity.FilePreferenceEntity
 import com.rejowan.pdfreaderpro.data.mapper.toEntity
 import com.rejowan.pdfreaderpro.data.mapper.toRendered
 import com.rejowan.pdfreaderpro.data.mapper.toHighlight
+import com.rejowan.pdfreaderpro.data.mapper.toInkDrawing
 import com.rejowan.pdfreaderpro.data.mapper.toStickyNote
 import com.rejowan.pdfreaderpro.data.mapper.toAnnotationEntity
+import com.rejowan.pdfreaderpro.domain.model.InkDrawing
 import com.rejowan.pdfreaderpro.domain.model.StickyNote
 import com.rejowan.pdfreaderpro.domain.model.Highlight
 import com.rejowan.pdfreaderpro.domain.model.HighlightQuad
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import com.rejowan.pdfreaderpro.util.AnnotationBaker
 import com.rejowan.pdfreaderpro.util.HighlightBaker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -207,6 +210,15 @@ class ReaderViewModel(
             }
             .launchIn(viewModelScope)
 
+        // Observe page-anchored freehand ink drawings and sync SVG overlay in PDF.js.
+        annotationDao.getInkDrawingsForPdf(pdfPath)
+            .onEach { entities ->
+                val drawings = entities.mapNotNull { row -> row.toInkDrawing() }
+                _state.update { it.copy(inkDrawings = drawings) }
+                renderInkDrawings(drawings)
+            }
+            .launchIn(viewModelScope)
+
         // Observe this document's own settings, which are separate from the global ones
         filePreferenceDao.observe(pdfPath)
             .onEach { preference ->
@@ -250,6 +262,14 @@ class ReaderViewModel(
      */
     private fun applyHorizontalScrollLock(locked: Boolean) {
         pdfViewer?.setHorizontalScrollLock(locked)
+    }
+
+    private fun applyPresentationPageLock(locked: Boolean) {
+        pdfViewer?.setPresentationPageLock(locked)
+    }
+
+    private fun renderInkDrawings(drawings: List<InkDrawing>) {
+        pdfViewer?.setInkDrawings(drawings.map { it.toRendered() })
     }
 
     /**
@@ -429,7 +449,9 @@ class ReaderViewModel(
         setupPdfViewerListeners(viewer)
         // Both may have loaded from the database before the viewer attached.
         renderHighlights(_state.value.highlights)
+        renderInkDrawings(_state.value.inkDrawings)
         applyHorizontalScrollLock(_state.value.lockHorizontalScroll)
+        applyPresentationPageLock(_state.value.isScreenLocked)
     }
 
     /**
@@ -495,7 +517,9 @@ class ReaderViewModel(
                 // and the database emitting happen before the document has loaded, so
                 // anything sent earlier landed on an empty viewer and was lost.
                 renderHighlights(_state.value.highlights)
+                renderInkDrawings(_state.value.inkDrawings)
                 applyHorizontalScrollLock(_state.value.lockHorizontalScroll)
+                applyPresentationPageLock(_state.value.isScreenLocked)
                 // The file's own highlights only become readable once it is open.
                 viewer.loadDocumentHighlights()
                 // Signatures placed but never written into the file, replayed for the
@@ -968,6 +992,7 @@ class ReaderViewModel(
                         screenOrientation = if (entering) ScreenOrientation.LANDSCAPE else ScreenOrientation.AUTO
                     )
                 }
+                applyPresentationPageLock(false)
                 if (entering) pdfViewer?.zoomTo(PdfViewer.Zoom.PAGE_FIT)
             }
             is ReaderAction.LockScreen -> {
@@ -984,17 +1009,20 @@ class ReaderViewModel(
                         isPlacingStickyNote = false
                     )
                 }
+                applyPresentationPageLock(true)
             }
             is ReaderAction.UnlockScreen -> {
                 _state.update {
                     it.copy(
                         isScreenLocked = false,
                         isUnlockHintVisible = false,
+                        isDrawingMode = false,
                         isClassControlsVisible = it.isClassMode,
                         isToolbarVisible = !it.isClassMode,
                         isFullScreen = it.isClassMode
                     )
                 }
+                applyPresentationPageLock(false)
             }
             is ReaderAction.RevealUnlockHint -> {
                 if (_state.value.isScreenLocked) {
@@ -1011,10 +1039,35 @@ class ReaderViewModel(
                         isDrawingMode = entering,
                         activeDrawTool = if (entering && it.activeDrawTool == TeacherDrawTool.HAND) TeacherDrawTool.PEN else it.activeDrawTool,
                         isPlacingStickyNote = false,
-                        isClassControlsVisible = if (entering) false else it.isClassMode,
-                        isToolbarVisible = if (entering) false else (!it.isClassMode && !it.isFullScreen)
+                        isUnlockHintVisible = false,
+                        isClassControlsVisible = when {
+                            it.isScreenLocked -> false
+                            entering -> false
+                            else -> it.isClassMode
+                        },
+                        isToolbarVisible = when {
+                            it.isScreenLocked -> false
+                            entering -> false
+                            else -> (!it.isClassMode && !it.isFullScreen)
+                        }
                     )
                 }
+                applyPresentationPageLock(_state.value.isScreenLocked)
+            }
+            is ReaderAction.EnterDrawingFromLock -> {
+                _state.update {
+                    it.copy(
+                        isScreenLocked = true,
+                        isDrawingMode = true,
+                        activeDrawTool = action.tool,
+                        isUnlockHintVisible = false,
+                        isClassControlsVisible = false,
+                        isToolbarVisible = false,
+                        isFullScreen = true,
+                        isPlacingStickyNote = false
+                    )
+                }
+                applyPresentationPageLock(true)
             }
             is ReaderAction.SetDrawTool -> {
                 _state.update { it.copy(activeDrawTool = action.tool) }
@@ -1030,71 +1083,115 @@ class ReaderViewModel(
             is ReaderAction.SetDrawStrokeWidth -> {
                 _state.update { it.copy(drawStrokeWidthDp = action.widthDp) }
             }
-            is ReaderAction.AddDrawStroke -> {
-                _state.update { state ->
-                    val current = state.pageStrokes[action.page].orEmpty()
-                    val undoList = state.drawUndoStack[action.page].orEmpty() + listOf(current)
-                    state.copy(
-                        pageStrokes = state.pageStrokes + (action.page to (current + action.stroke)),
-                        drawUndoStack = state.drawUndoStack + (action.page to undoList),
-                        drawRedoStack = state.drawRedoStack - action.page
-                    )
+            is ReaderAction.CommitInkStrokeFromScreen -> {
+                val viewer = pdfViewer ?: return
+                val payload = placedJson.encodeToString(action.screenPoints)
+                viewer.mapScreenPointsToPdfInk(payload, action.strokeWidthCssPx) { mapped ->
+                    if (mapped != null) {
+                        val pageIdx = (mapped.pageNumber - 1).coerceAtLeast(0)
+                        viewModelScope.launch {
+                            val draft = InkDrawing(
+                                pdfPath = pdfPath,
+                                pageNumber = pageIdx,
+                                points = mapped.points,
+                                color = action.color,
+                                pdfStrokeWidth = mapped.pdfStrokeWidth
+                            )
+                            val insertedId = annotationDao.insert(draft.toEntity())
+                            val saved = draft.copy(id = insertedId)
+                            _state.update { state ->
+                                val undoList = state.inkUndoStack[pageIdx].orEmpty() + InkUndoOp.Added(saved)
+                                state.copy(
+                                    inkUndoStack = state.inkUndoStack + (pageIdx to undoList),
+                                    inkRedoStack = state.inkRedoStack - pageIdx
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            is ReaderAction.EraseDrawStroke -> {
-                _state.update { state ->
-                    val current = state.pageStrokes[action.page].orEmpty()
-                    val updated = current.filterNot { it.id == action.strokeId }
-                    if (updated.size == current.size) {
-                        state
-                    } else {
-                        val undoList = state.drawUndoStack[action.page].orEmpty() + listOf(current)
-                        state.copy(
-                            pageStrokes = state.pageStrokes + (action.page to updated),
-                            drawUndoStack = state.drawUndoStack + (action.page to undoList),
-                            drawRedoStack = state.drawRedoStack - action.page
-                        )
+            is ReaderAction.EraseInkAtScreen -> {
+                val viewer = pdfViewer ?: return
+                viewer.findInkStrokeAtFraction(action.xFrac, action.yFrac, action.radiusCssPx) { hitId ->
+                    if (hitId != null) {
+                        val target = _state.value.inkDrawings.firstOrNull { it.id == hitId } ?: return@findInkStrokeAtFraction
+                        viewModelScope.launch {
+                            annotationDao.deleteById(target.id)
+                            _state.update { state ->
+                                val pageIdx = target.pageNumber
+                                val undoList = state.inkUndoStack[pageIdx].orEmpty() + InkUndoOp.Removed(listOf(target))
+                                state.copy(
+                                    inkUndoStack = state.inkUndoStack + (pageIdx to undoList),
+                                    inkRedoStack = state.inkRedoStack - pageIdx
+                                )
+                            }
+                        }
                     }
                 }
             }
             is ReaderAction.UndoDraw -> {
-                _state.update { state ->
-                    val undoList = state.drawUndoStack[action.page].orEmpty()
-                    if (undoList.isEmpty()) return@update state
-                    val previous = undoList.last()
-                    val current = state.pageStrokes[action.page].orEmpty()
-                    val redoList = state.drawRedoStack[action.page].orEmpty() + listOf(current)
-                    state.copy(
-                        pageStrokes = state.pageStrokes + (action.page to previous),
-                        drawUndoStack = state.drawUndoStack + (action.page to undoList.dropLast(1)),
-                        drawRedoStack = state.drawRedoStack + (action.page to redoList)
-                    )
+                val undoList = _state.value.inkUndoStack[action.page].orEmpty()
+                val op = undoList.lastOrNull() ?: return
+                viewModelScope.launch {
+                    val redoOp: InkUndoOp = when (op) {
+                        is InkUndoOp.Added -> {
+                            annotationDao.deleteById(op.stroke.id)
+                            op
+                        }
+                        is InkUndoOp.Removed -> {
+                            val restored = op.strokes.map { stroke ->
+                                val newId = annotationDao.insert(stroke.toEntity())
+                                stroke.copy(id = newId)
+                            }
+                            InkUndoOp.Removed(restored)
+                        }
+                    }
+                    _state.update { state ->
+                        val currentUndo = state.inkUndoStack[action.page].orEmpty()
+                        val redoList = state.inkRedoStack[action.page].orEmpty() + redoOp
+                        state.copy(
+                            inkUndoStack = state.inkUndoStack + (action.page to currentUndo.dropLast(1)),
+                            inkRedoStack = state.inkRedoStack + (action.page to redoList)
+                        )
+                    }
                 }
             }
             is ReaderAction.RedoDraw -> {
-                _state.update { state ->
-                    val redoList = state.drawRedoStack[action.page].orEmpty()
-                    if (redoList.isEmpty()) return@update state
-                    val next = redoList.last()
-                    val current = state.pageStrokes[action.page].orEmpty()
-                    val undoList = state.drawUndoStack[action.page].orEmpty() + listOf(current)
-                    state.copy(
-                        pageStrokes = state.pageStrokes + (action.page to next),
-                        drawUndoStack = state.drawUndoStack + (action.page to undoList),
-                        drawRedoStack = state.drawRedoStack + (action.page to redoList.dropLast(1))
-                    )
+                val redoList = _state.value.inkRedoStack[action.page].orEmpty()
+                val op = redoList.lastOrNull() ?: return
+                viewModelScope.launch {
+                    val undoOp: InkUndoOp = when (op) {
+                        is InkUndoOp.Added -> {
+                            val newId = annotationDao.insert(op.stroke.toEntity())
+                            InkUndoOp.Added(op.stroke.copy(id = newId))
+                        }
+                        is InkUndoOp.Removed -> {
+                            annotationDao.deleteInkByIds(op.strokes.map { it.id })
+                            op
+                        }
+                    }
+                    _state.update { state ->
+                        val currentRedo = state.inkRedoStack[action.page].orEmpty()
+                        val undoList = state.inkUndoStack[action.page].orEmpty() + undoOp
+                        state.copy(
+                            inkUndoStack = state.inkUndoStack + (action.page to undoList),
+                            inkRedoStack = state.inkRedoStack + (action.page to currentRedo.dropLast(1))
+                        )
+                    }
                 }
             }
             is ReaderAction.ClearPageDrawings -> {
-                _state.update { state ->
-                    val current = state.pageStrokes[action.page].orEmpty()
-                    if (current.isEmpty()) return@update state
-                    val undoList = state.drawUndoStack[action.page].orEmpty() + listOf(current)
-                    state.copy(
-                        pageStrokes = state.pageStrokes - action.page,
-                        drawUndoStack = state.drawUndoStack + (action.page to undoList),
-                        drawRedoStack = state.drawRedoStack - action.page
-                    )
+                val pageStrokes = _state.value.inkDrawings.filter { it.pageNumber == action.page }
+                if (pageStrokes.isEmpty()) return
+                viewModelScope.launch {
+                    annotationDao.deleteInkForPage(pdfPath, action.page)
+                    _state.update { state ->
+                        val undoList = state.inkUndoStack[action.page].orEmpty() + InkUndoOp.Removed(pageStrokes)
+                        state.copy(
+                            inkUndoStack = state.inkUndoStack + (action.page to undoList),
+                            inkRedoStack = state.inkRedoStack - action.page
+                        )
+                    }
                 }
             }
             is ReaderAction.ToggleStickyNotePlacement -> {
@@ -1462,11 +1559,12 @@ class ReaderViewModel(
             }
 
             is ReaderAction.ShowBakeHighlightsDialog -> {
-                if (_state.value.highlights.isEmpty()) {
+                val s = _state.value
+                if (s.highlights.isEmpty() && s.inkDrawings.isEmpty() && s.stickyNotes.isEmpty()) {
                     viewModelScope.launch {
                         _events.send(
                             ReaderEvent.ShowMessage(
-                                applicationContext.getString(R.string.bake_highlights_none)
+                                applicationContext.getString(R.string.export_annotations_none)
                             )
                         )
                     }
@@ -1613,7 +1711,12 @@ class ReaderViewModel(
 
             is ReaderAction.ConfirmBakeHighlights -> {
                 _state.update { it.copy(isBakeHighlightsDialogVisible = false) }
-                viewModelScope.launch { _events.send(ReaderEvent.BakeHighlightsPicker) }
+                viewModelScope.launch { _events.send(ReaderEvent.ExportAnnotatedPdfPicker) }
+            }
+
+            is ReaderAction.ConfirmBakeAnnotationsInPlace -> {
+                _state.update { it.copy(isBakeHighlightsDialogVisible = false) }
+                saveAnnotatedPdfInPlace()
             }
 
             // Page rotation
@@ -2033,6 +2136,92 @@ class ReaderViewModel(
     }
 
     /**
+     * Exports all highlights, page-anchored ink drawings, and sticky notes into a new PDF copy.
+     */
+    fun exportAnnotatedPdfToUri(uri: android.net.Uri) {
+        val snapshot = _state.value
+        if (snapshot.highlights.isEmpty() && snapshot.inkDrawings.isEmpty() && snapshot.stickyNotes.isEmpty()) return
+
+        viewModelScope.launch {
+            _state.update { it.copy(isSavingAnnotatedPdf = true) }
+            try {
+                val written = withContext(Dispatchers.IO) {
+                    applicationContext.contentResolver.openOutputStream(uri)?.use { output ->
+                        AnnotationBaker.bake(
+                            source = File(pdfPath),
+                            destination = output,
+                            highlights = snapshot.highlights,
+                            inkDrawings = snapshot.inkDrawings,
+                            stickyNotes = snapshot.stickyNotes
+                        )
+                    } ?: throw IOException("Could not open the destination file")
+                }
+                _events.send(
+                    ReaderEvent.ShowMessage(
+                        applicationContext.resources.getQuantityString(R.plurals.export_annotations_done, written, written)
+                    )
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to export annotated PDF copy")
+                _events.send(
+                    ReaderEvent.Error(
+                        applicationContext.getString(R.string.bake_highlights_failed, e.message ?: "")
+                    )
+                )
+            } finally {
+                _state.update { it.copy(isSavingAnnotatedPdf = false) }
+            }
+        }
+    }
+
+    /**
+     * Writes highlights, ink drawings, and sticky notes directly into the open PDF file,
+     * then clears those baked Room annotations so they don't duplicate on reload.
+     */
+    private fun saveAnnotatedPdfInPlace() {
+        val snapshot = _state.value
+        if (!snapshot.canSaveInPlace) return
+        if (snapshot.highlights.isEmpty() && snapshot.inkDrawings.isEmpty() && snapshot.stickyNotes.isEmpty()) return
+
+        viewModelScope.launch {
+            _state.update { it.copy(isSavingAnnotatedPdf = true) }
+            try {
+                val target = File(pdfPath)
+                val written = withContext(Dispatchers.IO) {
+                    val count = AnnotationBaker.bakeInPlace(
+                        target = target,
+                        highlights = snapshot.highlights,
+                        inkDrawings = snapshot.inkDrawings,
+                        stickyNotes = snapshot.stickyNotes
+                    )
+                    android.media.MediaScannerConnection.scanFile(
+                        applicationContext, arrayOf(target.path), arrayOf("application/pdf"), null
+                    )
+                    count
+                }
+                annotationDao.deleteAllForPdf(pdfPath)
+                _state.update { it.copy(inkUndoStack = emptyMap(), inkRedoStack = emptyMap()) }
+                pageToRestoreAfterReload = snapshot.currentPage
+                pdfViewer?.loadFromFile(pdfPath)
+                _events.send(
+                    ReaderEvent.ShowMessage(
+                        applicationContext.resources.getQuantityString(R.plurals.export_annotations_done, written, written)
+                    )
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to bake annotations in place")
+                _events.send(
+                    ReaderEvent.Error(
+                        applicationContext.getString(R.string.bake_highlights_failed, e.message ?: "")
+                    )
+                )
+            } finally {
+                _state.update { it.copy(isSavingAnnotatedPdf = false) }
+            }
+        }
+    }
+
+    /**
      * Write a copy of this document with the encryption stripped, reusing the
      * password it was already opened with.
      *
@@ -2388,6 +2577,12 @@ class ReaderViewModel(
     fun getHighlightedFileName(): String {
         val file = File(pdfPath)
         return "${file.nameWithoutExtension}-highlighted.pdf"
+    }
+
+    /** Suggested name for the exported annotated copy (highlights + ink + notes). */
+    fun getAnnotatedFileName(): String {
+        val file = File(pdfPath)
+        return "${file.nameWithoutExtension}-annotated.pdf"
     }
 
     private companion object {

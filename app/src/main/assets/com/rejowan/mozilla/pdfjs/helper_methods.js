@@ -2144,3 +2144,376 @@ function centerShortDocument() {
     const free = available - pages.offsetHeight;
     if (free > 1) pages.style.marginTop = `${Math.floor(free / 2)}px`;
 }
+
+// #region presentation page lock (1-finger pan freeze, 2-finger pinch-zoom + selection preserved)
+
+const presentationPageLock = {
+    enabled: false,
+    scrollTop: 0,
+    scrollLeft: 0,
+    isPinching: false,
+    allowScaleScroll: false,
+    scaleTimer: null
+};
+
+function hasActiveTextSelection() {
+    const sel = document.getSelection();
+    return !!sel && !sel.isCollapsed && sel.toString().trim().length > 0;
+}
+
+function setPresentationPageLock(enabled) {
+    const container = document.getElementById("viewerContainer");
+    const next = !!enabled;
+    presentationPageLock.enabled = next;
+    presentationPageLock.isPinching = false;
+    presentationPageLock.allowScaleScroll = false;
+
+    if (!container) return false;
+    container.classList.toggle("jwi-page-locked", next);
+    if (next) {
+        presentationPageLock.scrollTop = container.scrollTop;
+        presentationPageLock.scrollLeft = container.scrollLeft;
+    }
+    return next;
+}
+
+function setupPresentationPageLock() {
+    const container = document.getElementById("viewerContainer");
+    if (!container) return;
+
+    container.addEventListener("touchstart", (e) => {
+        if (!presentationPageLock.enabled) return;
+        if (e.touches.length >= 2) {
+            presentationPageLock.isPinching = true;
+            presentationPageLock.scrollTop = container.scrollTop;
+            presentationPageLock.scrollLeft = container.scrollLeft;
+        } else if (!presentationPageLock.isPinching) {
+            // Keep locked reference coordinates current before a 1-finger gesture starts.
+            presentationPageLock.scrollTop = container.scrollTop;
+            presentationPageLock.scrollLeft = container.scrollLeft;
+        }
+    }, { passive: true });
+
+    container.addEventListener("touchmove", (e) => {
+        if (!presentationPageLock.enabled) return;
+        if (e.touches.length >= 2 || presentationPageLock.isPinching) {
+            presentationPageLock.isPinching = true;
+            return;
+        }
+        // Freeze 1-finger page drag/pan while keeping active text selection handle drags working.
+        if (!hasActiveTextSelection()) {
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    const finishTouch = (e) => {
+        if (!presentationPageLock.enabled) return;
+        if (e.touches.length === 0) {
+            const wasPinching = presentationPageLock.isPinching;
+            presentationPageLock.isPinching = false;
+            if (wasPinching) {
+                requestAnimationFrame(() => {
+                    presentationPageLock.scrollTop = container.scrollTop;
+                    presentationPageLock.scrollLeft = container.scrollLeft;
+                });
+            }
+        }
+    };
+    container.addEventListener("touchend", finishTouch, { passive: true });
+    container.addEventListener("touchcancel", finishTouch, { passive: true });
+
+    container.addEventListener("scroll", () => {
+        if (!presentationPageLock.enabled) return;
+        if (presentationPageLock.isPinching || presentationPageLock.allowScaleScroll) return;
+
+        if (container.scrollTop !== presentationPageLock.scrollTop) {
+            container.scrollTop = presentationPageLock.scrollTop;
+        }
+        if (container.scrollLeft !== presentationPageLock.scrollLeft) {
+            container.scrollLeft = presentationPageLock.scrollLeft;
+        }
+    }, { passive: true });
+
+    const eventBus = PDFViewerApplication.eventBus;
+    if (!eventBus) return;
+
+    eventBus.on("scalechanging", () => {
+        if (!presentationPageLock.enabled) return;
+        presentationPageLock.allowScaleScroll = true;
+        clearTimeout(presentationPageLock.scaleTimer);
+        presentationPageLock.scaleTimer = setTimeout(() => {
+            presentationPageLock.scrollTop = container.scrollTop;
+            presentationPageLock.scrollLeft = container.scrollLeft;
+            presentationPageLock.allowScaleScroll = false;
+        }, 120);
+    });
+}
+
+// #endregion
+
+// #region page-anchored teacher ink drawings
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const INK_LAYER_CLASS = "jwi-ink-layer";
+const storedInkDrawings = new Map();
+
+function ensureInkLayer(pageElement) {
+    let layer = pageElement.querySelector("." + INK_LAYER_CLASS);
+    if (layer) return layer;
+
+    layer = document.createElementNS(SVG_NS, "svg");
+    layer.setAttribute("class", INK_LAYER_CLASS);
+    layer.style.pointerEvents = "none";
+
+    const highlightLayer = pageElement.querySelector("." + HIGHLIGHT_LAYER_CLASS);
+    const canvasWrapper = pageElement.querySelector(".canvasWrapper");
+    const anchor = highlightLayer || canvasWrapper;
+    if (anchor && anchor.nextSibling) {
+        pageElement.insertBefore(layer, anchor.nextSibling);
+    } else {
+        pageElement.appendChild(layer);
+    }
+    return layer;
+}
+
+function buildSmoothInkPath(viewportPoints) {
+    if (!viewportPoints || viewportPoints.length === 0) return "";
+    const p0 = viewportPoints[0];
+    if (viewportPoints.length === 1) {
+        return `M ${p0[0].toFixed(2)} ${p0[1].toFixed(2)} L ${(p0[0] + 0.5).toFixed(2)} ${(p0[1] + 0.5).toFixed(2)}`;
+    }
+    let d = `M ${p0[0].toFixed(2)} ${p0[1].toFixed(2)}`;
+    for (let i = 1; i < viewportPoints.length; i++) {
+        const prev = viewportPoints[i - 1];
+        const curr = viewportPoints[i];
+        const midX = (prev[0] + curr[0]) / 2;
+        const midY = (prev[1] + curr[1]) / 2;
+        d += ` Q ${prev[0].toFixed(2)} ${prev[1].toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`;
+    }
+    const last = viewportPoints[viewportPoints.length - 1];
+    d += ` L ${last[0].toFixed(2)} ${last[1].toFixed(2)}`;
+    return d;
+}
+
+function renderInkForPage(pageNumber) {
+    const pageView = getHighlightPageView(pageNumber);
+    if (!pageView) return;
+
+    const layer = ensureInkLayer(pageView.div);
+    removeAllChildren(layer);
+
+    const items = storedInkDrawings.get(pageNumber);
+    if (!items || items.length === 0) return;
+
+    const view = pageView.pdfPage.view;
+    const viewport = pageView.viewport;
+
+    for (const item of items) {
+        if (!item.points || item.points.length === 0) continue;
+
+        const viewportPts = [];
+        for (const pt of item.points) {
+            const pdfPt = fromNormalisedPoint(view, pt.x, pt.y);
+            const vp = viewport.convertToViewportPoint(pdfPt[0], pdfPt[1]);
+            viewportPts.push(vp);
+        }
+
+        const path = document.createElementNS(SVG_NS, "path");
+        path.setAttribute("d", buildSmoothInkPath(viewportPts));
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", item.color || "#FF3B30");
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("stroke-linejoin", "round");
+        const cssWidth = Math.max(1.2, (item.width || 3.0) * (viewport.scale || 1));
+        path.setAttribute("stroke-width", cssWidth.toFixed(2));
+        path.dataset.inkId = String(item.id);
+
+        layer.appendChild(path);
+    }
+}
+
+function refreshRenderedInkDrawings() {
+    for (const pageNumber of storedInkDrawings.keys()) {
+        renderInkForPage(pageNumber);
+    }
+}
+
+function clearRenderedInkDrawings() {
+    const layers = document.querySelectorAll("." + INK_LAYER_CLASS);
+    for (const layer of layers) removeAllChildren(layer);
+}
+
+function applyStoredInkDrawings(json) {
+    let items = [];
+    try {
+        items = JSON.parse(json) || [];
+    } catch (e) {
+        console.error("Error parsing ink drawings:", e);
+        items = [];
+    }
+
+    clearRenderedInkDrawings();
+    storedInkDrawings.clear();
+
+    for (const item of items) {
+        if (!storedInkDrawings.has(item.page)) storedInkDrawings.set(item.page, []);
+        storedInkDrawings.get(item.page).push(item);
+    }
+
+    refreshRenderedInkDrawings();
+}
+
+function setupInkRendering() {
+    const eventBus = PDFViewerApplication.eventBus;
+    if (!eventBus) return;
+
+    eventBus.on("pagerendered", (event) => renderInkForPage(event.pageNumber));
+    eventBus.on("scalechanging", () => setTimeout(refreshRenderedInkDrawings, 0));
+    eventBus.on("rotationchanging", () => setTimeout(refreshRenderedInkDrawings, 0));
+}
+
+function findRenderedPageForClientPoint(clientX, clientY) {
+    const pages = document.querySelectorAll("#viewer .page[data-page-number]");
+    let bestPage = null;
+    let bestDist = Infinity;
+
+    for (const pageEl of pages) {
+        const r = pageEl.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+            return pageEl;
+        }
+        const dx = clientX < r.left ? r.left - clientX : (clientX > r.right ? clientX - r.right : 0);
+        const dy = clientY < r.top ? r.top - clientY : (clientY > r.bottom ? clientY - r.bottom : 0);
+        const dist = Math.hypot(dx, dy);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestPage = pageEl;
+        }
+    }
+    return bestPage;
+}
+
+function mapScreenPointsToPdfInk(pointsJson, strokeWidthCssPx) {
+    let rawPoints = [];
+    try {
+        rawPoints = JSON.parse(pointsJson) || [];
+    } catch (e) {
+        return "";
+    }
+    if (!rawPoints || rawPoints.length === 0) return "";
+
+    const container = document.getElementById("viewerContainer");
+    if (!container) return "";
+    const cRect = container.getBoundingClientRect();
+    if (cRect.width <= 0 || cRect.height <= 0) return "";
+
+    const clientPoints = rawPoints.map((pt) => ({
+        x: cRect.left + pt.x * cRect.width,
+        y: cRect.top + pt.y * cRect.height
+    }));
+
+    const mid = clientPoints[Math.floor(clientPoints.length / 2)];
+    const pageEl = findRenderedPageForClientPoint(mid.x, mid.y);
+    const fallbackPage = PDFViewerApplication.page || 1;
+    const pageNumber = pageEl ? parseInt(pageEl.dataset.pageNumber, 10) : fallbackPage;
+
+    const pageView = getHighlightPageView(pageNumber);
+    if (!pageView || !pageView.div) return "";
+
+    const pageBounds = pageView.div.getBoundingClientRect();
+    const origin = contentBoxOrigin(pageView.div, pageBounds);
+    const view = pageView.pdfPage.view;
+    const viewport = pageView.viewport;
+
+    const mapped = clientPoints.map((cp) => {
+        const pdfPt = viewport.convertToPdfPoint(cp.x - origin.x, cp.y - origin.y);
+        const norm = toNormalisedPoint(view, pdfPt[0], pdfPt[1]);
+        return {
+            x: Math.max(-0.02, Math.min(1.02, norm.x)),
+            y: Math.max(-0.02, Math.min(1.02, norm.y))
+        };
+    });
+
+    const scale = viewport.scale || 1;
+    const pdfStrokeWidth = Math.max(0.75, (strokeWidthCssPx || 4) / scale);
+
+    return JSON.stringify({
+        page: pageNumber,
+        pdfStrokeWidth: pdfStrokeWidth,
+        points: mapped
+    });
+}
+
+function inkSegmentDistSq(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return (px - ax) * (px - ax) + (py - ay) * (py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+    const projX = ax + t * dx;
+    const projY = ay + t * dy;
+    return (px - projX) * (px - projX) + (py - projY) * (py - projY);
+}
+
+function findInkStrokeAtFraction(xFrac, yFrac, radiusCssPx) {
+    const container = document.getElementById("viewerContainer");
+    if (!container) return "";
+    const cRect = container.getBoundingClientRect();
+    if (cRect.width <= 0 || cRect.height <= 0) return "";
+
+    const clientX = cRect.left + xFrac * cRect.width;
+    const clientY = cRect.top + yFrac * cRect.height;
+
+    const pageEl = findRenderedPageForClientPoint(clientX, clientY);
+    if (!pageEl || !pageEl.dataset.pageNumber) return "";
+
+    const pageNumber = parseInt(pageEl.dataset.pageNumber, 10);
+    const items = storedInkDrawings.get(pageNumber);
+    if (!items || items.length === 0) return "";
+
+    const pageView = getHighlightPageView(pageNumber);
+    if (!pageView) return "";
+
+    const pageBounds = pageView.div.getBoundingClientRect();
+    const origin = contentBoxOrigin(pageView.div, pageBounds);
+    const localX = clientX - origin.x;
+    const localY = clientY - origin.y;
+    const view = pageView.pdfPage.view;
+    const viewport = pageView.viewport;
+    const baseRadius = radiusCssPx || 24;
+
+    for (let s = items.length - 1; s >= 0; s--) {
+        const item = items[s];
+        const pts = item.points;
+        if (!pts || pts.length === 0) continue;
+
+        const strokeHalf = ((item.width || 3) * (viewport.scale || 1)) / 2;
+        const thresholdSq = (baseRadius + strokeHalf) * (baseRadius + strokeHalf);
+
+        const vpPts = pts.map((pt) => {
+            const pdfPt = fromNormalisedPoint(view, pt.x, pt.y);
+            return viewport.convertToViewportPoint(pdfPt[0], pdfPt[1]);
+        });
+
+        if (vpPts.length === 1) {
+            const dx = localX - vpPts[0][0];
+            const dy = localY - vpPts[0][1];
+            if (dx * dx + dy * dy <= thresholdSq) return String(item.id);
+        } else {
+            for (let i = 1; i < vpPts.length; i++) {
+                const dSq = inkSegmentDistSq(
+                    localX, localY,
+                    vpPts[i - 1][0], vpPts[i - 1][1],
+                    vpPts[i][0], vpPts[i][1]
+                );
+                if (dSq <= thresholdSq) return String(item.id);
+            }
+        }
+    }
+
+    return "";
+}
+
+// #endregion
+

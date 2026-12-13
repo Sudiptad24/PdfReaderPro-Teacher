@@ -36,7 +36,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -113,6 +112,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AutoScrol
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TopBarMenuPanel
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RemoveFavoriteSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SelectionActionBar
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.ImeSafeNoteDialog
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SignatureSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StealthCornerLockButton
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNoteEditorDialog
@@ -150,6 +150,12 @@ fun ReaderScreen(
         uri?.let { viewModel.bakeHighlightsToUri(it) }
     }
 
+    val exportAnnotatedLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        uri?.let { viewModel.exportAnnotatedPdfToUri(it) }
+    }
+
     val decryptedCopyLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
@@ -164,7 +170,6 @@ fun ReaderScreen(
 
     val state by viewModel.state.collectAsState()
     var noteEditingHighlight by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.Highlight?>(null) }
-    var highlightNoteDraft by remember { mutableStateOf("") }
     var pendingNoteHighlightId by remember { mutableStateOf<Long?>(null) }
     var pendingStickyCoords by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
@@ -174,7 +179,6 @@ fun ReaderScreen(
         val match = state.highlights.firstOrNull { it.id == targetId }
         if (match != null) {
             noteEditingHighlight = match
-            highlightNoteDraft = match.note.orEmpty()
             pendingNoteHighlightId = null
         }
     }
@@ -396,7 +400,6 @@ fun ReaderScreen(
                     val existing = viewModel.state.value.highlights.firstOrNull { it.id == event.highlightId }
                     if (existing != null) {
                         noteEditingHighlight = existing
-                        highlightNoteDraft = existing.note.orEmpty()
                     } else {
                         pendingNoteHighlightId = event.highlightId
                     }
@@ -430,6 +433,9 @@ fun ReaderScreen(
                 }
                 is ReaderEvent.BakeHighlightsPicker -> {
                     bakeHighlightsLauncher.launch(viewModel.getHighlightedFileName())
+                }
+                is ReaderEvent.ExportAnnotatedPdfPicker -> {
+                    exportAnnotatedLauncher.launch(viewModel.getAnnotatedFileName())
                 }
                 is ReaderEvent.SaveDecryptedCopyPicker -> {
                     decryptedCopyLauncher.launch(viewModel.getDecryptedFileName())
@@ -543,18 +549,19 @@ fun ReaderScreen(
 
         // Teacher Drawing & Laser Overlay (passes touches through unless Pen/Eraser/Laser is active)
         if (!state.isLoading && state.error == null) {
+            val currentInkCount = state.inkDrawings.count { it.pageNumber == state.currentPage }
             TeacherDrawingOverlay(
                 isDrawingMode = state.isDrawingMode,
                 activeTool = state.activeDrawTool,
                 currentPage = state.currentPage,
-                strokes = state.pageStrokes[state.currentPage].orEmpty(),
+                committedStrokeCount = currentInkCount,
                 drawColor = state.drawColor,
                 strokeWidthDp = state.drawStrokeWidthDp,
-                onStrokeComplete = { stroke ->
-                    viewModel.onAction(ReaderAction.AddDrawStroke(state.currentPage, stroke))
+                onScreenStrokeComplete = { points, color, width ->
+                    viewModel.onAction(ReaderAction.CommitInkStrokeFromScreen(points, color, width))
                 },
-                onEraseStroke = { strokeId ->
-                    viewModel.onAction(ReaderAction.EraseDrawStroke(state.currentPage, strokeId))
+                onEraseAtScreen = { xFrac, yFrac, radiusCssPx ->
+                    viewModel.onAction(ReaderAction.EraseInkAtScreen(xFrac, yFrac, radiusCssPx))
                 }
             )
 
@@ -598,7 +605,7 @@ fun ReaderScreen(
         // on a longer document, and until this existed the reader simply sat there.
         AnimatedVisibility(
             visible = state.printProgress != null || state.isSavingDecryptedCopy ||
-                state.isSavingSignedCopy,
+                state.isSavingSignedCopy || state.isSavingAnnotatedPdf,
             enter = fadeIn(),
             exit = fadeOut()
         ) {
@@ -621,6 +628,7 @@ fun ReaderScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = when {
+                            state.isSavingAnnotatedPdf -> stringResource(R.string.export_annotations_saving)
                             state.isSavingSignedCopy -> stringResource(R.string.sign_saving)
                             state.isSavingDecryptedCopy ->
                                 stringResource(R.string.save_decrypted_copy)
@@ -764,7 +772,6 @@ fun ReaderScreen(
                         if (isEditingHighlight) {
                             state.editingHighlight?.let { highlight ->
                                 noteEditingHighlight = highlight
-                                highlightNoteDraft = highlight.note.orEmpty()
                                 viewModel.onAction(ReaderAction.DismissHighlightPicker)
                             }
                         } else {
@@ -844,24 +851,27 @@ fun ReaderScreen(
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
 
-                // Teacher mirror-friendly drawing dock
-                val currentStrokes = state.pageStrokes[state.currentPage].orEmpty()
-                val canUndoDraw = state.drawUndoStack[state.currentPage].orEmpty().isNotEmpty()
-                val canRedoDraw = state.drawRedoStack[state.currentPage].orEmpty().isNotEmpty()
+                // Teacher mirror-friendly drawing dock (available both in Class Mode and quick-launched from Lock Mode)
+                val currentInkCount = state.inkDrawings.count { it.pageNumber == state.currentPage }
+                val canUndoDraw = state.inkUndoStack[state.currentPage].orEmpty().isNotEmpty()
+                val canRedoDraw = state.inkRedoStack[state.currentPage].orEmpty().isNotEmpty()
+                val hasAnyAnnotations = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty()
                 TeacherDrawingDock(
-                    isVisible = state.isDrawingMode && !state.isScreenLocked,
+                    isVisible = state.isDrawingMode,
                     activeTool = state.activeDrawTool,
                     drawColor = state.drawColor,
                     strokeWidthDp = state.drawStrokeWidthDp,
                     canUndo = canUndoDraw,
                     canRedo = canRedoDraw,
-                    hasStrokes = currentStrokes.isNotEmpty(),
+                    hasStrokes = currentInkCount > 0,
+                    hasAnyAnnotations = hasAnyAnnotations,
                     onSelectTool = { tool -> viewModel.onAction(ReaderAction.SetDrawTool(tool)) },
                     onSelectColor = { color -> viewModel.onAction(ReaderAction.SetDrawColor(color)) },
                     onSelectStrokeWidth = { width -> viewModel.onAction(ReaderAction.SetDrawStrokeWidth(width)) },
                     onUndo = { viewModel.onAction(ReaderAction.UndoDraw(state.currentPage)) },
                     onRedo = { viewModel.onAction(ReaderAction.RedoDraw(state.currentPage)) },
                     onClearPage = { viewModel.onAction(ReaderAction.ClearPageDrawings(state.currentPage)) },
+                    onSaveToPdf = { viewModel.onAction(ReaderAction.ShowBakeHighlightsDialog) },
                     onDone = { viewModel.onAction(ReaderAction.ToggleDrawingMode) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
@@ -874,6 +884,8 @@ fun ReaderScreen(
                     onLockClick = { viewModel.onAction(ReaderAction.LockScreen) },
                     onRevealUnlockHint = { viewModel.onAction(ReaderAction.RevealUnlockHint) },
                     onHideUnlockHint = { viewModel.onAction(ReaderAction.HideUnlockHint) },
+                    onQuickDrawClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.PEN)) },
+                    onQuickLaserClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.LASER)) },
                     onUnlockClick = { viewModel.onAction(ReaderAction.UnlockScreen) },
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
@@ -1055,7 +1067,6 @@ fun ReaderScreen(
             },
             onEditNote = { highlight ->
                 noteEditingHighlight = highlight
-                highlightNoteDraft = highlight.note.orEmpty()
             },
             onDismiss = { viewModel.onAction(ReaderAction.HideHighlightsSheet) },
             initialQuery = state.highlightsSheetQuery
@@ -1096,42 +1107,24 @@ fun ReaderScreen(
     }
 
     noteEditingHighlight?.let { highlight ->
-        AlertDialog(
-            onDismissRequest = { noteEditingHighlight = null },
-            title = { Text(stringResource(R.string.highlight_note_title)) },
-            text = {
-                Column {
-                    Text(
-                        text = highlight.preview,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = highlightNoteDraft,
-                        onValueChange = { highlightNoteDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.highlight_note_label)) },
-                        placeholder = { Text(stringResource(R.string.highlight_note_placeholder)) },
-                        minLines = 3,
-                        maxLines = 6
-                    )
-                }
+        ImeSafeNoteDialog(
+            title = stringResource(R.string.highlight_note_title),
+            initialText = highlight.note.orEmpty(),
+            label = stringResource(R.string.highlight_note_label),
+            placeholder = stringResource(R.string.highlight_note_placeholder),
+            subtitleQuote = highlight.preview,
+            showDelete = !highlight.note.isNullOrBlank(),
+            allowEmptySave = true,
+            deleteContentDescription = stringResource(R.string.remove_note),
+            onSave = { draftText ->
+                viewModel.onAction(ReaderAction.SetHighlightNote(highlight.id, draftText))
+                noteEditingHighlight = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.onAction(ReaderAction.SetHighlightNote(highlight.id, highlightNoteDraft))
-                    noteEditingHighlight = null
-                }) { Text(stringResource(R.string.save_note)) }
+            onDelete = {
+                viewModel.onAction(ReaderAction.SetHighlightNote(highlight.id, null))
+                noteEditingHighlight = null
             },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        viewModel.onAction(ReaderAction.SetHighlightNote(highlight.id, null))
-                        noteEditingHighlight = null
-                    }) { Text(stringResource(R.string.remove_note)) }
-                    TextButton(onClick = { noteEditingHighlight = null }) { Text(stringResource(R.string.cancel)) }
-                }
-            }
+            onDismiss = { noteEditingHighlight = null }
         )
     }
 
@@ -1219,7 +1212,7 @@ fun ReaderScreen(
                 viewModel.onAction(ReaderAction.StartSigning)
             },
             isPasswordProtected = state.isPasswordProtected,
-            hasHighlights = state.highlights.isNotEmpty(),
+            hasHighlights = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty(),
             onBookmarksClick = {
                 viewModel.onAction(ReaderAction.ShowBookmarksSheet)
             },
@@ -1295,11 +1288,15 @@ fun ReaderScreen(
         onDismiss = { viewModel.onAction(ReaderAction.HideTopBarMenu) }
     )
 
-    // Confirmation for writing highlights into a copy of the PDF
+    // Confirmation for writing highlights, ink drawings, and sticky notes into PDF
     if (state.isBakeHighlightsDialogVisible) {
         BakeHighlightsDialog(
             highlightCount = state.highlights.size,
+            inkCount = state.inkDrawings.size,
+            stickyNoteCount = state.stickyNotes.size,
+            canSaveInPlace = state.canSaveInPlace,
             onConfirm = { viewModel.onAction(ReaderAction.ConfirmBakeHighlights) },
+            onConfirmInPlace = { viewModel.onAction(ReaderAction.ConfirmBakeAnnotationsInPlace) },
             onDismiss = { viewModel.onAction(ReaderAction.HideBakeHighlightsDialog) }
         )
     }

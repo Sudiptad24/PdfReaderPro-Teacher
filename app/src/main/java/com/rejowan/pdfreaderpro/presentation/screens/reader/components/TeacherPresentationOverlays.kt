@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,27 +23,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.NoteAdd
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -64,8 +72,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.StickyNote
 import kotlinx.coroutines.delay
@@ -77,7 +88,7 @@ import kotlin.math.roundToInt
  * - When unlocked (and [isUnlockedButtonVisible] is true): displays a compact Lock icon button.
  * - When [isScreenLocked] is true and ![isUnlockHintVisible]: completely invisible (`alpha = 0f`)
  *   at the exact same top-right corner spot so the mirrored TV displays zero UI clutter.
- * - Tapping that hidden top-right spot reveals the Unlock pill for 3.5 seconds; tapping it unlocks.
+ * - Tapping that hidden top-right spot reveals Draw, Laser, and Unlock pills for 4.5 seconds.
  */
 @Composable
 fun StealthCornerLockButton(
@@ -87,12 +98,14 @@ fun StealthCornerLockButton(
     onLockClick: () -> Unit,
     onRevealUnlockHint: () -> Unit,
     onHideUnlockHint: () -> Unit,
+    onQuickDrawClick: () -> Unit,
+    onQuickLaserClick: () -> Unit,
     onUnlockClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(isScreenLocked, isUnlockHintVisible) {
         if (isScreenLocked && isUnlockHintVisible) {
-            delay(3500L)
+            delay(4500L)
             onHideUnlockHint()
         }
     }
@@ -106,36 +119,90 @@ fun StealthCornerLockButton(
             if (isUnlockHintVisible) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = Color(0xE6222633),
-                    tonalElevation = 6.dp,
-                    shadowElevation = 8.dp,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable(onClick = onUnlockClick)
-                        .testTag("stealth_unlock_pill")
+                    color = Color(0xEB1B1F2B),
+                    tonalElevation = 8.dp,
+                    shadowElevation = 10.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LockOpen,
-                            contentDescription = stringResource(R.string.unlock_screen),
-                            tint = Color(0xFF80DEEA),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.unlock_screen),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color.White
-                        )
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable(onClick = onQuickDrawClick)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("stealth_quick_draw_pill"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Brush,
+                                contentDescription = stringResource(R.string.teacher_draw),
+                                tint = Color(0xFFFF8A80),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.teacher_draw),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable(onClick = onQuickLaserClick)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("stealth_quick_laser_pill"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Adjust,
+                                contentDescription = stringResource(R.string.teacher_laser),
+                                tint = Color(0xFFFF5252),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.teacher_laser),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White
+                            )
+                        }
+
+                        BarDivider()
+
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable(onClick = onUnlockClick)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("stealth_unlock_pill"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LockOpen,
+                                contentDescription = stringResource(R.string.unlock_screen),
+                                tint = Color(0xFF80DEEA),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.unlock_screen),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color(0xFF80DEEA)
+                            )
+                        }
                     }
                 }
             } else {
                 // Stealth 56dp invisible corner tap zone: zero visible pixels on TV,
-                // one tap reveals the Unlock pill right here.
+                // one tap reveals quick Draw / Laser / Unlock actions right here.
                 Box(
                     modifier = Modifier
                         .size(56.dp)
@@ -448,6 +515,148 @@ fun StickyNotesPageOverlay(
     }
 }
 
+/**
+ * Landscape & IME-safe note editor dialog.
+ *
+ * Places Cancel, Delete, and Save in a pinned top action bar inside a `Dialog` configured with
+ * `decorFitsSystemWindows = false` + `imePadding()`, ensuring the Save button is NEVER hidden
+ * behind the soft keyboard in phone landscape mode.
+ */
+@Composable
+fun ImeSafeNoteDialog(
+    title: String,
+    initialText: String,
+    label: String,
+    placeholder: String,
+    subtitleQuote: String? = null,
+    showDelete: Boolean,
+    allowEmptySave: Boolean = false,
+    deleteContentDescription: String = stringResource(R.string.delete_note),
+    onSave: (String) -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
+    var draft by remember(initialText) { mutableStateOf(initialText) }
+    val canSave = allowEmptySave || draft.isNotBlank()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 8.dp,
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .heightIn(max = 420.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Pinned Header with Cancel, optional Delete, and Save — always visible above IME
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        if (showDelete && onDelete != null) {
+                            IconButton(
+                                onClick = onDelete,
+                                modifier = Modifier.testTag("note_dialog_delete")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = deleteContentDescription,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("note_dialog_cancel")
+                        ) {
+                            Text(stringResource(R.string.cancel))
+                        }
+
+                        Button(
+                            onClick = {
+                                val trimmed = draft.trim()
+                                if (allowEmptySave || trimmed.isNotEmpty()) {
+                                    onSave(trimmed)
+                                }
+                            },
+                            enabled = canSave,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .testTag("note_dialog_save")
+                        ) {
+                            Text(stringResource(R.string.save_note))
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!subtitleQuote.isNullOrBlank()) {
+                            Text(
+                                text = subtitleQuote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("sticky_note_input"),
+                            label = { Text(label) },
+                            placeholder = { Text(placeholder) },
+                            minLines = 2,
+                            maxLines = 4
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun StickyNoteEditorDialog(
     initialText: String,
@@ -456,53 +665,16 @@ fun StickyNoteEditorDialog(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
-    var draft by remember(initialText) { mutableStateOf(initialText) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sticky_note_title)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("sticky_note_input"),
-                    label = { Text(stringResource(R.string.sticky_note_title)) },
-                    placeholder = { Text(stringResource(R.string.sticky_note_placeholder)) },
-                    minLines = 3,
-                    maxLines = 6
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val trimmed = draft.trim()
-                    if (trimmed.isNotEmpty()) {
-                        onSave(trimmed)
-                    }
-                },
-                enabled = draft.isNotBlank()
-            ) {
-                Text(stringResource(R.string.save_note))
-            }
-        },
-        dismissButton = {
-            Row {
-                if (isEditing && onDelete != null) {
-                    TextButton(onClick = onDelete) {
-                        Text(
-                            text = stringResource(R.string.delete_note),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        }
+    ImeSafeNoteDialog(
+        title = stringResource(R.string.sticky_note_title),
+        initialText = initialText,
+        label = stringResource(R.string.sticky_note_title),
+        placeholder = stringResource(R.string.sticky_note_placeholder),
+        showDelete = isEditing && onDelete != null,
+        allowEmptySave = false,
+        deleteContentDescription = stringResource(R.string.delete_note),
+        onSave = onSave,
+        onDelete = onDelete,
+        onDismiss = onDismiss
     )
 }

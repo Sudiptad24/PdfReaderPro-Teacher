@@ -16,6 +16,8 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.rotate.RotateViewMode
 import com.rejowan.pdfreaderpro.presentation.screens.tools.watermark.WatermarkViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pagenumbers.PageNumbersViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.imagetopdf.ImageToPdfViewModel
+import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreatorViewModel
+import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.split.SplitViewModel
 import org.koin.android.ext.koin.androidApplication
@@ -42,4 +44,6 @@ val viewModelModule = module {
     viewModel { PageNumbersViewModel(get(), androidApplication()) }
     viewModel { ImageToPdfViewModel(get(), androidApplication()) }
     viewModel { PdfToImageViewModel(get(), androidApplication()) }
+    viewModel { McqCreatorViewModel(get(), androidApplication()) }
+    viewModel { McqExamViewModel(get(), get(), androidApplication()) }
 }
