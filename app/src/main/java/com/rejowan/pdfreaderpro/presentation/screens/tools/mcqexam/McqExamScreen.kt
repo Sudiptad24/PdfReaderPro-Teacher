@@ -132,19 +132,28 @@ fun McqExamScreen(
         viewModel.clearMessages()
     }
 
-    // Automatically launch Landscape Teacher Presentation Mode + Keep Screen On during active quiz
-    val isActivePhase = state.phase == McqExamPhase.ACTIVE
-    DisposableEffect(isActivePhase) {
-        if (isActivePhase && activity != null) {
+    // Automatically launch Landscape Teacher Presentation Mode + Keep Screen On during active quiz & result studio
+    val isLandscapeStudioPhase = state.phase == McqExamPhase.ACTIVE || state.phase == McqExamPhase.RESULT
+    DisposableEffect(isLandscapeStudioPhase) {
+        if (isLandscapeStudioPhase && activity != null) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                activity.window.attributes = activity.window.attributes.apply {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+            }
             val controller = WindowCompat.getInsetsController(activity.window, view)
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {
-            if (isActivePhase && activity != null) {
+            if (isLandscapeStudioPhase && activity != null) {
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 val controller = WindowCompat.getInsetsController(activity.window, view)

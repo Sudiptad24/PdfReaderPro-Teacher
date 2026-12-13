@@ -12,6 +12,7 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.js.getBoolean
 import com.rejowan.pdfreaderpro.presentation.components.pdf.js.toJsHex
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SideBarTreeItem
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentHighlight
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentStickyNote
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
 import kotlinx.serialization.SerializationException
@@ -251,6 +252,25 @@ internal class WebInterface(private val pdfViewer: PdfViewer) {
         } ?: return@post
 
         pdfViewer.listeners.forEach { it.onHighlightTapped(tapped) }
+    }
+
+    @JavascriptInterface
+    fun onStickyNoteTapped(noteId: Long) = post {
+        pdfViewer.listeners.forEach { it.onStickyNoteTapped(noteId) }
+    }
+
+    /** @param payload A JSON array of [DocumentStickyNote]. */
+    @JavascriptInterface
+    fun onDocumentStickyNotesLoaded(payload: String) = post {
+        val notes = try {
+            Json.decodeFromString<List<DocumentStickyNote>>(payload)
+        } catch (e: SerializationException) {
+            emptyList()
+        } catch (e: IllegalArgumentException) {
+            emptyList()
+        }
+
+        pdfViewer.listeners.forEach { it.onDocumentStickyNotesLoaded(notes) }
     }
 
     /**

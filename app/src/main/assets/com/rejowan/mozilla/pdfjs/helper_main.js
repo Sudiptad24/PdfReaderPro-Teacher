@@ -163,6 +163,15 @@ function doOnLast() {
         if (isContextMenuActive) {
             isContextMenuActive = false;
         } else if (e.detail === 1) {
+            const stickyPin = e.target && e.target.closest ? e.target.closest(".jwi-sticky-pin") : null;
+            if (stickyPin) {
+                clearTimeout(singleClickTimer);
+                const stickyId = parseInt(stickyPin.dataset.stickyId || "", 10);
+                if (!Number.isNaN(stickyId)) {
+                    JWI.onStickyNoteTapped(stickyId);
+                }
+                return;
+            }
             const rect = viewerContainer.getBoundingClientRect();
             const x = e.clientX - rect.left;
             const y = e.clientY - rect.top;
@@ -224,6 +233,7 @@ function setupHelper() {
     setupSelectionReporting();
     setupHighlightRendering();
     setupInkRendering();
+    setupStickyNotesRendering();
     setupHorizontalScrollLock();
     setupPresentationPageLock();
 

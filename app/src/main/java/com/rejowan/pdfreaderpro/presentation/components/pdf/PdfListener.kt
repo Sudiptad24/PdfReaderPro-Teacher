@@ -9,6 +9,7 @@ import androidx.annotation.FloatRange
 import androidx.annotation.IntRange
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SideBarTreeItem
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentHighlight
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentStickyNote
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
 
@@ -396,5 +397,16 @@ interface PdfListener {
      * @param highlight The tapped highlight and its bounds in the viewer.
      */
     fun onHighlightTapped(highlight: TappedHighlight) {}
+
+    /**
+     * Called when the user taps a page-anchored sticky note pin inside the PDF viewer.
+     * @param noteId Positive for app-stored notes or negative for PDF-embedded /Text notes.
+     */
+    fun onStickyNoteTapped(noteId: Long) {}
+
+    /**
+     * Called once the PDF file's embedded /Text sticky-note annotations have been read.
+     */
+    fun onDocumentStickyNotesLoaded(notes: List<DocumentStickyNote>) {}
 
 }

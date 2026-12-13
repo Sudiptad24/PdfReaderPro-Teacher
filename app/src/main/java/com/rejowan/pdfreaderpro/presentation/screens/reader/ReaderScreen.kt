@@ -3,6 +3,7 @@ package com.rejowan.pdfreaderpro.presentation.screens.reader
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,6 +71,7 @@ import java.io.File
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotePaperViewerDialog
 import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.presentation.components.pdf.PdfViewer
@@ -171,7 +173,7 @@ fun ReaderScreen(
     val state by viewModel.state.collectAsState()
     var noteEditingHighlight by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.Highlight?>(null) }
     var pendingNoteHighlightId by remember { mutableStateOf<Long?>(null) }
-    var pendingStickyCoords by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var pendingStickyCoords by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
 
     LaunchedEffect(pendingNoteHighlightId, state.highlights) {
@@ -308,6 +310,16 @@ fun ReaderScreen(
         activity?.let {
             val window = it.window
             val controller = WindowCompat.getInsetsController(window, view)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
 
             if (shouldBeImmersive) {
                 controller.systemBarsBehavior =
@@ -547,7 +559,7 @@ fun ReaderScreen(
             onRelease = { viewModel.clearPdfViewer() }
         )
 
-        // Teacher Drawing & Laser Overlay (passes touches through unless Pen/Eraser/Laser is active)
+        // Teacher Drawing & Laser Overlay (passes touches through unless Pen/Eraser/Laser/Shapes is active)
         if (!state.isLoading && state.error == null) {
             val currentInkCount = state.inkDrawings.count { it.pageNumber == state.currentPage }
             TeacherDrawingOverlay(
@@ -557,6 +569,8 @@ fun ReaderScreen(
                 committedStrokeCount = currentInkCount,
                 drawColor = state.drawColor,
                 strokeWidthDp = state.drawStrokeWidthDp,
+                pointerShapes = state.pointerShapes,
+                onUpdatePointerShapes = { viewModel.onAction(ReaderAction.SetPointerShapes(it)) },
                 onScreenStrokeComplete = { points, color, width ->
                     viewModel.onAction(ReaderAction.CommitInkStrokeFromScreen(points, color, width))
                 },
@@ -565,21 +579,28 @@ fun ReaderScreen(
                 }
             )
 
-            // On-page sticky notes overlay (zero full-screen touch blocking when not placing)
-            StickyNotesPageOverlay(
-                notes = state.stickyNotes.filter { it.pageNumber == state.currentPage },
-                isPlacingStickyNote = state.isPlacingStickyNote,
-                isPinInteractive = !state.isDrawingMode || state.activeDrawTool == TeacherDrawTool.HAND,
-                onPlaceAtNormalized = { x, y ->
-                    pendingStickyCoords = x to y
-                },
-                onCancelPlacement = {
-                    viewModel.onAction(ReaderAction.CancelStickyNotePlacement)
-                },
-                onNoteClick = { note ->
-                    editingStickyNote = note
-                }
-            )
+            // On-page sticky notes placement banner (tap to place note at exact PDF coordinates)
+            if (state.isPlacingStickyNote) {
+                StickyNotesPageOverlay(
+                    notes = emptyList(),
+                    isPlacingStickyNote = true,
+                    isPinInteractive = false,
+                    onPlaceAtNormalized = { screenX, screenY ->
+                        viewModel.mapScreenPointToPdfPage(screenX, screenY) { mapped ->
+                            if (mapped != null) {
+                                val pageIdx = (mapped.pageNumber - 1).coerceAtLeast(0)
+                                pendingStickyCoords = Triple(pageIdx, mapped.x, mapped.y)
+                            } else {
+                                pendingStickyCoords = Triple(state.currentPage, screenX, screenY)
+                            }
+                        }
+                    },
+                    onCancelPlacement = {
+                        viewModel.onAction(ReaderAction.CancelStickyNotePlacement)
+                    },
+                    onNoteClick = {}
+                )
+            }
         }
 
         // Loading overlay
@@ -652,6 +673,9 @@ fun ReaderScreen(
                 ReaderTopBar(
                     title = state.documentTitle ?: "PDF Reader",
                     isVisible = state.isToolbarVisible && !state.isSearchActive && !state.isFullScreen,
+                    currentPage = state.currentPage,
+                    totalPages = state.totalPages,
+                    onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
                     onBackClick = { navController.popBackStack() },
                     onSearchClick = { viewModel.onAction(ReaderAction.ToggleSearch) },
                     onMenuClick = { viewModel.onAction(ReaderAction.ShowTopBarMenu) },
@@ -843,6 +867,7 @@ fun ReaderScreen(
                     totalPages = state.totalPages,
                     onPreviousPage = { viewModel.onAction(ReaderAction.PreviousPage) },
                     onNextPage = { viewModel.onAction(ReaderAction.NextPage) },
+                    onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
                     onOpenDraw = { viewModel.onAction(ReaderAction.ToggleDrawingMode) },
                     onPlaceStickyNote = { viewModel.onAction(ReaderAction.ToggleStickyNotePlacement) },
                     onOpenNotesList = { viewModel.onAction(ReaderAction.ShowHighlightsSheet()) },
@@ -881,11 +906,14 @@ fun ReaderScreen(
                     isScreenLocked = state.isScreenLocked,
                     isUnlockHintVisible = state.isUnlockHintVisible,
                     isUnlockedButtonVisible = state.isClassMode && state.isClassControlsVisible && !state.isDrawingMode,
+                    currentPage = state.currentPage,
+                    totalPages = state.totalPages,
+                    onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
                     onLockClick = { viewModel.onAction(ReaderAction.LockScreen) },
                     onRevealUnlockHint = { viewModel.onAction(ReaderAction.RevealUnlockHint) },
                     onHideUnlockHint = { viewModel.onAction(ReaderAction.HideUnlockHint) },
                     onQuickDrawClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.PEN)) },
-                    onQuickLaserClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.LASER)) },
+                    onQuickLaserClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.ARROW)) },
                     onUnlockClick = { viewModel.onAction(ReaderAction.UnlockScreen) },
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
@@ -1073,12 +1101,12 @@ fun ReaderScreen(
         )
     }
 
-    pendingStickyCoords?.let { (x, y) ->
+    pendingStickyCoords?.let { (pageIdx, x, y) ->
         StickyNoteEditorDialog(
             initialText = "",
             isEditing = false,
             onSave = { text ->
-                viewModel.onAction(ReaderAction.AddStickyNote(state.currentPage, text, x, y))
+                viewModel.onAction(ReaderAction.AddStickyNote(pageIdx, text, x, y))
                 pendingStickyCoords = null
                 viewModel.onAction(ReaderAction.CancelStickyNotePlacement)
             },
@@ -1086,6 +1114,21 @@ fun ReaderScreen(
             onDismiss = {
                 pendingStickyCoords = null
                 viewModel.onAction(ReaderAction.CancelStickyNotePlacement)
+            }
+        )
+    }
+
+    state.viewingStickyNote?.let { note ->
+        StickyNotePaperViewerDialog(
+            note = note,
+            onEdit = if (note.isEditable) {
+                {
+                    editingStickyNote = note
+                    viewModel.onAction(ReaderAction.CloseStickyNoteViewer)
+                }
+            } else null,
+            onDismiss = {
+                viewModel.onAction(ReaderAction.CloseStickyNoteViewer)
             }
         )
     }

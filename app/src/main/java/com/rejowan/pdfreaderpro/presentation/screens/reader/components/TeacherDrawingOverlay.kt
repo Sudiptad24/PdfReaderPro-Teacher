@@ -67,15 +67,27 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.ScreenInkPoint
+import com.rejowan.pdfreaderpro.presentation.screens.reader.PointerShapeType
 import com.rejowan.pdfreaderpro.presentation.screens.reader.TeacherDrawColors
 import com.rejowan.pdfreaderpro.presentation.screens.reader.TeacherDrawTool
+import com.rejowan.pdfreaderpro.presentation.screens.reader.TeacherPointerShape
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 
 private data class LaserTrailPoint(
     val x: Float,
@@ -93,11 +105,14 @@ private const val LASER_LIFETIME_MS = 750L
 private val STROKE_WIDTH_PRESETS = listOf(3f, 6f, 10f)
 
 /**
- * Low-latency live drawing & laser pointer capture overlay for Teacher Mode.
+ * Full-screen drawing and laser pointer canvas for teacher presentations.
  *
- * Committed strokes are mapped to PDF page coordinates inside PDF.js SVG layers so they remain
- * locked to lines and text across zoom, pan, and page turns. While a stroke is being drawn
+ * Freehand strokes are persisted to the database and re-rendered permanently as SVG
+ * inside PDF.js on each page. While a stroke is actively being drawn under the finger
  * (and for a tiny handoff window after finger release), this canvas renders it smoothly at 60fps.
+ *
+ * Supports interactive movable pointer shapes (Arrow, Rectangle, Circle) that can be
+ * drawn and pressed-and-dragged across the screen to highlight text.
  *
  * When [isDrawingMode] is false or [activeTool] is [TeacherDrawTool.HAND], zero pointer
  * interception happens so native 2-finger pinch-zoom, text selection, and sticky notes work.
@@ -110,6 +125,8 @@ fun TeacherDrawingOverlay(
     committedStrokeCount: Int,
     drawColor: Int,
     strokeWidthDp: Float,
+    pointerShapes: List<TeacherPointerShape> = emptyList(),
+    onUpdatePointerShapes: ((List<TeacherPointerShape>) -> Unit)? = null,
     onScreenStrokeComplete: (points: List<ScreenInkPoint>, color: Int, strokeWidthDp: Float) -> Unit,
     onEraseAtScreen: (xFrac: Float, yFrac: Float, radiusCssPx: Float) -> Unit,
     modifier: Modifier = Modifier
@@ -118,9 +135,11 @@ fun TeacherDrawingOverlay(
     val latestWidthDp by rememberUpdatedState(strokeWidthDp)
     val latestOnStrokeComplete by rememberUpdatedState(onScreenStrokeComplete)
     val latestOnEraseAtScreen by rememberUpdatedState(onEraseAtScreen)
+    val latestPointerShapes by rememberUpdatedState(pointerShapes)
 
     val activePoints = remember(currentPage) { mutableStateListOf<ScreenInkPoint>() }
     var pendingHold by remember(currentPage) { mutableStateOf<PendingInkRender?>(null) }
+    var inProgressShape by remember { mutableStateOf<TeacherPointerShape?>(null) }
     val laserTrail = remember { mutableStateListOf<LaserTrailPoint>() }
     var eraserPosition by remember { mutableStateOf<Offset?>(null) }
     var laserTickMs by remember { mutableLongStateOf(0L) }
@@ -202,6 +221,110 @@ fun TeacherDrawingOverlay(
                         }
                     }
 
+                    TeacherDrawTool.ARROW, TeacherDrawTool.RECTANGLE, TeacherDrawTool.CIRCLE -> {
+                        val shapeType = when (activeTool) {
+                            TeacherDrawTool.ARROW -> PointerShapeType.ARROW
+                            TeacherDrawTool.RECTANGLE -> PointerShapeType.RECTANGLE
+                            TeacherDrawTool.CIRCLE -> PointerShapeType.CIRCLE
+                            else -> PointerShapeType.ARROW
+                        }
+                        val downX = down.position.x
+                        val downY = down.position.y
+                        val downFracX = (downX / w).coerceIn(0f, 1f)
+                        val downFracY = (downY / h).coerceIn(0f, 1f)
+
+                        val pageShapes = latestPointerShapes.filter { it.pageNumber == currentPage }
+                        val hitIndex = pageShapes.indexOfLast { shape ->
+                            isPointNearShape(downX, downY, shape, w, h, 36f)
+                        }
+
+                        if (hitIndex >= 0) {
+                            // PRESS-AND-DRAG TO MOVE EXISTING SHAPE
+                            var targetShape = pageShapes[hitIndex]
+                            var pointerId = down.id
+                            var lastX = downX
+                            var lastY = downY
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                pointerId = change.id
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                val dx = (change.position.x - lastX) / w
+                                val dy = (change.position.y - lastY) / h
+                                lastX = change.position.x
+                                lastY = change.position.y
+
+                                targetShape = targetShape.copy(
+                                    startX = (targetShape.startX + dx).coerceIn(0.01f, 0.99f),
+                                    startY = (targetShape.startY + dy).coerceIn(0.01f, 0.99f),
+                                    endX = (targetShape.endX + dx).coerceIn(0.01f, 0.99f),
+                                    endY = (targetShape.endY + dy).coerceIn(0.01f, 0.99f)
+                                )
+                                val nextList = latestPointerShapes.map { if (it.id == targetShape.id) targetShape else it }
+                                onUpdatePointerShapes?.invoke(nextList)
+                                change.consume()
+                            }
+                        } else {
+                            // CREATE / DRAG TO SIZE NEW SHAPE
+                            var liveShape = TeacherPointerShape(
+                                pageNumber = currentPage,
+                                type = shapeType,
+                                startX = downFracX,
+                                startY = downFracY,
+                                endX = downFracX,
+                                endY = downFracY,
+                                color = latestColor,
+                                strokeWidthDp = latestWidthDp
+                            )
+                            inProgressShape = liveShape
+                            var pointerId = down.id
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                pointerId = change.id
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                liveShape = liveShape.copy(
+                                    endX = (change.position.x / w).coerceIn(0f, 1f),
+                                    endY = (change.position.y / h).coerceIn(0f, 1f)
+                                )
+                                inProgressShape = liveShape
+                                change.consume()
+                            }
+
+                            inProgressShape = null
+                            val dragDist = hypot(liveShape.endX - liveShape.startX, liveShape.endY - liveShape.startY)
+                            val finalShape = if (dragDist < 0.02f) {
+                                when (shapeType) {
+                                    PointerShapeType.ARROW -> liveShape.copy(
+                                        endX = (liveShape.startX + 0.16f).coerceIn(0.02f, 0.98f),
+                                        endY = (liveShape.startY - 0.07f).coerceIn(0.02f, 0.98f)
+                                    )
+                                    PointerShapeType.RECTANGLE, PointerShapeType.CIRCLE -> liveShape.copy(
+                                        startX = (liveShape.startX - 0.08f).coerceIn(0.02f, 0.98f),
+                                        startY = (liveShape.startY - 0.06f).coerceIn(0.02f, 0.98f),
+                                        endX = (liveShape.startX + 0.08f).coerceIn(0.02f, 0.98f),
+                                        endY = (liveShape.startY + 0.06f).coerceIn(0.02f, 0.98f)
+                                    )
+                                }
+                            } else {
+                                liveShape
+                            }
+                            onUpdatePointerShapes?.invoke(latestPointerShapes + finalShape)
+                        }
+                    }
+
                     TeacherDrawTool.ERASER -> {
                         var lastHitCheckPos: Offset? = null
                         fun eraseNear(pos: Offset, force: Boolean = false) {
@@ -216,6 +339,14 @@ fun TeacherDrawingOverlay(
                                 (pos.y / h).coerceIn(0f, 1f),
                                 eraserRadiusDp
                             )
+
+                            // Also erase pointer shapes if touched
+                            val remainingShapes = latestPointerShapes.filterNot { s ->
+                                s.pageNumber == currentPage && isPointNearShape(pos.x, pos.y, s, w, h, eraserRadiusPx)
+                            }
+                            if (remainingShapes.size != latestPointerShapes.size) {
+                                onUpdatePointerShapes?.invoke(remainingShapes)
+                            }
                         }
 
                         eraseNear(down.position, force = true)
@@ -297,7 +428,15 @@ fun TeacherDrawingOverlay(
             )
         }
 
-        // 3. Ephemeral laser trail & glowing pointer dot
+        // 3. Render page-anchored pointer shapes (Arrow, Rectangle, Circle)
+        pointerShapes.filter { it.pageNumber == currentPage }.forEach { shape ->
+            drawTeacherShape(shape)
+        }
+        inProgressShape?.let { shape ->
+            drawTeacherShape(shape)
+        }
+
+        // 4. Ephemeral laser trail & glowing pointer dot
         if (laserTrail.isNotEmpty()) {
             val now = if (laserTickMs > 0L) laserTickMs else System.currentTimeMillis()
             for (i in 1 until laserTrail.size) {
@@ -339,7 +478,7 @@ fun TeacherDrawingOverlay(
             }
         }
 
-        // 4. Visual eraser ring while dragging in eraser mode
+        // 5. Visual eraser ring while dragging in eraser mode
         eraserPosition?.let { pos ->
             drawCircle(
                 color = Color.White.copy(alpha = 0.8f),
@@ -351,6 +490,136 @@ fun TeacherDrawingOverlay(
                 color = Color.Black.copy(alpha = 0.14f),
                 radius = eraserRadiusPx,
                 center = pos
+            )
+        }
+    }
+}
+
+private fun isPointNearShape(
+    px: Float,
+    py: Float,
+    shape: TeacherPointerShape,
+    w: Float,
+    h: Float,
+    thresholdPx: Float
+): Boolean {
+    val x1 = shape.startX * w
+    val y1 = shape.startY * h
+    val x2 = shape.endX * w
+    val y2 = shape.endY * h
+
+    return when (shape.type) {
+        PointerShapeType.ARROW -> {
+            distToSegment(px, py, x1, y1, x2, y2) <= thresholdPx + shape.strokeWidthDp * 2.5f
+        }
+        PointerShapeType.RECTANGLE -> {
+            val minX = min(x1, x2) - thresholdPx
+            val maxX = max(x1, x2) + thresholdPx
+            val minY = min(y1, y2) - thresholdPx
+            val maxY = max(y1, y2) + thresholdPx
+            px in minX..maxX && py in minY..maxY
+        }
+        PointerShapeType.CIRCLE -> {
+            val cx = (x1 + x2) / 2f
+            val cy = (y1 + y2) / 2f
+            val rx = (abs(x2 - x1) / 2f).coerceAtLeast(thresholdPx) + thresholdPx
+            val ry = (abs(y2 - y1) / 2f).coerceAtLeast(thresholdPx) + thresholdPx
+            val normX = (px - cx) / rx
+            val normY = (py - cy) / ry
+            (normX * normX + normY * normY) <= 1.35f
+        }
+    }
+}
+
+private fun distToSegment(px: Float, py: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+    val dx = x2 - x1
+    val dy = y2 - y1
+    val lenSq = dx * dx + dy * dy
+    if (lenSq == 0f) return hypot(px - x1, py - y1)
+    val t = ((px - x1) * dx + (py - y1) * dy) / lenSq
+    val clampedT = t.coerceIn(0f, 1f)
+    val projX = x1 + clampedT * dx
+    val projY = y1 + clampedT * dy
+    return hypot(px - projX, py - projY)
+}
+
+private fun DrawScope.drawTeacherShape(shape: TeacherPointerShape) {
+    val x1 = shape.startX * size.width
+    val y1 = shape.startY * size.height
+    val x2 = shape.endX * size.width
+    val y2 = shape.endY * size.height
+    val color = Color(shape.color)
+    val strokeWidth = shape.strokeWidthDp.dp.toPx()
+
+    when (shape.type) {
+        PointerShapeType.ARROW -> {
+            drawLine(
+                color = color,
+                start = Offset(x1, y1),
+                end = Offset(x2, y2),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round
+            )
+            val angle = atan2((y2 - y1).toDouble(), (x2 - x1).toDouble())
+            val headLen = (strokeWidth * 3.8f).coerceIn(16f, 32f)
+            val headAngle = Math.toRadians(28.0)
+
+            val p1 = Offset(
+                (x2 - headLen * cos(angle - headAngle)).toFloat(),
+                (y2 - headLen * sin(angle - headAngle)).toFloat()
+            )
+            val p2 = Offset(
+                (x2 - headLen * cos(angle + headAngle)).toFloat(),
+                (y2 - headLen * sin(angle + headAngle)).toFloat()
+            )
+
+            val arrowPath = Path().apply {
+                moveTo(x2, y2)
+                lineTo(p1.x, p1.y)
+                lineTo(p2.x, p2.y)
+                close()
+            }
+            drawPath(path = arrowPath, color = color)
+        }
+
+        PointerShapeType.RECTANGLE -> {
+            val minX = min(x1, x2)
+            val minY = min(y1, y2)
+            val rectW = abs(x2 - x1).coerceAtLeast(8f)
+            val rectH = abs(y2 - y1).coerceAtLeast(8f)
+            val corner = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+
+            drawRoundRect(
+                color = color.copy(alpha = 0.16f),
+                topLeft = Offset(minX, minY),
+                size = Size(rectW, rectH),
+                cornerRadius = corner
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(minX, minY),
+                size = Size(rectW, rectH),
+                cornerRadius = corner,
+                style = Stroke(width = strokeWidth)
+            )
+        }
+
+        PointerShapeType.CIRCLE -> {
+            val minX = min(x1, x2)
+            val minY = min(y1, y2)
+            val ovalW = abs(x2 - x1).coerceAtLeast(8f)
+            val ovalH = abs(y2 - y1).coerceAtLeast(8f)
+
+            drawOval(
+                color = color.copy(alpha = 0.16f),
+                topLeft = Offset(minX, minY),
+                size = Size(ovalW, ovalH)
+            )
+            drawOval(
+                color = color,
+                topLeft = Offset(minX, minY),
+                size = Size(ovalW, ovalH),
+                style = Stroke(width = strokeWidth)
             )
         }
     }
@@ -535,14 +804,42 @@ fun TeacherDrawingDock(
 
                 DockDivider()
 
-                // Laser Pointer
+                // Arrow Pointer Tool (তীর চিহ্ন)
                 DockToolButton(
-                    icon = Icons.Rounded.Adjust,
-                    contentDescription = stringResource(R.string.teacher_laser),
-                    isSelected = activeTool == TeacherDrawTool.LASER,
-                    activeTint = Color(0xFFFF5252),
-                    onClick = { onSelectTool(TeacherDrawTool.LASER) },
-                    testTag = "draw_tool_laser"
+                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = stringResource(R.string.teacher_arrow),
+                    isSelected = activeTool == TeacherDrawTool.ARROW,
+                    activeTint = Color(drawColor),
+                    onClick = { onSelectTool(TeacherDrawTool.ARROW) },
+                    testTag = "draw_tool_arrow"
+                )
+
+                // Rectangle Pointer Tool (আয়তক্ষেত্র)
+                DockToolButton(
+                    contentDescription = stringResource(R.string.teacher_rectangle),
+                    isSelected = activeTool == TeacherDrawTool.RECTANGLE,
+                    activeTint = Color(drawColor),
+                    onClick = { onSelectTool(TeacherDrawTool.RECTANGLE) },
+                    testTag = "draw_tool_rectangle",
+                    customIcon = {
+                        Canvas(modifier = Modifier.size(18.dp)) {
+                            drawRoundRect(
+                                color = if (activeTool == TeacherDrawTool.RECTANGLE) Color(drawColor) else Color.White.copy(alpha = 0.8f),
+                                style = Stroke(width = 2.dp.toPx()),
+                                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                            )
+                        }
+                    }
+                )
+
+                // Circle Pointer Tool (বৃত্ত)
+                DockToolButton(
+                    icon = Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = stringResource(R.string.teacher_circle),
+                    isSelected = activeTool == TeacherDrawTool.CIRCLE,
+                    activeTint = Color(drawColor),
+                    onClick = { onSelectTool(TeacherDrawTool.CIRCLE) },
+                    testTag = "draw_tool_circle"
                 )
 
                 // Stroke Eraser
@@ -553,6 +850,16 @@ fun TeacherDrawingDock(
                     activeTint = Color(0xFFFFCC80),
                     onClick = { onSelectTool(TeacherDrawTool.ERASER) },
                     testTag = "draw_tool_eraser"
+                )
+
+                // Laser Pointer (optional 4th pointer tool)
+                DockToolButton(
+                    icon = Icons.Rounded.Adjust,
+                    contentDescription = stringResource(R.string.teacher_laser),
+                    isSelected = activeTool == TeacherDrawTool.LASER,
+                    activeTint = Color(0xFFFF5252),
+                    onClick = { onSelectTool(TeacherDrawTool.LASER) },
+                    testTag = "draw_tool_laser"
                 )
 
                 DockDivider()
@@ -632,12 +939,13 @@ fun TeacherDrawingDock(
 
 @Composable
 private fun DockToolButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     contentDescription: String,
     isSelected: Boolean,
     activeTint: Color,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    customIcon: (@Composable () -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -653,12 +961,16 @@ private fun DockToolButton(
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (isSelected) activeTint else Color.White.copy(alpha = 0.8f),
-            modifier = Modifier.size(20.dp)
-        )
+        if (customIcon != null) {
+            customIcon()
+        } else if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (isSelected) activeTint else Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

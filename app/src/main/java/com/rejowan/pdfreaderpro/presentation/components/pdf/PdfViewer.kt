@@ -37,9 +37,11 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.js.toJsRgba
 import com.rejowan.pdfreaderpro.presentation.components.pdf.js.toJsString
 import com.rejowan.pdfreaderpro.presentation.components.pdf.js.with
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.MappedInkStroke
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.MappedPdfPoint
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.PdfQuad
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedInkStroke
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedStickyNote
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SideBarTreeItem
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
 import kotlinx.serialization.SerializationException
@@ -1881,6 +1883,42 @@ class PdfViewer @JvmOverloads constructor(
             Json.decodeFromString<MappedInkStroke>(unwrapped).takeIf { it.points.isNotEmpty() }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /**
+     * Replaces the sticky note pins rendered on PDF pages at exact normalized PDF coordinates.
+     */
+    fun setStickyNotes(notes: List<RenderedStickyNote>) {
+        if (!isInitialized) return
+        val payload = Json.encodeToString(notes)
+        webView callDirectly "applyStoredStickyNotes"(payload.toJsString())
+    }
+
+    /**
+     * Maps container-relative screen fractions ([xFrac], [yFrac]) onto the PDF page beneath them.
+     */
+    fun mapScreenPointToPdfPage(
+        xFrac: Float,
+        yFrac: Float,
+        callback: (MappedPdfPoint?) -> Unit
+    ) {
+        if (!isInitialized) {
+            callback(null)
+            return
+        }
+        webView callDirectly "mapScreenPointToPdfPage"(xFrac, yFrac) { raw ->
+            val mapped = if (raw.isNullOrBlank() || raw == "null" || raw == "\"\"") {
+                null
+            } else {
+                try {
+                    val unwrapped = Json.decodeFromString<String>(raw)
+                    if (unwrapped.isBlank()) null else Json.decodeFromString<MappedPdfPoint>(unwrapped)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            callback(mapped)
         }
     }
 

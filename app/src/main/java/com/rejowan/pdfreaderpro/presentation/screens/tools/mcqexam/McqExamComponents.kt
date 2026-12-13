@@ -918,221 +918,475 @@ fun QuizScorecardScreen(
         }
     }
 
-    LazyColumn(
+    Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(ClassroomBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(vertical = 16.dp)
     ) {
-        item {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // LEFT PANEL: Scorecard, Stats, and Action Buttons (40% width)
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
+                modifier = Modifier
+                    .weight(0.40f)
+                    .fillMaxHeight(),
+                shape = RoundedCornerShape(20.dp),
+                color = ClassroomSurface,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .fillMaxSize()
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (state.isTimedOut) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = QuizAmber.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.mcq_time_up_submitted),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = QuizAmber,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier.size(92.dp),
-                            contentAlignment = Alignment.Center
+                        // Header + Exam Title
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawArc(
-                                    color = QuizTeal.copy(alpha = 0.16f),
-                                    startAngle = 0f,
-                                    sweepAngle = 360f,
-                                    useCenter = false,
-                                    style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                                )
-                                drawArc(
-                                    color = if (pct >= 70) QuizGreen else if (pct >= 40) QuizAmber else QuizCoral,
-                                    startAngle = -90f,
-                                    sweepAngle = animatedSweep,
-                                    useCenter = false,
-                                    style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = QuizTeal.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = if (state.mode == ExamMode.EXAM) "পরীক্ষা স্কোরকার্ড" else "প্র্যাকটিস ফলাফল",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = QuizTeal,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (state.isTimedOut) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = QuizAmber.copy(alpha = 0.2f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.mcq_time_up_submitted),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = QuizAmber,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = state.selectedExam?.title.orEmpty().ifBlank { "MCQ Test" },
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        // Circular Accuracy Gauge + Performance Badge
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ClassroomCard, RoundedCornerShape(16.dp))
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(80.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    drawArc(
+                                        color = Color.White.copy(alpha = 0.08f),
+                                        startAngle = 0f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                    drawArc(
+                                        color = if (pct >= 70) QuizGreen else if (pct >= 40) QuizAmber else QuizCoral,
+                                        startAngle = -90f,
+                                        sweepAngle = animatedSweep,
+                                        useCenter = false,
+                                        style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = "$pct%",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "$correct/$total",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.65f)
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val (badgeText, badgeColor) = when {
+                                    pct >= 80 -> "চমৎকার ফলাফল!" to QuizGreen
+                                    pct >= 50 -> "ভালো প্রস্তুতি!" to QuizTeal
+                                    else -> "আরও অনুশীলনের সুযোগ" to QuizAmber
+                                }
                                 Text(
-                                    text = "$pct%",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                                    text = badgeText,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = badgeColor
                                 )
                                 Text(
-                                    text = "$correct/$total",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = if (state.mode == ExamMode.EXAM) {
+                                        "সময়: ${formatTimer(state.elapsedSeconds)}"
+                                    } else {
+                                        "অ্যাকুরেসি: $pct%"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.7f)
                                 )
                             }
                         }
 
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        // 4 Stat Chips Grid
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = state.selectedExam?.title.orEmpty(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.mcq_result_summary_line,
-                                    correct,
-                                    wrong,
-                                    skipped,
-                                    formatTimer(state.elapsedSeconds)
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            // Correct
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = QuizGreen.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, QuizGreen.copy(alpha = 0.35f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(text = "$correct", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = QuizGreen)
+                                    Text(text = "সঠিক", style = MaterialTheme.typography.labelSmall, color = QuizGreen)
+                                }
+                            }
+                            // Wrong
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = QuizCoral.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, QuizCoral.copy(alpha = 0.35f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(text = "$wrong", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = QuizCoral)
+                                    Text(text = "ভুল", style = MaterialTheme.typography.labelSmall, color = QuizCoral)
+                                }
+                            }
+                            // Skipped
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = QuizAmber.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, QuizAmber.copy(alpha = 0.35f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(text = "$skipped", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = QuizAmber)
+                                    Text(text = "অনুর্ত্তীর্ণ", style = MaterialTheme.typography.labelSmall, color = QuizAmber)
+                                }
+                            }
+                            // Time
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = QuizTeal.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, QuizTeal.copy(alpha = 0.35f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = formatTimer(state.elapsedSeconds),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = QuizTeal
+                                    )
+                                    Text(text = "সময়", style = MaterialTheme.typography.labelSmall, color = QuizTeal)
+                                }
+                            }
                         }
                     }
 
-                    Row(
+                    // Action Buttons at bottom of left pane
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(top = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (wrong + skipped > 0) {
                             Button(
                                 onClick = onRetryMistakes,
                                 colors = ButtonDefaults.buttonColors(containerColor = QuizAmber),
-                                modifier = Modifier.testTag("mcq_retry_mistakes")
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("mcq_retry_mistakes")
                             ) {
                                 Icon(Icons.Rounded.Replay, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.mcq_retry_mistakes), color = Color.Black)
+                                Text(stringResource(R.string.mcq_retry_mistakes), color = Color.Black, fontWeight = FontWeight.Bold)
                             }
                         }
 
-                        FilledTonalButton(
-                            onClick = onRetakeFull,
-                            modifier = Modifier.testTag("mcq_retake_all")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(stringResource(R.string.mcq_retake_all))
-                        }
+                            FilledTonalButton(
+                                onClick = onRetakeFull,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("mcq_retake_all")
+                            ) {
+                                Text(stringResource(R.string.mcq_retake_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
 
-                        OutlinedButton(
-                            onClick = onBackToSetup,
-                            modifier = Modifier.testTag("mcq_back_to_setup")
-                        ) {
-                            Text(stringResource(R.string.mcq_back_to_hub))
+                            OutlinedButton(
+                                onClick = onBackToSetup,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("mcq_back_to_setup")
+                            ) {
+                                Text(stringResource(R.string.mcq_back_to_hub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // RIGHT PANEL: Question Review & Analysis (60% width)
+            Surface(
+                modifier = Modifier
+                    .weight(0.60f)
+                    .fillMaxHeight(),
+                shape = RoundedCornerShape(20.dp),
+                color = ClassroomSurface,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
             ) {
-                FilterChip(
-                    selected = state.showMistakesOnlyInReview,
-                    onClick = { onToggleMistakesOnly(true) },
-                    label = { Text(stringResource(R.string.mcq_filter_mistakes_only, wrong + skipped)) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = QuizCoral.copy(alpha = 0.2f))
-                )
-                FilterChip(
-                    selected = !state.showMistakesOnlyInReview,
-                    onClick = { onToggleMistakesOnly(false) },
-                    label = { Text(stringResource(R.string.mcq_filter_all_questions, total)) }
-                )
-            }
-        }
-
-        if (reviewList.isEmpty()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = QuizGreen.copy(alpha = 0.12f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.mcq_perfect_score_message),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = QuizGreen,
+                    // Review Header & Filter Chips
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
-                    )
-                }
-            }
-        } else {
-            itemsIndexed(reviewList, key = { _, item -> item.second.id }) { _, (origIdx, q) ->
-                val picked = state.selectedAnswers[q.id]
-                val isCorrect = picked == q.correctIndex
-                val correctLetter = OptionLetters.getOrElse(q.correctIndex) { "A" }
-                val correctText = q.options.getOrElse(q.correctIndex) { "" }
-                val pickedLabel = if (picked != null) {
-                    "${OptionLetters.getOrElse(picked) { "?" }}: ${q.options.getOrElse(picked) { "" }}"
-                } else {
-                    stringResource(R.string.mcq_not_answered)
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isCorrect) QuizGreen.copy(alpha = 0.35f) else QuizCoral.copy(alpha = 0.45f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Q${origIdx + 1}. ${q.question}",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                        )
-                        if (!isCorrect) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Lightbulb,
+                                contentDescription = null,
+                                tint = QuizAmber,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Text(
-                                text = stringResource(R.string.mcq_your_answer_format, pickedLabel),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = QuizCoral
+                                text = "প্রশ্নোত্তর ও ব্যাখ্যা",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.mcq_correct_answer_format, "$correctLetter: $correctText"),
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = QuizGreen
-                        )
-                        if (q.explanation.isNotBlank()) {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-                            Text(
-                                text = q.explanation,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = state.showMistakesOnlyInReview,
+                                onClick = { onToggleMistakesOnly(true) },
+                                label = { Text(stringResource(R.string.mcq_filter_mistakes_only, wrong + skipped)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = QuizCoral.copy(alpha = 0.25f),
+                                    selectedLabelColor = QuizCoral
+                                )
                             )
+                            FilterChip(
+                                selected = !state.showMistakesOnlyInReview,
+                                onClick = { onToggleMistakesOnly(false) },
+                                label = { Text(stringResource(R.string.mcq_filter_all_questions, total)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = QuizTeal.copy(alpha = 0.25f),
+                                    selectedLabelColor = QuizTeal
+                                )
+                            )
+                        }
+                    }
+
+                    if (reviewList.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(ClassroomCard, RoundedCornerShape(16.dp))
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = QuizGreen,
+                                    modifier = Modifier.size(52.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.mcq_perfect_score_message),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = QuizGreen
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp)
+                        ) {
+                            itemsIndexed(reviewList, key = { _, item -> item.second.id }) { _, (origIdx, q) ->
+                                val picked = state.selectedAnswers[q.id]
+                                val isCorrect = picked == q.correctIndex
+                                val correctLetter = OptionLetters.getOrElse(q.correctIndex) { "A" }
+                                val correctText = q.options.getOrElse(q.correctIndex) { "" }
+                                val pickedLabel = if (picked != null) {
+                                    "${OptionLetters.getOrElse(picked) { "?" }}: ${q.options.getOrElse(picked) { "" }}"
+                                } else {
+                                    stringResource(R.string.mcq_not_answered)
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = ClassroomCard,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isCorrect) QuizGreen.copy(alpha = 0.45f) else QuizCoral.copy(alpha = 0.5f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.Top,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = if (isCorrect) QuizGreen.copy(alpha = 0.2f) else QuizCoral.copy(alpha = 0.2f)
+                                            ) {
+                                                Text(
+                                                    text = "Q${origIdx + 1}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = if (isCorrect) QuizGreen else QuizCoral,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+
+                                            Text(
+                                                text = q.question,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = Color.White,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (!isCorrect) {
+                                                Surface(
+                                                    modifier = Modifier.weight(1f),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = QuizCoral.copy(alpha = 0.14f),
+                                                    border = BorderStroke(1.dp, QuizCoral.copy(alpha = 0.3f))
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.mcq_your_answer_format, pickedLabel),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = QuizCoral,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            Surface(
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = QuizGreen.copy(alpha = 0.14f),
+                                                border = BorderStroke(1.dp, QuizGreen.copy(alpha = 0.3f))
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.mcq_correct_answer_format, "$correctLetter: $correctText"),
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = QuizGreen,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+
+                                        if (q.explanation.isNotBlank()) {
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color.White.copy(alpha = 0.05f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(8.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.Top
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.Lightbulb,
+                                                        contentDescription = null,
+                                                        tint = QuizAmber,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Text(
+                                                        text = q.explanation,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = Color.White.copy(alpha = 0.85f)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

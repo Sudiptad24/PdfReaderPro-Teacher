@@ -1799,6 +1799,9 @@
     <string name="teacher_hand">Scroll / Select</string>
     <string name="teacher_pen">Pen</string>
     <string name="teacher_laser">Laser</string>
+    <string name="teacher_arrow">Arrow</string>
+    <string name="teacher_rectangle">Rectangle</string>
+    <string name="teacher_circle">Circle</string>
     <string name="teacher_eraser">Eraser</string>
     <string name="teacher_undo">Undo</string>
     <string name="teacher_redo">Redo</string>

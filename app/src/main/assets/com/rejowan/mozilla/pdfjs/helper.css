@@ -159,3 +159,49 @@
     overscroll-behavior: none;
 }
 
+/* Page-anchored sticky notes synced with PDF.js zoom, pan, and rotation. */
+.jwi-sticky-layer {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.jwi-sticky-pin {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: linear-gradient(145deg, #FFE066 0%, #FFB300 100%);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease;
+}
+
+.jwi-sticky-pin:active {
+    transform: translate(-50%, -50%) scale(0.92);
+}
+
+.jwi-sticky-pin svg {
+    width: 17px;
+    height: 17px;
+    fill: #4E342E;
+    pointer-events: none;
+}
+
+/* Native PDF.js text annotation icons are rendered uniformly through .jwi-sticky-layer
+   so tapping them opens the yellow ruled paper viewer rather than PDF.js's plain popup. */
+.annotationLayer .textAnnotation,
+.annotationLayer .textAnnotation + .popupAnnotation {
+    display: none !important;
+}
+

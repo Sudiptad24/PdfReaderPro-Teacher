@@ -10,5 +10,6 @@ data class StickyNote(
     val x: Float,
     val y: Float,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isEditable: Boolean = true
 )

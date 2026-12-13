@@ -144,9 +144,11 @@ object AnnotationBaker {
                     val box = page.cropBox ?: page.mediaBox
 
                     pageNotes.forEach { note ->
-                        val px = (box.left + note.x * box.width).coerceIn(box.left, box.right - 24f)
-                        val py = (box.top - note.y * box.height).coerceIn(box.bottom + 24f, box.top)
-                        val rect = Rectangle(px, py - 24f, 24f, 24f)
+                        val cx = box.left + note.x * box.width
+                        val cy = box.top - note.y * box.height
+                        val left = (cx - 12f).coerceIn(box.left, (box.right - 24f).coerceAtLeast(box.left))
+                        val bottom = (cy - 12f).coerceIn(box.bottom, (box.top - 24f).coerceAtLeast(box.bottom))
+                        val rect = Rectangle(left, bottom, 24f, 24f)
 
                         val textAnnot = PdfTextAnnotation(rect).apply {
                             setContents(PdfString(note.text))

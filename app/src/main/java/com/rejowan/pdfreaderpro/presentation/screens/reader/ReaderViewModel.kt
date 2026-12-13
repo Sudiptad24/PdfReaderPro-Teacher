@@ -34,6 +34,7 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.PdfViewer
 import com.rejowan.pdfreaderpro.presentation.components.pdf.addListener
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.PdfQuad
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedHighlight
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedStickyNote
 import kotlinx.coroutines.delay
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AttachmentItem
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.OutlineItem
@@ -206,7 +207,9 @@ class ReaderViewModel(
         // Observe teacher sticky notes independently from text highlights.
         annotationDao.getStickyNotesForPdf(pdfPath)
             .onEach { entities ->
-                _state.update { it.copy(stickyNotes = entities.mapNotNull { row -> row.toStickyNote() }) }
+                val notes = entities.mapNotNull { row -> row.toStickyNote() }
+                _state.update { it.copy(stickyNotes = notes) }
+                renderStickyNotes()
             }
             .launchIn(viewModelScope)
 
@@ -270,6 +273,33 @@ class ReaderViewModel(
 
     private fun renderInkDrawings(drawings: List<InkDrawing>) {
         pdfViewer?.setInkDrawings(drawings.map { it.toRendered() })
+    }
+
+    private fun renderStickyNotes() {
+        val allNotes = _state.value.stickyNotes + _state.value.documentStickyNotes
+        pdfViewer?.setStickyNotes(allNotes.map { note ->
+            RenderedStickyNote(
+                id = note.id,
+                pageNumber = note.pageNumber + 1,
+                x = note.x,
+                y = note.y,
+                text = note.text,
+                isEditable = note.isEditable
+            )
+        })
+    }
+
+    fun mapScreenPointToPdfPage(
+        screenX: Float,
+        screenY: Float,
+        callback: (com.rejowan.pdfreaderpro.presentation.components.pdf.model.MappedPdfPoint?) -> Unit
+    ) {
+        val viewer = pdfViewer
+        if (viewer != null) {
+            viewer.mapScreenPointToPdfPage(screenX, screenY, callback)
+        } else {
+            callback(null)
+        }
     }
 
     /**
@@ -450,6 +480,7 @@ class ReaderViewModel(
         // Both may have loaded from the database before the viewer attached.
         renderHighlights(_state.value.highlights)
         renderInkDrawings(_state.value.inkDrawings)
+        renderStickyNotes()
         applyHorizontalScrollLock(_state.value.lockHorizontalScroll)
         applyPresentationPageLock(_state.value.isScreenLocked)
     }
@@ -518,6 +549,7 @@ class ReaderViewModel(
                 // anything sent earlier landed on an empty viewer and was lost.
                 renderHighlights(_state.value.highlights)
                 renderInkDrawings(_state.value.inkDrawings)
+                renderStickyNotes()
                 applyHorizontalScrollLock(_state.value.lockHorizontalScroll)
                 applyPresentationPageLock(_state.value.isScreenLocked)
                 // The file's own highlights only become readable once it is open.
@@ -639,6 +671,24 @@ class ReaderViewModel(
                             .coerceAtMost(state.highlights.size + loaded.size - 1)
                     )
                 }
+            },
+            onDocumentStickyNotesLoaded = { docNotes ->
+                val mapped = docNotes.map { doc ->
+                    StickyNote(
+                        id = doc.id,
+                        pdfPath = pdfPath,
+                        pageNumber = (doc.pageNumber - 1).coerceAtLeast(0),
+                        text = doc.text,
+                        x = doc.x,
+                        y = doc.y,
+                        isEditable = false
+                    )
+                }
+                _state.update { it.copy(documentStickyNotes = mapped) }
+                renderStickyNotes()
+            },
+            onStickyNoteTapped = { noteId ->
+                onAction(ReaderAction.StickyNoteTapped(noteId))
             },
             onTextSelectionChange = { selection ->
                 onAction(ReaderAction.TextSelectionChanged(selection))
@@ -1495,6 +1545,19 @@ class ReaderViewModel(
                     val existing = annotationDao.getById(action.noteId) ?: return@launch
                     if (existing.type == "sticky_note") annotationDao.deleteById(action.noteId)
                 }
+            }
+            is ReaderAction.StickyNoteTapped -> {
+                val all = _state.value.stickyNotes + _state.value.documentStickyNotes
+                val found = all.firstOrNull { it.id == action.noteId }
+                if (found != null) {
+                    _state.update { it.copy(viewingStickyNote = found) }
+                }
+            }
+            is ReaderAction.CloseStickyNoteViewer -> {
+                _state.update { it.copy(viewingStickyNote = null) }
+            }
+            is ReaderAction.SetPointerShapes -> {
+                _state.update { it.copy(pointerShapes = action.shapes) }
             }
             is ReaderAction.DeleteHighlight -> {
                 viewModelScope.launch {

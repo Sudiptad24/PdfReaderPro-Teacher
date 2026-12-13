@@ -1987,66 +1987,87 @@ async function loadDocumentHighlights() {
     const document_ = PDFViewerApplication.pdfDocument;
     if (!document_) {
         JWI.onDocumentHighlightsLoaded(JSON.stringify([]));
+        JWI.onDocumentStickyNotesLoaded(JSON.stringify([]));
         return;
     }
 
     const results = [];
+    const stickyResults = [];
 
     try {
         for (let pageNumber = 1; pageNumber <= document_.numPages; pageNumber++) {
             const page = await document_.getPage(pageNumber);
             const annotations = await page.getAnnotations();
-            const highlights = annotations.filter((a) => a.subtype === "Highlight");
-            if (highlights.length === 0) continue;
-
             const view = page.view;
             const pageWidth = view[2] - view[0];
             const pageHeight = view[3] - view[1];
             if (pageWidth <= 0 || pageHeight <= 0) continue;
 
-            const textContent = await page.getTextContent();
+            const highlights = annotations.filter((a) => a.subtype === "Highlight");
+            if (highlights.length > 0) {
+                const textContent = await page.getTextContent();
 
-            highlights.forEach((annotation, index) => {
-                const points = annotation.quadPoints;
-                if (!points || points.length < 8) return;
+                highlights.forEach((annotation, index) => {
+                    const points = annotation.quadPoints;
+                    if (!points || points.length < 8) return;
 
-                const quads = [];
-                const boxes = [];
-                for (let i = 0; i + 7 < points.length; i += 8) {
-                    const left = points[i];
-                    const top = points[i + 1];
-                    const right = points[i + 2];
-                    const bottom = points[i + 5];
-                    if (right <= left || top <= bottom) continue;
+                    const quads = [];
+                    const boxes = [];
+                    for (let i = 0; i + 7 < points.length; i += 8) {
+                        const left = points[i];
+                        const top = points[i + 1];
+                        const right = points[i + 2];
+                        const bottom = points[i + 5];
+                        if (right <= left || top <= bottom) continue;
 
-                    boxes.push({ left, right, top, bottom });
-                    quads.push({
-                        x: (left - view[0]) / pageWidth,
-                        y: (view[3] - top) / pageHeight,
-                        w: (right - left) / pageWidth,
-                        h: (top - bottom) / pageHeight
+                        boxes.push({ left, right, top, bottom });
+                        quads.push({
+                            x: (left - view[0]) / pageWidth,
+                            y: (view[3] - top) / pageHeight,
+                            w: (right - left) / pageWidth,
+                            h: (top - bottom) / pageHeight
+                        });
+                    }
+                    if (quads.length === 0) return;
+
+                    results.push({
+                        // Stable within a document, and distinct from the app's own
+                        // database ids, which are positive.
+                        id: -(pageNumber * 1000 + index + 1),
+                        page: pageNumber,
+                        color: rgbArrayToArgb(annotation.color),
+                        text: textUnderBoxes(textContent, boxes),
+                        note: (annotation.contentsObj && annotation.contentsObj.str) || "",
+                        label: (annotation.titleObj && annotation.titleObj.str) || "",
+                        quads: quads
                     });
-                }
-                if (quads.length === 0) return;
+                });
+            }
 
-                results.push({
-                    // Stable within a document, and distinct from the app's own
-                    // database ids, which are positive.
-                    id: -(pageNumber * 1000 + index + 1),
+            const textNotes = annotations.filter((a) => a.subtype === "Text");
+            textNotes.forEach((annotation, index) => {
+                const text = ((annotation.contentsObj && annotation.contentsObj.str) || annotation.contents || "").trim();
+                const rect = annotation.rect;
+                if (!text || !rect || rect.length < 4) return;
+
+                const cx = (rect[0] + rect[2]) / 2;
+                const cy = (rect[1] + rect[3]) / 2;
+                const norm = toNormalisedPoint(view, cx, cy);
+                stickyResults.push({
+                    id: -(pageNumber * 10000 + index + 1),
                     page: pageNumber,
-                    color: rgbArrayToArgb(annotation.color),
-                    text: textUnderBoxes(textContent, boxes),
-                    note: (annotation.contentsObj && annotation.contentsObj.str) || "",
-                    label: (annotation.titleObj && annotation.titleObj.str) || "",
-                    quads: quads
+                    x: Math.max(0.02, Math.min(0.98, norm.x)),
+                    y: Math.max(0.02, Math.min(0.98, norm.y)),
+                    text: text
                 });
             });
         }
     } catch (e) {
-        console.error("Error reading document highlights:", e);
+        console.error("Error reading document annotations:", e);
     }
 
     JWI.onDocumentHighlightsLoaded(JSON.stringify(results));
+    JWI.onDocumentStickyNotesLoaded(JSON.stringify(stickyResults));
 }
 
 /** Packs pdf.js's [r, g, b] into the ARGB int the app stores colours as. */
@@ -2516,4 +2537,125 @@ function findInkStrokeAtFraction(xFrac, yFrac, radiusCssPx) {
 }
 
 // #endregion
+
+// #region page-anchored sticky notes
+
+const STICKY_LAYER_CLASS = "jwi-sticky-layer";
+const storedStickyNotes = new Map();
+
+function ensureStickyLayer(pageElement) {
+    let layer = pageElement.querySelector("." + STICKY_LAYER_CLASS);
+    if (layer) return layer;
+
+    layer = document.createElement("div");
+    layer.className = STICKY_LAYER_CLASS;
+    pageElement.appendChild(layer);
+    return layer;
+}
+
+function createStickyPinElement(note, leftPx, topPx) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "jwi-sticky-pin";
+    btn.dataset.stickyId = String(note.id);
+    btn.setAttribute("aria-label", note.text || "Sticky note");
+    btn.style.left = `${leftPx.toFixed(2)}px`;
+    btn.style.top = `${topPx.toFixed(2)}px`;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8l6-6V5c0-1.1-.9-2-2-2zm-7 13H7v-2h5v2zm5-4H7v-2h10v2zm0-4H7V6h10v2z"/></svg>`;
+    return btn;
+}
+
+function renderStickyNotesForPage(pageNumber) {
+    const pageView = getHighlightPageView(pageNumber);
+    if (!pageView) return;
+
+    const layer = ensureStickyLayer(pageView.div);
+    removeAllChildren(layer);
+
+    const items = storedStickyNotes.get(pageNumber);
+    if (!items || items.length === 0) return;
+
+    const view = pageView.pdfPage.view;
+    const viewport = pageView.viewport;
+
+    for (const item of items) {
+        const pdfPt = fromNormalisedPoint(view, item.x, item.y);
+        const vp = viewport.convertToViewportPoint(pdfPt[0], pdfPt[1]);
+        layer.appendChild(createStickyPinElement(item, vp[0], vp[1]));
+    }
+}
+
+function refreshRenderedStickyNotes() {
+    for (const pageNumber of storedStickyNotes.keys()) {
+        renderStickyNotesForPage(pageNumber);
+    }
+}
+
+function clearRenderedStickyNotes() {
+    const layers = document.querySelectorAll("." + STICKY_LAYER_CLASS);
+    for (const layer of layers) removeAllChildren(layer);
+}
+
+function applyStoredStickyNotes(json) {
+    let items = [];
+    try {
+        items = JSON.parse(json) || [];
+    } catch (e) {
+        console.error("Error parsing sticky notes:", e);
+        items = [];
+    }
+
+    clearRenderedStickyNotes();
+    storedStickyNotes.clear();
+
+    for (const item of items) {
+        if (!storedStickyNotes.has(item.page)) storedStickyNotes.set(item.page, []);
+        storedStickyNotes.get(item.page).push(item);
+    }
+
+    refreshRenderedStickyNotes();
+}
+
+function setupStickyNotesRendering() {
+    const eventBus = PDFViewerApplication.eventBus;
+    if (!eventBus) return;
+
+    eventBus.on("pagerendered", (event) => renderStickyNotesForPage(event.pageNumber));
+    eventBus.on("scalechanging", () => setTimeout(refreshRenderedStickyNotes, 0));
+    eventBus.on("rotationchanging", () => setTimeout(refreshRenderedStickyNotes, 0));
+}
+
+function mapScreenPointToPdfPage(xFrac, yFrac) {
+    const container = document.getElementById("viewerContainer");
+    if (!container) return "";
+    const cRect = container.getBoundingClientRect();
+    if (cRect.width <= 0 || cRect.height <= 0) return "";
+
+    const clientX = cRect.left + xFrac * cRect.width;
+    const clientY = cRect.top + yFrac * cRect.height;
+
+    const pageEl = findRenderedPageForClientPoint(clientX, clientY);
+    const fallbackPage = PDFViewerApplication.page || 1;
+    const pageNumber = pageEl ? parseInt(pageEl.dataset.pageNumber, 10) : fallbackPage;
+
+    const pageView = getHighlightPageView(pageNumber);
+    if (!pageView || !pageView.div) return "";
+
+    const pageBounds = pageView.div.getBoundingClientRect();
+    const origin = contentBoxOrigin(pageView.div, pageBounds);
+    const view = pageView.pdfPage.view;
+    const viewport = pageView.viewport;
+
+    const pdfPt = viewport.convertToPdfPoint(clientX - origin.x, clientY - origin.y);
+    const norm = toNormalisedPoint(view, pdfPt[0], pdfPt[1]);
+
+    return JSON.stringify({
+        page: pageNumber,
+        x: Math.max(0.03, Math.min(0.97, norm.x)),
+        y: Math.max(0.03, Math.min(0.97, norm.y))
+    });
+}
+
+// #endregion
+
 

@@ -7,6 +7,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.FileChooserParams
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SideBarTreeItem
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentHighlight
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentStickyNote
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
 import com.rejowan.pdfreaderpro.presentation.components.pdf.setting.PdfSettingsManager
@@ -152,6 +153,8 @@ fun PdfViewer.addListener(
     onTextSelectionChange: ((selection: TextSelection?) -> Unit)? = null,
     onHighlightTapped: ((highlight: TappedHighlight) -> Unit)? = null,
     onDocumentHighlightsLoaded: ((highlights: List<DocumentHighlight>) -> Unit)? = null,
+    onStickyNoteTapped: ((noteId: Long) -> Unit)? = null,
+    onDocumentStickyNotesLoaded: ((notes: List<DocumentStickyNote>) -> Unit)? = null,
 ) {
     addListener(object : PdfListener {
         override fun onPageLoadStart() {
@@ -397,6 +400,14 @@ fun PdfViewer.addListener(
 
         override fun onHighlightTapped(highlight: TappedHighlight) {
             onHighlightTapped?.invoke(highlight)
+        }
+
+        override fun onStickyNoteTapped(noteId: Long) {
+            onStickyNoteTapped?.invoke(noteId)
+        }
+
+        override fun onDocumentStickyNotesLoaded(notes: List<DocumentStickyNote>) {
+            onDocumentStickyNotesLoaded?.invoke(notes)
         }
     })
 }

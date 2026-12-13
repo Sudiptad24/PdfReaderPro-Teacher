@@ -209,6 +209,21 @@ data class ReaderState(
      */
     val documentHighlights: List<Highlight> = emptyList(),
 
+    /**
+     * Native PDF /Text sticky notes embedded in the document.
+     */
+    val documentStickyNotes: List<StickyNote> = emptyList(),
+
+    /**
+     * Note currently opened in the yellow ruled notepad typewriter viewer popup.
+     */
+    val viewingStickyNote: StickyNote? = null,
+
+    /**
+     * Ephemeral interactive shapes (Arrow, Rectangle, Circle) movable across the page.
+     */
+    val pointerShapes: List<TeacherPointerShape> = emptyList(),
+
     // The live text selection, non-null while the user has text selected
     val pendingSelection: TextSelection? = null,
 
@@ -541,6 +556,9 @@ sealed class ReaderAction {
     data class AddStickyNote(val pageNumber: Int, val text: String, val x: Float, val y: Float) : ReaderAction()
     data class EditStickyNote(val noteId: Long, val text: String) : ReaderAction()
     data class DeleteStickyNote(val noteId: Long) : ReaderAction()
+    data class StickyNoteTapped(val noteId: Long) : ReaderAction()
+    data object CloseStickyNoteViewer : ReaderAction()
+    data class SetPointerShapes(val shapes: List<TeacherPointerShape>) : ReaderAction()
     data object DismissHighlightPicker : ReaderAction()
     data class GoToHighlight(val highlightId: Long) : ReaderAction()
     data class ShowHighlightsSheet(val query: String = "") : ReaderAction()
@@ -592,9 +610,30 @@ sealed class ReaderAction {
 enum class TeacherDrawTool {
     HAND,
     PEN,
-    LASER,
-    ERASER
+    ARROW,
+    RECTANGLE,
+    CIRCLE,
+    ERASER,
+    LASER
 }
+
+enum class PointerShapeType {
+    ARROW,
+    RECTANGLE,
+    CIRCLE
+}
+
+data class TeacherPointerShape(
+    val id: Long = System.nanoTime(),
+    val pageNumber: Int,
+    val type: PointerShapeType,
+    val startX: Float,
+    val startY: Float,
+    val endX: Float,
+    val endY: Float,
+    val color: Int,
+    val strokeWidthDp: Float = 4f
+)
 
 /** Normalized point (0..1 relative to canvas dimensions). */
 data class DrawPoint(

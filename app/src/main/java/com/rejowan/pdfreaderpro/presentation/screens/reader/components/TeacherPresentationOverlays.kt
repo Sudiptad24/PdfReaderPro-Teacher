@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,11 +44,13 @@ import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,9 +63,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -101,7 +107,10 @@ fun StealthCornerLockButton(
     onQuickDrawClick: () -> Unit,
     onQuickLaserClick: () -> Unit,
     onUnlockClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentPage: Int = 0,
+    totalPages: Int = 0,
+    onPageJumpClick: (() -> Unit)? = null
 ) {
     LaunchedEffect(isScreenLocked, isUnlockHintVisible) {
         if (isScreenLocked && isUnlockHintVisible) {
@@ -222,24 +231,61 @@ fun StealthCornerLockButton(
                 }
             }
         } else if (isUnlockedButtonVisible) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xD9222633),
-                tonalElevation = 6.dp,
-                shadowElevation = 6.dp,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onLockClick)
-                    .testTag("stealth_lock_button")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = stringResource(R.string.lock_screen),
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
+                if (onPageJumpClick != null && totalPages > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xD9222633),
+                        tonalElevation = 6.dp,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(onClick = onPageJumpClick)
+                            .testTag("stealth_page_jump_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapVert,
+                                contentDescription = stringResource(R.string.jump_to_page),
+                                tint = Color(0xFF80DEEA),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "${currentPage + 1} / $totalPages",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xD9222633),
+                    tonalElevation = 6.dp,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onLockClick)
+                        .testTag("stealth_lock_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = stringResource(R.string.lock_screen),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -261,7 +307,8 @@ fun TeacherClassControlBar(
     onOpenNotesList: () -> Unit,
     onFitPage: () -> Unit,
     onExitClassMode: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPageJumpClick: (() -> Unit)? = null
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -291,12 +338,33 @@ fun TeacherClassControlBar(
                     Text("‹  ${stringResource(R.string.teacher_prev)}", color = Color.White)
                 }
 
-                Text(
-                    text = "${currentPage + 1} / $totalPages",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .then(if (onPageJumpClick != null) Modifier.clickable(onClick = onPageJumpClick) else Modifier)
+                        .padding(horizontal = 2.dp)
+                        .testTag("class_page_jump_pill")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwapVert,
+                            contentDescription = stringResource(R.string.jump_to_page),
+                            tint = Color(0xFF80DEEA),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "${currentPage + 1} / $totalPages",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                }
 
                 TextButton(
                     onClick = onNextPage,
@@ -677,4 +745,186 @@ fun StickyNoteEditorDialog(
         onDelete = onDelete,
         onDismiss = onDismiss
     )
+}
+
+/**
+ * Premium realistic yellow notebook paper viewer for sticky notes with typewriter text animation.
+ * Features top-right Edit and Close icons as requested by user.
+ */
+@Composable
+fun StickyNotePaperViewerDialog(
+    note: StickyNote,
+    onEdit: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    var displayedChars by remember(note.id, note.text) { mutableIntStateOf(0) }
+    val fullText = note.text.trim()
+
+    LaunchedEffect(note.id, note.text) {
+        displayedChars = 0
+        for (i in 1..fullText.length) {
+            displayedChars = i
+            delay(16L) // pleasant typewriter speed
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFFFF9C4), // warm yellow ruled paper
+                shadowElevation = 14.dp,
+                tonalElevation = 6.dp,
+                border = BorderStroke(1.5.dp, Color(0xFFFBC02D).copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            // Tap paper to instantly reveal entire text
+                            displayedChars = fullText.length
+                        }
+                    )
+                    .testTag("sticky_note_paper_card")
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Header: Binder pill + Page label, with Edit and Close icons on the top-right
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFFFF176).copy(alpha = 0.5f))
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFFBC02D).copy(alpha = 0.35f),
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.StickyNote2,
+                                    contentDescription = null,
+                                    tint = Color(0xFF5D4037),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.sticky_note_title),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF4E342E)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.page_current, note.pageNumber + 1),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = Color(0xFF6D4C41),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        // Top-right Edit button
+                        if (note.isEditable && onEdit != null) {
+                            IconButton(
+                                onClick = onEdit,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("sticky_note_viewer_edit")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.edit_note),
+                                    tint = Color(0xFF4E342E),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        // Top-right Close (cross) button
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("sticky_note_viewer_close")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = Color(0xFF4E342E),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = Color(0xFFE0E0E0).copy(alpha = 0.8f),
+                        thickness = 1.dp
+                    )
+
+                    // Lined Paper Body with Left Red Rule & Typewriter Text
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 160.dp, max = 340.dp)
+                            .padding(16.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            // Red vertical notebook margin rule
+                            Box(
+                                modifier = Modifier
+                                    .width(2.dp)
+                                    .fillMaxHeight()
+                                    .background(Color(0xFFEF9A9A).copy(alpha = 0.7f))
+                            )
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            val textRevealed = fullText.take(displayedChars)
+                            val isTyping = displayedChars < fullText.length
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = if (isTyping) "$textRevealed ▍" else textRevealed,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 17.sp,
+                                        lineHeight = 26.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = Color(0xFF3E2723),
+                                    modifier = Modifier.testTag("sticky_note_typewriter_text")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

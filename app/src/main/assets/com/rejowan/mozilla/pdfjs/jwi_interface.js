@@ -43,5 +43,7 @@ try {
         onTextSelected() { },
         onHighlightTapped() { },
         onDocumentHighlightsLoaded() { },
+        onStickyNoteTapped() { },
+        onDocumentStickyNotesLoaded() { },
     };
 }

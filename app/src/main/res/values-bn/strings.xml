@@ -1664,6 +1664,9 @@
     <string name="teacher_hand">জুম / সিলেক্ট</string>
     <string name="teacher_pen">পেন</string>
     <string name="teacher_laser">লেজার</string>
+    <string name="teacher_arrow">তীর চিহ্ন</string>
+    <string name="teacher_rectangle">আয়তক্ষেত্র</string>
+    <string name="teacher_circle">বৃত্ত</string>
     <string name="teacher_eraser">ইরেজার</string>
     <string name="teacher_undo">আনডু</string>
     <string name="teacher_redo">রিডু</string>

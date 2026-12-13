@@ -44,3 +44,38 @@ data class MappedInkStroke(
     @SerialName("pdfStrokeWidth") val pdfStrokeWidth: Float,
     val points: List<NormalizedInkPoint>
 )
+
+/**
+ * Sticky note payload sent to PDF.js overlay so pins stay locked to PDF page coordinates.
+ */
+@Serializable
+data class RenderedStickyNote(
+    val id: Long,
+    @SerialName("page") val pageNumber: Int,
+    val x: Float,
+    val y: Float,
+    val text: String,
+    val isEditable: Boolean = true
+)
+
+/**
+ * Sticky note read back from a PDF file's native /Text annotations.
+ */
+@Serializable
+data class DocumentStickyNote(
+    val id: Long,
+    @SerialName("page") val pageNumber: Int,
+    val x: Float,
+    val y: Float,
+    val text: String
+)
+
+/**
+ * Single normalized PDF page coordinate returned from tapping a rendered page on screen.
+ */
+@Serializable
+data class MappedPdfPoint(
+    @SerialName("page") val pageNumber: Int,
+    val x: Float,
+    val y: Float
+)

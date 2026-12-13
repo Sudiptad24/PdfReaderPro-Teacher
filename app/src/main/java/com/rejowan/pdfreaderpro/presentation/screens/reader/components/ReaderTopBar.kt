@@ -7,9 +7,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,9 +36,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
 import com.rejowan.pdfreaderpro.R
 import androidx.compose.ui.unit.dp
 
@@ -49,7 +55,10 @@ fun ReaderTopBar(
     onSearchClick: () -> Unit,
     onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isDarkMode: Boolean = true
+    isDarkMode: Boolean = true,
+    currentPage: Int = 0,
+    totalPages: Int = 0,
+    onPageJumpClick: (() -> Unit)? = null
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -91,7 +100,10 @@ fun ReaderTopBar(
                 onBackClick = onBackClick,
                 onSearchClick = onSearchClick,
                 onMenuClick = onMenuClick,
-                isDarkMode = isDarkMode
+                isDarkMode = isDarkMode,
+                currentPage = currentPage,
+                totalPages = totalPages,
+                onPageJumpClick = onPageJumpClick
             )
         }
     }
@@ -103,10 +115,14 @@ private fun TopBarContent(
     onBackClick: () -> Unit,
     onSearchClick: () -> Unit,
     onMenuClick: () -> Unit,
-    isDarkMode: Boolean
+    isDarkMode: Boolean,
+    currentPage: Int,
+    totalPages: Int,
+    onPageJumpClick: (() -> Unit)?
 ) {
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
     val contentColor = MaterialTheme.colorScheme.onSurface
+    val jumpCd = stringResource(R.string.jump_to_page)
 
     Surface(
         modifier = Modifier
@@ -148,6 +164,38 @@ private fun TopBarContent(
                     .weight(1f)
                     .padding(horizontal = 8.dp)
             )
+
+            if (onPageJumpClick != null && totalPages > 0) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onPageJumpClick)
+                        .semantics { contentDescription = jumpCd }
+                        .testTag("topbar_page_jump_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwapVert,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${currentPage + 1}/$totalPages",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
 
             // Search button
             TopBarIconButton(
