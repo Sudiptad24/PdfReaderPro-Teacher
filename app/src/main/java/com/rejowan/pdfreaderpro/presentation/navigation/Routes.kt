@@ -106,6 +106,9 @@ data class ToolMcqCreator(
 )
 
 @Serializable
+object ToolStudyTimer
+
+@Serializable
 data class ToolResult(
     val toolType: String,
     val outputPath: String? = null,

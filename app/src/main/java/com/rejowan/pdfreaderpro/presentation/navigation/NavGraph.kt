@@ -26,6 +26,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.pagenumbers.PageNumbe
 import com.rejowan.pdfreaderpro.presentation.screens.tools.imagetopdf.ImageToPdfScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreatorScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamScreen
+import com.rejowan.pdfreaderpro.presentation.screens.tools.studytimer.StudyTimerScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.split.SplitScreen
 import org.koin.androidx.compose.koinViewModel
@@ -230,6 +231,10 @@ fun PdfReaderNavHost(
             )
         }
 
+        composable<ToolStudyTimer> {
+            StudyTimerScreen(navController = navController)
+        }
+
         // Tool Result Screen
         composable<ToolResult> { backStackEntry ->
             val toolResult: ToolResult = backStackEntry.toRoute()
@@ -380,4 +385,8 @@ fun NavController.navigateToMcqExamTool(examId: String? = null) {
 
 fun NavController.navigateToMcqCreatorTool(examId: String? = null) {
     navigate(ToolMcqCreator(examId = examId))
+}
+
+fun NavController.navigateToStudyTimerTool() {
+    navigate(ToolStudyTimer)
 }

@@ -1970,4 +1970,9 @@
     <string name="mcq_show_all_options">All options</string>
     <string name="mcq_back_to_explanation">Show explanation</string>
     <string name="mcq_exam_timer_badge_note">Exam timer from JSON: %1$s</string>
+    <string name="tool_category_study">Study Focus</string>
+    <string name="tool_study_timer">Study Timer</string>
+    <string name="tool_study_timer_desc">Pomodoro, stopwatch-style focus sessions, custom timer &amp; daily study hours</string>
+    <string name="ai_study_assistant">AI Study Assistant</string>
+    <string name="listen_note">Listen</string>
 </resources>

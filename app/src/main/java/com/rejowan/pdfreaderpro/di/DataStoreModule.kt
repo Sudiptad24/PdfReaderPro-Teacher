@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
+import com.rejowan.pdfreaderpro.data.local.AiPreferencesStore
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -19,6 +20,7 @@ private val Context.readerSettingsDataStore: DataStore<Preferences> by preferenc
 val dataStoreModule = module {
     // Settings DataStore
     single { com.rejowan.pdfreaderpro.data.local.SignatureStore(androidContext()) }
+    single { AiPreferencesStore(androidContext()) }
     single { androidContext().settingsDataStore }
 
     // Reader Settings DataStore (separate store for reader-specific preferences)

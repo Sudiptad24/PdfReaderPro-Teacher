@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Share
@@ -83,6 +84,7 @@ fun TopBarMenuPanel(
     isVisible: Boolean,
     isFavorite: Boolean,
     onClassModeClick: () -> Unit,
+    onAiStudyClick: () -> Unit,
     onLockScreenClick: () -> Unit,
     onInfoClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -152,6 +154,7 @@ fun TopBarMenuPanel(
                 TopBarMenuContent(
                     isFavorite = isFavorite,
                     onClassModeClick = onClassModeClick,
+                    onAiStudyClick = onAiStudyClick,
                     onLockScreenClick = onLockScreenClick,
                     onInfoClick = onInfoClick,
                     onShareClick = onShareClick,
@@ -178,6 +181,7 @@ fun TopBarMenuPanel(
 private fun TopBarMenuContent(
     isFavorite: Boolean,
     onClassModeClick: () -> Unit,
+    onAiStudyClick: () -> Unit,
     onLockScreenClick: () -> Unit,
     onInfoClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -212,6 +216,20 @@ private fun TopBarMenuContent(
                 onClassModeClick()
             },
             animationDelay = 25
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        MenuOptionItem(
+            icon = Icons.Outlined.AutoAwesome,
+            title = stringResource(R.string.ai_study_assistant),
+            subtitle = "Summarize, explain, MCQ from text • Gemini / custom API",
+            accentColor = AccentBlue,
+            onClick = {
+                onDismiss()
+                onAiStudyClick()
+            },
+            animationDelay = 30
         )
 
         Spacer(modifier = Modifier.height(6.dp))

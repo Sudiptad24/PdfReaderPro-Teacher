@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
@@ -78,6 +79,7 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToRotateTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSplitTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToImageToPdfTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyTimerTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqExamTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToPdfToImageTool
 import kotlinx.coroutines.delay
@@ -90,6 +92,7 @@ private val AccentAmber = Color(0xFFFFB74D)
 private val AccentGreen = Color(0xFF81C784)
 
 enum class ToolCategory(@StringRes val titleRes: Int, val accentColor: Color) {
+    STUDY(R.string.tool_category_study, AccentTeal),
     EXAM(R.string.tool_category_exam, AccentGreen),
     ORGANIZE(R.string.tool_category_organize, AccentPurple),
     EDIT(R.string.tool_category_edit, AccentBlue),
@@ -107,6 +110,14 @@ data class PdfTool(
 )
 
 internal val pdfTools = listOf(
+    PdfTool(
+        "study_timer",
+        R.string.tool_study_timer,
+        R.string.tool_study_timer_desc,
+        Icons.Default.Timer,
+        ToolCategory.STUDY,
+        isEnabled = true
+    ),
     PdfTool(
         "mcq_exam",
         R.string.tool_mcq_exam,
@@ -277,6 +288,7 @@ fun ToolsScreen(
                         animationDelay = animationIndex * 50,
                         onClick = {
                             when (tool.id) {
+                                "study_timer" -> navController.navigateToStudyTimerTool()
                                 "mcq_exam" -> navController.navigateToMcqExamTool()
                                 "mcq_creator" -> navController.navigateToMcqCreatorTool()
                                 "merge" -> navController.navigateToMergeTool()

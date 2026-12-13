@@ -5,6 +5,7 @@ import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import com.rejowan.pdfreaderpro.data.ai.AiStudyService
 import org.koin.dsl.module
 
 val networkModule = module {
@@ -23,8 +24,10 @@ val networkModule = module {
             }
             engine {
                 connectTimeout = 15_000
-                socketTimeout = 15_000
+                socketTimeout = 30_000
             }
         }
     }
+
+    single { AiStudyService(get(), get()) }
 }

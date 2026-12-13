@@ -1,5 +1,9 @@
 package com.rejowan.pdfreaderpro.presentation.screens.reader.components
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +49,7 @@ import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Lock
@@ -757,6 +762,9 @@ fun StickyNotePaperViewerDialog(
     onEdit: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val tts = remember(context) { TextToSpeechHelper(context) }
+    DisposableEffect(Unit) { onDispose { tts.shutdown() } }
     var displayedChars by remember(note.id, note.text) { mutableIntStateOf(0) }
     val fullText = note.text.trim()
 
@@ -845,6 +853,18 @@ fun StickyNotePaperViewerDialog(
                             color = Color(0xFF6D4C41),
                             modifier = Modifier.weight(1f)
                         )
+
+                        IconButton(
+                            onClick = { tts.speak(fullText) },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VolumeUp,
+                                contentDescription = stringResource(R.string.listen_note),
+                                tint = Color(0xFF4E342E),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
 
                         // Top-right Edit button
                         if (note.isEditable && onEdit != null) {

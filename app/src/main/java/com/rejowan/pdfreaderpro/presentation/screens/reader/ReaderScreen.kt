@@ -112,6 +112,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.MoreOptio
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AutoScrollSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AutoScrollOverlay
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TopBarMenuPanel
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AiStudyAssistantSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RemoveFavoriteSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SelectionActionBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.ImeSafeNoteDialog
@@ -174,6 +175,7 @@ fun ReaderScreen(
     var noteEditingHighlight by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.Highlight?>(null) }
     var pendingNoteHighlightId by remember { mutableStateOf<Long?>(null) }
     var pendingStickyCoords by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
+    var showAiStudySheet by remember { mutableStateOf(false) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
 
     LaunchedEffect(pendingNoteHighlightId, state.highlights) {
@@ -1314,6 +1316,7 @@ fun ReaderScreen(
         isVisible = state.isTopBarMenuVisible,
         isFavorite = state.isFavorite,
         onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) },
+        onAiStudyClick = { showAiStudySheet = true },
         onLockScreenClick = { viewModel.onAction(ReaderAction.LockScreen) },
         onInfoClick = { viewModel.onAction(ReaderAction.ShowInfoDialog) },
         onShareClick = { viewModel.onAction(ReaderAction.ShareDocument) },
@@ -1349,6 +1352,13 @@ fun ReaderScreen(
         RemoveFavoriteSheet(
             onConfirm = { viewModel.onAction(ReaderAction.ConfirmRemoveFavorite) },
             onDismiss = { viewModel.onAction(ReaderAction.HideRemoveFavoriteDialog) }
+        )
+    }
+
+    if (showAiStudySheet) {
+        AiStudyAssistantSheet(
+            initialText = "",
+            onDismiss = { showAiStudySheet = false }
         )
     }
 }
