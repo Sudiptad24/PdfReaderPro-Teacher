@@ -2,77 +2,129 @@ package com.rejowan.pdfreaderpro.presentation.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.rejowan.pdfreaderpro.R
 
-// Using system default fonts for now
-// Can be replaced with custom fonts later
-val bodyFontFamily = FontFamily.Default
-val displayFontFamily = FontFamily.Default
+/**
+ * Hind Siliguri — crisp, high-legibility Bengali + Latin geometric typeface
+ * bundled locally across Regular, Medium, SemiBold, and Bold weights so
+ * Bengali vowel signs, conjuncts (যুক্তবর্ণ), and English text render cleanly
+ * across all Android devices and TV mirroring displays.
+ */
+val HindSiliguriFontFamily = FontFamily(
+    Font(R.font.hind_siliguri_regular, FontWeight.Normal),
+    Font(R.font.hind_siliguri_medium, FontWeight.Medium),
+    Font(R.font.hind_siliguri_semibold, FontWeight.SemiBold),
+    Font(R.font.hind_siliguri_bold, FontWeight.Bold)
+)
 
-// Default Material 3 typography values
+val bodyFontFamily = HindSiliguriFontFamily
+val displayFontFamily = HindSiliguriFontFamily
+
 private val baseline = Typography()
 
 val AppTypography = Typography(
-    displayLarge = baseline.displayLarge.copy(fontFamily = displayFontFamily),
-    displayMedium = baseline.displayMedium.copy(fontFamily = displayFontFamily),
-    displaySmall = baseline.displaySmall.copy(fontFamily = displayFontFamily),
+    displayLarge = baseline.displayLarge.copy(
+        fontFamily = displayFontFamily,
+        lineHeight = 66.sp
+    ),
+    displayMedium = baseline.displayMedium.copy(
+        fontFamily = displayFontFamily,
+        lineHeight = 54.sp
+    ),
+    displaySmall = baseline.displaySmall.copy(
+        fontFamily = displayFontFamily,
+        lineHeight = 46.sp
+    ),
     headlineLarge = baseline.headlineLarge.copy(
         fontFamily = displayFontFamily,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        lineHeight = 42.sp
     ),
     headlineMedium = baseline.headlineMedium.copy(
         fontFamily = displayFontFamily,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 38.sp
     ),
     headlineSmall = baseline.headlineSmall.copy(
         fontFamily = displayFontFamily,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 34.sp
     ),
     titleLarge = baseline.titleLarge.copy(
         fontFamily = displayFontFamily,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        lineHeight = 30.sp
     ),
     titleMedium = baseline.titleMedium.copy(
         fontFamily = displayFontFamily,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 26.sp
     ),
     titleSmall = baseline.titleSmall.copy(
         fontFamily = displayFontFamily,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 22.sp
     ),
-    bodyLarge = baseline.bodyLarge.copy(fontFamily = bodyFontFamily),
-    bodyMedium = baseline.bodyMedium.copy(fontFamily = bodyFontFamily),
-    bodySmall = baseline.bodySmall.copy(fontFamily = bodyFontFamily),
-    labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),
-    labelMedium = baseline.labelMedium.copy(fontFamily = bodyFontFamily),
-    labelSmall = baseline.labelSmall.copy(fontFamily = bodyFontFamily),
+    bodyLarge = baseline.bodyLarge.copy(
+        fontFamily = bodyFontFamily,
+        lineHeight = 26.sp
+    ),
+    bodyMedium = baseline.bodyMedium.copy(
+        fontFamily = bodyFontFamily,
+        lineHeight = 22.sp
+    ),
+    bodySmall = baseline.bodySmall.copy(
+        fontFamily = bodyFontFamily,
+        lineHeight = 18.sp
+    ),
+    labelLarge = baseline.labelLarge.copy(
+        fontFamily = bodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        lineHeight = 22.sp
+    ),
+    labelMedium = baseline.labelMedium.copy(
+        fontFamily = bodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        lineHeight = 18.sp
+    ),
+    labelSmall = baseline.labelSmall.copy(
+        fontFamily = bodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        lineHeight = 17.sp
+    ),
 )
 
 // Reader-specific typography
 object ReaderTypography {
     val pageNumber = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = HindSiliguriFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 14.sp
+        fontSize = 14.sp,
+        lineHeight = 20.sp
     )
 
     val searchResult = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = HindSiliguriFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp
+        fontSize = 14.sp,
+        lineHeight = 20.sp
     )
 
     val tocItem = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = HindSiliguriFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp
+        fontSize = 16.sp,
+        lineHeight = 24.sp
     )
 
     val tocItemBold = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = HindSiliguriFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp
+        fontSize = 16.sp,
+        lineHeight = 24.sp
     )
 }

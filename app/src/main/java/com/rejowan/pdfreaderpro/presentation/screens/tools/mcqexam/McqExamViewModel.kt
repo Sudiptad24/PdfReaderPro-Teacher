@@ -9,6 +9,7 @@ import com.rejowan.pdfreaderpro.data.local.McqExamStore
 import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqQuestion
+import com.rejowan.pdfreaderpro.domain.model.buildQuizSessionQuestions
 import com.rejowan.pdfreaderpro.util.QuizSoundEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +41,11 @@ data class McqExamState(
     val selectedExam: McqExamPaper? = null,
     val mode: ExamMode = ExamMode.PRACTICE,
     val isMuted: Boolean = false,
+    val shuffleQuestions: Boolean = true,
+    val shuffleOptions: Boolean = true,
+    val requestedQuestionCount: Int = 0,
+    val fontScale: Float = 1.0f,
+    val showAllOptionsInMistakeReview: Boolean = false,
     val activeQuestions: List<McqQuestion> = emptyList(),
     val currentQuestionIndex: Int = 0,
     /** Map of questionId -> selected option index (0..3). */
@@ -89,6 +95,29 @@ data class McqExamState(
             subjectMatch && chapterMatch
         }
 
+    val availableQuestionsForSelection: List<McqQuestion>
+        get() {
+            val exam = selectedExam ?: return emptyList()
+            val chapter = selectedChapterFilter
+            return if (chapter != null && exam.questions.any { it.chapter.equals(chapter, ignoreCase = true) }) {
+                exam.questions.filter { it.chapter.equals(chapter, ignoreCase = true) }
+            } else {
+                exam.questions
+            }
+        }
+
+    val availableQuestionCount: Int
+        get() = availableQuestionsForSelection.size
+
+    val effectiveQuestionCount: Int
+        get() = if (availableQuestionCount <= 0) {
+            0
+        } else if (requestedQuestionCount <= 0) {
+            availableQuestionCount
+        } else {
+            requestedQuestionCount.coerceIn(1, availableQuestionCount)
+        }
+
     val currentQuestion: McqQuestion?
         get() = activeQuestions.getOrNull(currentQuestionIndex)
 
@@ -123,9 +152,23 @@ class McqExamViewModel(
                     val updatedSelection = current.selectedExam?.let { prev ->
                         list.firstOrNull { it.id == prev.id }
                     } ?: list.firstOrNull()
+                    val poolSize = updatedSelection?.let { exam ->
+                        val ch = current.selectedChapterFilter
+                        if (ch != null && exam.questions.any { it.chapter.equals(ch, ignoreCase = true) }) {
+                            exam.questions.count { it.chapter.equals(ch, ignoreCase = true) }
+                        } else {
+                            exam.questions.size
+                        }
+                    } ?: 0
+                    val nextCount = if (current.selectedExam?.id != updatedSelection?.id || current.requestedQuestionCount <= 0) {
+                        poolSize
+                    } else {
+                        current.requestedQuestionCount.coerceIn(1, poolSize.coerceAtLeast(1))
+                    }
                     current.copy(
                         allExams = list,
-                        selectedExam = updatedSelection
+                        selectedExam = updatedSelection,
+                        requestedQuestionCount = nextCount
                     )
                 }
             }
@@ -135,28 +178,94 @@ class McqExamViewModel(
     fun selectExamByIdIfPresent(examId: String?) {
         if (examId.isNullOrBlank()) return
         val match = store.getById(examId) ?: return
-        _state.update { it.copy(selectedExam = match) }
+        _state.update {
+            it.copy(
+                selectedExam = match,
+                requestedQuestionCount = match.questions.size
+            )
+        }
     }
 
     fun selectExam(exam: McqExamPaper) {
-        _state.update { it.copy(selectedExam = exam) }
+        _state.update {
+            val ch = it.selectedChapterFilter
+            val poolSize = if (ch != null && exam.questions.any { q -> q.chapter.equals(ch, ignoreCase = true) }) {
+                exam.questions.count { q -> q.chapter.equals(ch, ignoreCase = true) }
+            } else {
+                exam.questions.size
+            }
+            it.copy(
+                selectedExam = exam,
+                requestedQuestionCount = poolSize
+            )
+        }
     }
 
     fun setSubjectFilter(subject: String?) {
-        _state.update {
-            it.copy(
+        _state.update { current ->
+            val temp = current.copy(
                 selectedSubjectFilter = subject,
                 selectedChapterFilter = null
+            )
+            val nextSelection = if (temp.selectedExam != null && temp.filteredExams.any { it.id == temp.selectedExam.id }) {
+                temp.selectedExam
+            } else {
+                temp.filteredExams.firstOrNull()
+            }
+            temp.copy(
+                selectedExam = nextSelection,
+                requestedQuestionCount = nextSelection?.questions?.size ?: 0
             )
         }
     }
 
     fun setChapterFilter(chapter: String?) {
-        _state.update { it.copy(selectedChapterFilter = chapter) }
+        _state.update { current ->
+            val temp = current.copy(selectedChapterFilter = chapter)
+            val nextSelection = if (temp.selectedExam != null && temp.filteredExams.any { it.id == temp.selectedExam.id }) {
+                temp.selectedExam
+            } else {
+                temp.filteredExams.firstOrNull()
+            }
+            val poolSize = nextSelection?.let { exam ->
+                if (chapter != null && exam.questions.any { it.chapter.equals(chapter, ignoreCase = true) }) {
+                    exam.questions.count { it.chapter.equals(chapter, ignoreCase = true) }
+                } else {
+                    exam.questions.size
+                }
+            } ?: 0
+            temp.copy(
+                selectedExam = nextSelection,
+                requestedQuestionCount = poolSize
+            )
+        }
     }
 
     fun setMode(mode: ExamMode) {
         _state.update { it.copy(mode = mode) }
+    }
+
+    fun setShuffleQuestions(enabled: Boolean) {
+        _state.update { it.copy(shuffleQuestions = enabled) }
+    }
+
+    fun setShuffleOptions(enabled: Boolean) {
+        _state.update { it.copy(shuffleOptions = enabled) }
+    }
+
+    fun setRequestedQuestionCount(count: Int) {
+        _state.update { current ->
+            val max = current.availableQuestionCount.coerceAtLeast(1)
+            current.copy(requestedQuestionCount = count.coerceIn(1, max))
+        }
+    }
+
+    fun setFontScale(scale: Float) {
+        _state.update { it.copy(fontScale = scale.coerceIn(0.75f, 1.40f)) }
+    }
+
+    fun toggleShowAllOptionsInMistakeReview() {
+        _state.update { it.copy(showAllOptionsInMistakeReview = !it.showAllOptionsInMistakeReview) }
     }
 
     fun toggleMute() {
@@ -166,31 +275,38 @@ class McqExamViewModel(
     }
 
     fun startQuiz(onlyQuestions: List<McqQuestion>? = null) {
-        val exam = _state.value.selectedExam ?: return
-        val chapterFilter = _state.value.selectedChapterFilter
-        val baseQuestions = onlyQuestions ?: if (chapterFilter != null && exam.questions.any {
-                it.chapter.equals(chapterFilter, ignoreCase = true)
-            }
-        ) {
-            exam.questions.filter { it.chapter.equals(chapterFilter, ignoreCase = true) }
-        } else {
-            exam.questions
-        }
+        val snap = _state.value
+        val exam = snap.selectedExam ?: return
+        val pool = onlyQuestions ?: snap.availableQuestionsForSelection
 
-        if (baseQuestions.isEmpty()) {
+        if (pool.isEmpty()) {
             _state.update { it.copy(errorMessage = application.getString(R.string.mcq_no_questions_to_start)) }
             return
         }
+
+        val targetCount = if (onlyQuestions != null) {
+            pool.size
+        } else {
+            snap.effectiveQuestionCount.coerceIn(1, pool.size)
+        }
+
+        val sessionQuestions = buildQuizSessionQuestions(
+            pool = pool,
+            shuffleQuestions = snap.shuffleQuestions,
+            shuffleOptions = snap.shuffleOptions,
+            maxCount = targetCount
+        )
 
         val durationSec = exam.effectiveTimerSeconds.coerceAtLeast(30)
         timerJob?.cancel()
         _state.update {
             it.copy(
                 phase = McqExamPhase.ACTIVE,
-                activeQuestions = baseQuestions,
+                activeQuestions = sessionQuestions,
                 currentQuestionIndex = 0,
                 selectedAnswers = emptyMap(),
                 revealedQuestionIds = emptySet(),
+                showAllOptionsInMistakeReview = false,
                 totalDurationSeconds = durationSec,
                 remainingSeconds = durationSec,
                 elapsedSeconds = 0,
@@ -246,7 +362,8 @@ class McqExamViewModel(
             _state.update {
                 it.copy(
                     selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
-                    revealedQuestionIds = it.revealedQuestionIds + question.id
+                    revealedQuestionIds = it.revealedQuestionIds + question.id,
+                    showAllOptionsInMistakeReview = false
                 )
             }
         } else {
@@ -264,7 +381,10 @@ class McqExamViewModel(
             if (picked == question.correctIndex) soundEngine.playCorrect() else soundEngine.playWrong()
         }
         _state.update {
-            it.copy(revealedQuestionIds = it.revealedQuestionIds + question.id)
+            it.copy(
+                revealedQuestionIds = it.revealedQuestionIds + question.id,
+                showAllOptionsInMistakeReview = false
+            )
         }
     }
 
@@ -272,7 +392,8 @@ class McqExamViewModel(
         _state.update {
             it.copy(
                 currentQuestionIndex = index.coerceIn(0, (it.activeQuestions.size - 1).coerceAtLeast(0)),
-                isPaletteVisible = false
+                isPaletteVisible = false,
+                showAllOptionsInMistakeReview = false
             )
         }
     }
@@ -280,7 +401,12 @@ class McqExamViewModel(
     fun nextQuestion() {
         val snap = _state.value
         if (snap.currentQuestionIndex < snap.activeQuestions.lastIndex) {
-            _state.update { it.copy(currentQuestionIndex = it.currentQuestionIndex + 1) }
+            _state.update {
+                it.copy(
+                    currentQuestionIndex = it.currentQuestionIndex + 1,
+                    showAllOptionsInMistakeReview = false
+                )
+            }
         } else {
             finishQuiz(timedOut = false)
         }
@@ -288,7 +414,10 @@ class McqExamViewModel(
 
     fun previousQuestion() {
         _state.update {
-            it.copy(currentQuestionIndex = (it.currentQuestionIndex - 1).coerceAtLeast(0))
+            it.copy(
+                currentQuestionIndex = (it.currentQuestionIndex - 1).coerceAtLeast(0),
+                showAllOptionsInMistakeReview = false
+            )
         }
     }
 

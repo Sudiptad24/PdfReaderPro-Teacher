@@ -1,5 +1,6 @@
 package com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -10,6 +11,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -94,6 +97,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqQuestion
@@ -116,6 +120,7 @@ fun LandscapeTeacherQuizStage(
     state: McqExamState,
     onSelectAnswer: (Int) -> Unit,
     onRevealExplanation: () -> Unit,
+    onToggleShowAllOptions: () -> Unit,
     onPrevious: () -> Unit,
     onNextOrFinish: () -> Unit,
     onFinishNow: () -> Unit,
@@ -126,6 +131,7 @@ fun LandscapeTeacherQuizStage(
     onExitToSetup: () -> Unit
 ) {
     val question = state.currentQuestion ?: return
+    val fontScale = state.fontScale.coerceIn(0.75f, 1.40f)
     val scratchStrokes = remember(question.id) { mutableStateListOf<List<ScratchPoint>>() }
     val activeScratch = remember(question.id) { mutableStateListOf<ScratchPoint>() }
     val laserTrail = remember { mutableStateListOf<QuizLaserPoint>() }
@@ -163,30 +169,33 @@ fun LandscapeTeacherQuizStage(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Top Studio Header Bar
+            // Compact Top Studio Header Bar to maximize vertical stage height
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = ClassroomSurface
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         IconButton(
                             onClick = onExitToSetup,
-                            modifier = Modifier.testTag("mcq_active_exit")
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("mcq_active_exit")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.go_back),
-                                tint = Color.White
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -321,7 +330,9 @@ fun LandscapeTeacherQuizStage(
 
                         IconButton(
                             onClick = onToggleMute,
-                            modifier = Modifier.testTag("mcq_sound_toggle")
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("mcq_sound_toggle")
                         ) {
                             Icon(
                                 imageVector = if (state.isMuted) {
@@ -330,17 +341,18 @@ fun LandscapeTeacherQuizStage(
                                     Icons.AutoMirrored.Rounded.VolumeUp
                                 },
                                 contentDescription = stringResource(R.string.mcq_toggle_sound),
-                                tint = if (state.isMuted) Color.White.copy(alpha = 0.45f) else QuizTeal
+                                tint = if (state.isMuted) Color.White.copy(alpha = 0.45f) else QuizTeal,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
                         Button(
                             onClick = onFinishNow,
                             colors = ButtonDefaults.buttonColors(containerColor = QuizTeal),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
-                                .heightIn(min = 38.dp)
+                                .heightIn(min = 34.dp)
                                 .testTag("mcq_finish_top_button")
                         ) {
                             Text(
@@ -355,7 +367,7 @@ fun LandscapeTeacherQuizStage(
                         progress = { animatedProgress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp),
+                            .height(2.5.dp),
                         color = QuizTeal,
                         trackColor = Color.White.copy(alpha = 0.1f)
                     )
@@ -367,15 +379,15 @@ fun LandscapeTeacherQuizStage(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // LEFT PANE: Question Prompt + Quick Scratchboard Overlay
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = ClassroomSurface,
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     modifier = Modifier
-                        .weight(0.46f)
+                        .weight(0.45f)
                         .fillMaxHeight()
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -383,22 +395,22 @@ fun LandscapeTeacherQuizStage(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = QuizTeal.copy(alpha = 0.2f)
                                 ) {
                                     Text(
                                         text = "Q${state.currentQuestionIndex + 1}",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                         color = QuizTeal,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                     )
                                 }
                                 val qChapter = question.chapter.ifBlank { state.selectedExam?.chapter.orEmpty() }
@@ -415,7 +427,11 @@ fun LandscapeTeacherQuizStage(
 
                             Text(
                                 text = question.question,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = (20f * fontScale).sp,
+                                    lineHeight = (28f * fontScale).sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
                                 color = Color.White
                             )
 
@@ -436,6 +452,49 @@ fun LandscapeTeacherQuizStage(
                                         text = stringResource(R.string.mcq_check_explain),
                                         color = QuizAmber
                                     )
+                                }
+                            }
+
+                            // When picked right answer in Practice mode, show optional reasoning card cleanly on Left pane
+                            // so the 4 options on Right pane remain compact and scroll-free!
+                            if (isCorrectPicked && isRevealed && question.explanation.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = QuizGreen.copy(alpha = 0.13f),
+                                    border = BorderStroke(1.dp, QuizGreen.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("mcq_correct_explanation_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Lightbulb,
+                                                contentDescription = null,
+                                                tint = QuizGreen,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.mcq_explanation_card_title),
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = QuizGreen
+                                            )
+                                        }
+                                        Text(
+                                            text = question.explanation,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontSize = (13.5f * fontScale).sp,
+                                                lineHeight = (19.5f * fontScale).sp
+                                            ),
+                                            color = Color.White.copy(alpha = 0.92f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -544,196 +603,174 @@ fun LandscapeTeacherQuizStage(
                     }
                 }
 
-                // RIGHT PANE: Options + Auto Wrong-Answer Explanation + Bottom Nav
+                // RIGHT PANE: Zero-Scroll 4 Options + Focused Wrong-Answer Explanation View + Compact Bottom Nav
                 Column(
                     modifier = Modifier
-                        .weight(0.54f)
+                        .weight(0.55f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(
+                    val showFocusedMistakeView = isWrongPicked && !state.showAllOptionsInMistakeReview
+                    val nonBlankOptions = remember(question.id, question.options) {
+                        question.options.mapIndexedNotNull { idx, text ->
+                            if (text.isBlank()) null else idx to text
+                        }
+                    }
+
+                    AnimatedContent(
+                        targetState = showFocusedMistakeView,
+                        transitionSpec = {
+                            fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        question.options.forEachIndexed { idx, optionText ->
-                            if (optionText.isBlank()) return@forEachIndexed
-                            val isSelected = picked == idx
-                            val isCorrectOpt = question.correctIndex == idx
-
-                            val containerTarget = when {
-                                isRevealed && isCorrectOpt -> QuizGreen.copy(alpha = 0.2f)
-                                isRevealed && isSelected && !isCorrectOpt -> QuizCoral.copy(alpha = 0.22f)
-                                !isRevealed && isSelected -> QuizTeal.copy(alpha = 0.2f)
-                                else -> ClassroomCard
-                            }
-                            val borderTarget = when {
-                                isRevealed && isCorrectOpt -> QuizGreen
-                                isRevealed && isSelected && !isCorrectOpt -> QuizCoral
-                                !isRevealed && isSelected -> QuizTeal
-                                else -> Color.White.copy(alpha = 0.1f)
-                            }
-                            val badgeTarget = when {
-                                isRevealed && isCorrectOpt -> QuizGreen
-                                isRevealed && isSelected && !isCorrectOpt -> QuizCoral
-                                !isRevealed && isSelected -> QuizTeal
-                                else -> Color.White.copy(alpha = 0.14f)
-                            }
-
-                            val containerColor by animateColorAsState(containerTarget, label = "opt_bg")
-                            val borderColor by animateColorAsState(borderTarget, label = "opt_border")
-                            val badgeColor by animateColorAsState(badgeTarget, label = "opt_badge")
-
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = containerColor,
-                                border = BorderStroke(1.5.dp, borderColor),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onSelectAnswer(idx) }
-                                    .testTag("mcq_option_card_$idx")
+                            .fillMaxWidth(),
+                        label = "right_pane_mode"
+                    ) { focusedMistake ->
+                        if (focusedMistake && picked != null) {
+                            FocusedMistakeExplanationPane(
+                                question = question,
+                                pickedIndex = picked,
+                                fontScale = fontScale,
+                                onShowAllOptions = onToggleShowAllOptions
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 56.dp)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = badgeColor,
-                                        modifier = Modifier.size(34.dp)
+                                if (isWrongPicked) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = OptionLetters.getOrElse(idx) { "${idx + 1}" },
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = Color.White
-                                            )
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = QuizAmber.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, QuizAmber.copy(alpha = 0.5f)),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable(onClick = onToggleShowAllOptions)
+                                                .testTag("mcq_back_to_explanation_button")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Lightbulb,
+                                                    contentDescription = null,
+                                                    tint = QuizAmber,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.mcq_back_to_explanation),
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = QuizAmber
+                                                )
+                                            }
                                         }
                                     }
-
-                                    Text(
-                                        text = optionText,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                        color = Color.White,
-                                        modifier = Modifier.weight(1f)
-                                    )
-
-                                    if (isRevealed && isCorrectOpt) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = stringResource(R.string.mcq_correct_badge),
-                                            tint = QuizGreen,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    } else if (isRevealed && isSelected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Cancel,
-                                            contentDescription = stringResource(R.string.mcq_wrong_badge),
-                                            tint = QuizCoral,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
                                 }
-                            }
-                        }
 
-                        // Auto-expanding Explanation Card (opens immediately on wrong answer, or shows on reveal)
-                        val showExplanationCard = isWrongPicked || (isRevealed && question.explanation.isNotBlank())
-                        AnimatedVisibility(
-                            visible = showExplanationCard,
-                            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            val accent = if (isWrongPicked) QuizAmber else QuizGreen
-                            val correctLetter = OptionLetters.getOrElse(question.correctIndex) { "A" }
-                            val correctText = question.options.getOrElse(question.correctIndex) { "" }
-
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = accent.copy(alpha = 0.13f),
-                                border = BorderStroke(1.2.dp, accent.copy(alpha = 0.55f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("mcq_auto_explanation_card")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                BoxWithConstraints(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Lightbulb,
-                                            contentDescription = null,
-                                            tint = accent,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = if (isWrongPicked) {
-                                                stringResource(R.string.mcq_wrong_answer_explanation_title, "$correctLetter: $correctText")
-                                            } else {
-                                                stringResource(R.string.mcq_explanation_card_title)
-                                            },
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = accent
-                                        )
-                                    }
+                                    val paneMaxHeight = maxHeight
+                                    val optCount = nonBlankOptions.size.coerceAtLeast(1)
+                                    val canFitZeroScroll = paneMaxHeight >= (optCount * 42).dp &&
+                                        fontScale <= 1.24f &&
+                                        nonBlankOptions.sumOf { it.second.length } <= 240
 
-                                    Text(
-                                        text = question.explanation.ifBlank {
-                                            stringResource(R.string.mcq_default_explanation_fallback, "$correctLetter — $correctText")
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = 0.92f)
-                                    )
+                                    if (canFitZeroScroll) {
+                                        Column(
+                                            modifier = Modifier.fillMaxSize(),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            nonBlankOptions.forEach { (idx, optionText) ->
+                                                QuizOptionCard(
+                                                    optionIndex = idx,
+                                                    optionText = optionText,
+                                                    isSelected = picked == idx,
+                                                    isCorrectOption = question.correctIndex == idx,
+                                                    isRevealed = isRevealed,
+                                                    fontScale = fontScale,
+                                                    compactMode = paneMaxHeight < 235.dp,
+                                                    onClick = { onSelectAnswer(idx) },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            nonBlankOptions.forEach { (idx, optionText) ->
+                                                QuizOptionCard(
+                                                    optionIndex = idx,
+                                                    optionText = optionText,
+                                                    isSelected = picked == idx,
+                                                    isCorrectOption = question.correctIndex == idx,
+                                                    isRevealed = isRevealed,
+                                                    fontScale = fontScale,
+                                                    compactMode = false,
+                                                    onClick = { onSelectAnswer(idx) },
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .heightIn(min = 50.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Bottom Prev / Next Bar
+                    // Compact Bottom Prev / Next Bar
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = onPrevious,
                             enabled = state.currentQuestionIndex > 0,
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 42.dp)
                                 .testTag("mcq_prev_question")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(17.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(stringResource(R.string.teacher_prev), color = Color.White)
                         }
 
                         if (isCorrectPicked) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = QuizGreen.copy(alpha = 0.16f)
                             ) {
                                 Text(
                                     text = stringResource(R.string.mcq_correct_badge),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = QuizGreen,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -746,9 +783,10 @@ fun LandscapeTeacherQuizStage(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isLast) QuizGreen else QuizTeal
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 42.dp)
                                 .testTag("mcq_next_question")
                         ) {
                             Text(
@@ -760,12 +798,12 @@ fun LandscapeTeacherQuizStage(
                                 color = Color(0xFF071B1E),
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = null,
                                 tint = Color(0xFF071B1E),
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
@@ -1097,6 +1135,309 @@ fun QuizScorecardScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizOptionCard(
+    optionIndex: Int,
+    optionText: String,
+    isSelected: Boolean,
+    isCorrectOption: Boolean,
+    isRevealed: Boolean,
+    fontScale: Float,
+    compactMode: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerTarget = when {
+        isRevealed && isCorrectOption -> QuizGreen.copy(alpha = 0.22f)
+        isRevealed && isSelected && !isCorrectOption -> QuizCoral.copy(alpha = 0.24f)
+        !isRevealed && isSelected -> QuizTeal.copy(alpha = 0.2f)
+        else -> ClassroomCard
+    }
+    val borderTarget = when {
+        isRevealed && isCorrectOption -> QuizGreen
+        isRevealed && isSelected && !isCorrectOption -> QuizCoral
+        !isRevealed && isSelected -> QuizTeal
+        else -> Color.White.copy(alpha = 0.12f)
+    }
+    val badgeTarget = when {
+        isRevealed && isCorrectOption -> QuizGreen
+        isRevealed && isSelected && !isCorrectOption -> QuizCoral
+        !isRevealed && isSelected -> QuizTeal
+        else -> Color.White.copy(alpha = 0.14f)
+    }
+
+    val containerColor by animateColorAsState(containerTarget, label = "opt_bg")
+    val borderColor by animateColorAsState(borderTarget, label = "opt_border")
+    val badgeColor by animateColorAsState(badgeTarget, label = "opt_badge")
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(1.5.dp, borderColor),
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag("mcq_option_card_$optionIndex")
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = if (compactMode) 4.dp else 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = badgeColor,
+                    modifier = Modifier.size(if (compactMode) 28.dp else 32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = OptionLetters.getOrElse(optionIndex) { "${optionIndex + 1}" },
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = (13.5f * fontScale).coerceIn(11f, 18f).sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White
+                        )
+                    }
+                }
+
+                Text(
+                    text = optionText,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = (14.5f * fontScale).sp,
+                        lineHeight = (19.5f * fontScale).sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = Color.White,
+                    maxLines = if (compactMode) 2 else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (isRevealed && isCorrectOption) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = stringResource(R.string.mcq_correct_badge),
+                        tint = QuizGreen,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else if (isRevealed && isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Cancel,
+                        contentDescription = stringResource(R.string.mcq_wrong_badge),
+                        tint = QuizCoral,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusedMistakeExplanationPane(
+    question: McqQuestion,
+    pickedIndex: Int,
+    fontScale: Float,
+    onShowAllOptions: () -> Unit
+) {
+    val pickedLetter = OptionLetters.getOrElse(pickedIndex) { "${pickedIndex + 1}" }
+    val pickedText = question.options.getOrElse(pickedIndex) { "" }
+    val correctLetter = OptionLetters.getOrElse(question.correctIndex) { "A" }
+    val correctText = question.options.getOrElse(question.correctIndex) { "" }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("mcq_focused_mistake_pane"),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        // 1. User's Wrong Answer Row
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = QuizCoral.copy(alpha = 0.18f),
+            border = BorderStroke(1.2.dp, QuizCoral.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = QuizCoral,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = pickedLetter,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                    }
+                }
+                Text(
+                    text = pickedText,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = (13.5f * fontScale).sp,
+                        lineHeight = (18f * fontScale).sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = QuizCoral.copy(alpha = 0.24f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.mcq_mistake_your_pick_tag),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = QuizCoral,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
+        // 2. Correct Answer Row
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = QuizGreen.copy(alpha = 0.18f),
+            border = BorderStroke(1.2.dp, QuizGreen.copy(alpha = 0.75f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = QuizGreen,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = correctLetter,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                    }
+                }
+                Text(
+                    text = correctText,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = (13.5f * fontScale).sp,
+                        lineHeight = (18f * fontScale).sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = QuizGreen.copy(alpha = 0.24f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.mcq_mistake_correct_tag),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = QuizGreen,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
+        // 3. Expanded Auto-Explanation Card occupying remaining right-pane height (zero scroll needed!)
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = QuizAmber.copy(alpha = 0.13f),
+            border = BorderStroke(1.2.dp, QuizAmber.copy(alpha = 0.6f)),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("mcq_auto_explanation_card")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lightbulb,
+                        contentDescription = null,
+                        tint = QuizAmber,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.mcq_explanation_card_title),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = QuizAmber,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White.copy(alpha = 0.1f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onShowAllOptions)
+                            .testTag("mcq_show_all_options_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mcq_show_all_options),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = QuizAmber.copy(alpha = 0.22f))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = question.explanation.ifBlank {
+                            stringResource(R.string.mcq_default_explanation_fallback, "$correctLetter — $correctText")
+                        },
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = (14.5f * fontScale).sp,
+                            lineHeight = (21.5f * fontScale).sp
+                        ),
+                        color = Color.White.copy(alpha = 0.94f)
+                    )
                 }
             }
         }

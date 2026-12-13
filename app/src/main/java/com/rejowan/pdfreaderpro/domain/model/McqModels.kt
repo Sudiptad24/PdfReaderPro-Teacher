@@ -17,6 +17,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.util.UUID
 
+import kotlin.random.Random
+
 enum class ExamMode {
     PRACTICE,
     EXAM
@@ -30,7 +32,49 @@ data class McqQuestion(
     val correctIndex: Int,
     val explanation: String = "",
     val chapter: String = ""
-)
+) {
+    /**
+     * Returns a copy whose non-blank options are shuffled cleanly while remapping [correctIndex]
+     * so the exact same correct answer text remains selected as correct.
+     */
+    fun withShuffledOptions(random: Random = Random.Default): McqQuestion {
+        val safeCorrect = correctIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+        val nonBlankTagged = options.mapIndexedNotNull { idx, raw ->
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) null else (idx == safeCorrect) to trimmed
+        }
+        if (nonBlankTagged.size < 2) return this
+
+        val shuffled = nonBlankTagged.shuffled(random)
+        val newCorrectIndex = shuffled.indexOfFirst { it.first }.coerceAtLeast(0)
+        return copy(
+            options = shuffled.map { it.second },
+            correctIndex = newCorrectIndex
+        )
+    }
+}
+
+/**
+ * Builds the active quiz session list without mutating the source exam paper:
+ * optionally shuffles question order, caps to [maxCount], and optionally shuffles
+ * each question's options while preserving accurate [McqQuestion.correctIndex] mapping.
+ */
+fun buildQuizSessionQuestions(
+    pool: List<McqQuestion>,
+    shuffleQuestions: Boolean,
+    shuffleOptions: Boolean,
+    maxCount: Int,
+    random: Random = Random.Default
+): List<McqQuestion> {
+    if (pool.isEmpty()) return emptyList()
+    val ordered = if (shuffleQuestions) pool.shuffled(random) else pool
+    val limited = ordered.take(maxCount.coerceIn(1, pool.size))
+    return if (shuffleOptions) {
+        limited.map { it.withShuffledOptions(random) }
+    } else {
+        limited
+    }
+}
 
 @Serializable
 data class McqExamPaper(
@@ -299,6 +343,50 @@ object McqJsonCodec {
     }
 
     fun builtInStarterExams(): List<McqExamPaper> = listOf(
+        McqExamPaper(
+            id = "starter_bangla_grammar",
+            title = "বাংলা ব্যাকরণ ও সাহিত্য — ক্লাস কুইজ",
+            subject = "বাংলা",
+            chapter = "সন্ধি, সমাস ও সাহিত্য",
+            description = "টিভিতে লাইভ ক্লাস ও প্র্যাক্টিসের জন্য বাংলা ফন্ট-সমৃদ্ধ নমুনা কুইজ।",
+            durationMinutes = 5,
+            timerSeconds = 300,
+            isBuiltIn = true,
+            questions = listOf(
+                McqQuestion(
+                    id = "bn_1",
+                    question = "‘সঞ্চয়’ শব্দের সঠিক সন্ধি-বিচ্ছেদ কোনটি?",
+                    options = listOf("সম্ + চয়", "সন + চয়", "সং + চয়", "সম + চয়"),
+                    correctIndex = 0,
+                    explanation = "ম্-এর পর চ-বর্গীয় ধ্বনি থাকলে ম্ স্থানে অনুস্বার বা পরবর্তী বর্গের নাসিক্য (ঞ) হয়; তাই সম্ + চয় = সঞ্চয়।",
+                    chapter = "সন্ধি"
+                ),
+                McqQuestion(
+                    id = "bn_2",
+                    question = "‘নীল যে অম্বর = নীলাম্বর’ — এটি কোন সমাসের উদাহরণ?",
+                    options = listOf("তৎপুরুষ সমাস", "কর্মধারয় সমাস", "বহুব্রীহি সমাস", "দ্বন্দ্ব সমাস"),
+                    correctIndex = 1,
+                    explanation = "বিশেষণ ও বিশেষ্য পদে যে সমাস হয় এবং পরপদের অর্থ প্রধান থাকে, তাকে কর্মধারয় সমাস বলে।",
+                    chapter = "সমাস"
+                ),
+                McqQuestion(
+                    id = "bn_3",
+                    question = "বাংলা গদ্যের জনক কাকে বলা হয়?",
+                    options = listOf("রবীন্দ্রনাথ ঠাকুর", "বঙ্কিমচন্দ্র চট্টোপাধ্যায়", "ঈশ্বরচন্দ্র বিদ্যাসাগর", "মাইকেল মধুসূদন দত্ত"),
+                    correctIndex = 2,
+                    explanation = "বাংলা গদ্যে যতিচিহ্নের সুশৃঙ্খল ব্যবহার ও সাবলীল রূপদানের জন্য ঈশ্বরচন্দ্র বিদ্যাসাগরকে বাংলা গদ্যের জনক বলা হয়।",
+                    chapter = "বাংলা সাহিত্য"
+                ),
+                McqQuestion(
+                    id = "bn_4",
+                    question = "বাংলা বর্ণমালায় মোট মাত্রাহীন বর্ণ কয়টি?",
+                    options = listOf("৮টি", "১০টি", "১১টি", "৯টি"),
+                    correctIndex = 1,
+                    explanation = "স্বরবর্ণে ৪টি (এ, ঐ, ও, ঔ) এবং ব্যঞ্জনবর্ণে ৬টি (ঙ, ঞ, ৎ, ং, ঃ, ঁ) — মোট ১০টি বর্ণ মাত্রাহীন।",
+                    chapter = "ধ্বনি ও বর্ণ"
+                )
+            )
+        ),
         McqExamPaper(
             id = "starter_physics_force",
             title = "Laws of Motion — Quick Classroom Quiz",

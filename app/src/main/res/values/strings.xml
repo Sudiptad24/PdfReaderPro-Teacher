@@ -1948,4 +1948,23 @@
     <string name="mcq_not_answered">Not answered</string>
     <string name="mcq_your_answer_format">Your answer: %1$s</string>
     <string name="mcq_correct_answer_format">Correct answer: %1$s</string>
+    <string name="mcq_session_config_title">Session Settings</string>
+    <string name="mcq_total_questions_select">Total MCQs for this session</string>
+    <string name="mcq_selected_count_of">%1$d of %2$d</string>
+    <string name="mcq_all_count_format">All (%d)</string>
+    <string name="mcq_shuffle_questions_label">Randomize question order</string>
+    <string name="mcq_shuffle_options_label">Randomize options (A–D)</string>
+    <string name="mcq_font_scale_title">Question &amp; Option Text Size</string>
+    <string name="mcq_size_small">Small</string>
+    <string name="mcq_size_medium">Medium</string>
+    <string name="mcq_size_large">Large</string>
+    <string name="mcq_live_preview_label">Classroom Preview</string>
+    <string name="mcq_preview_sample_question">What is the SI unit of force?</string>
+    <string name="mcq_preview_sample_opt_a">Joule (J)</string>
+    <string name="mcq_preview_sample_opt_b">Newton (N)</string>
+    <string name="mcq_mistake_your_pick_tag">Your Pick</string>
+    <string name="mcq_mistake_correct_tag">Correct</string>
+    <string name="mcq_show_all_options">All options</string>
+    <string name="mcq_back_to_explanation">Show explanation</string>
+    <string name="mcq_exam_timer_badge_note">Exam timer from JSON: %1$s</string>
 </resources>

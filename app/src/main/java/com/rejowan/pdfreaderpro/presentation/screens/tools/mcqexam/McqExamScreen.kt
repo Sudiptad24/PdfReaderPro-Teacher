@@ -42,15 +42,19 @@ import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,13 +62,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -169,6 +179,7 @@ fun McqExamScreen(
                 state = state,
                 onSelectAnswer = viewModel::selectAnswer,
                 onRevealExplanation = viewModel::revealCurrentExplanationForTeaching,
+                onToggleShowAllOptions = viewModel::toggleShowAllOptionsInMistakeReview,
                 onPrevious = viewModel::previousQuestion,
                 onNextOrFinish = viewModel::nextQuestion,
                 onFinishNow = { viewModel.finishQuiz(timedOut = false) },
@@ -414,6 +425,35 @@ fun McqExamScreen(
                                 )
                             }
                         }
+
+                        // Session Controls: Total MCQ Count Selector & Question/Option Shuffle Toggles
+                        if (state.selectedExam != null && state.availableQuestionCount > 0) {
+                            SessionConfigCard(
+                                availableCount = state.availableQuestionCount,
+                                selectedCount = state.effectiveQuestionCount,
+                                shuffleQuestions = state.shuffleQuestions,
+                                shuffleOptions = state.shuffleOptions,
+                                isExamMode = state.mode == ExamMode.EXAM,
+                                examTimerSeconds = state.selectedExam!!.effectiveTimerSeconds,
+                                onSelectCount = viewModel::setRequestedQuestionCount,
+                                onToggleShuffleQuestions = viewModel::setShuffleQuestions,
+                                onToggleShuffleOptions = viewModel::setShuffleOptions
+                            )
+                        }
+
+                        // Pre-Exam Question & Option Typography Scale Control (Small / Medium / Large + Custom Slider)
+                        FontScaleControlCard(
+                            fontScale = state.fontScale,
+                            sampleQuestion = state.availableQuestionsForSelection.firstOrNull()?.question
+                                ?: stringResource(R.string.mcq_preview_sample_question),
+                            sampleOptionA = state.availableQuestionsForSelection.firstOrNull()?.options?.getOrNull(0)
+                                ?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.mcq_preview_sample_opt_a),
+                            sampleOptionB = state.availableQuestionsForSelection.firstOrNull()?.options?.getOrNull(1)
+                                ?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.mcq_preview_sample_opt_b),
+                            onFontScaleChange = viewModel::setFontScale
+                        )
 
                         // Big Landscape Teacher Mode Launch CTA
                         Button(
@@ -698,3 +738,348 @@ private fun PasteImportDialog(
         }
     }
 }
+
+@Composable
+private fun SessionConfigCard(
+    availableCount: Int,
+    selectedCount: Int,
+    shuffleQuestions: Boolean,
+    shuffleOptions: Boolean,
+    isExamMode: Boolean,
+    examTimerSeconds: Int,
+    onSelectCount: (Int) -> Unit,
+    onToggleShuffleQuestions: (Boolean) -> Unit,
+    onToggleShuffleOptions: (Boolean) -> Unit
+) {
+    val accent = if (isExamMode) ExamAccent else PracticeAccent
+    val presets = remember(availableCount) {
+        listOf(5, 10, 15, 20, 30, 50).filter { it < availableCount }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("mcq_session_config_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Shuffle,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = stringResource(R.string.mcq_session_config_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = accent.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.mcq_selected_count_of, selectedCount, availableCount),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // Total MCQ Count Selector: Quick chips + Slider + -/+ stepper
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.mcq_total_questions_select),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { preset ->
+                        FilterChip(
+                            selected = selectedCount == preset,
+                            onClick = { onSelectCount(preset) },
+                            label = { Text("$preset") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = accent.copy(alpha = 0.2f)
+                            ),
+                            modifier = Modifier.testTag("mcq_count_chip_$preset")
+                        )
+                    }
+                    FilterChip(
+                        selected = selectedCount == availableCount,
+                        onClick = { onSelectCount(availableCount) },
+                        label = { Text(stringResource(R.string.mcq_all_count_format, availableCount)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accent.copy(alpha = 0.2f)
+                        ),
+                        modifier = Modifier.testTag("mcq_count_chip_all")
+                    )
+                }
+
+                if (availableCount > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IconButton(
+                            onClick = { onSelectCount(selectedCount - 1) },
+                            enabled = selectedCount > 1,
+                            modifier = Modifier.testTag("mcq_count_minus")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Remove,
+                                contentDescription = stringResource(R.string.slower)
+                            )
+                        }
+                        Slider(
+                            value = selectedCount.toFloat(),
+                            onValueChange = { onSelectCount(it.roundToInt()) },
+                            valueRange = 1f..availableCount.toFloat(),
+                            colors = SliderDefaults.colors(
+                                thumbColor = accent,
+                                activeTrackColor = accent
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("mcq_count_slider")
+                        )
+                        IconButton(
+                            onClick = { onSelectCount(selectedCount + 1) },
+                            enabled = selectedCount < availableCount,
+                            modifier = Modifier.testTag("mcq_count_plus")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.faster)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isExamMode) {
+                Text(
+                    text = stringResource(R.string.mcq_exam_timer_badge_note, formatTimer(examTimerSeconds)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ExamAccent
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onToggleShuffleQuestions(!shuffleQuestions) }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.mcq_shuffle_questions_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = shuffleQuestions,
+                    onCheckedChange = onToggleShuffleQuestions,
+                    modifier = Modifier.testTag("mcq_shuffle_questions_switch")
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onToggleShuffleOptions(!shuffleOptions) }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.mcq_shuffle_options_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = shuffleOptions,
+                    onCheckedChange = onToggleShuffleOptions,
+                    modifier = Modifier.testTag("mcq_shuffle_options_switch")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FontScaleControlCard(
+    fontScale: Float,
+    sampleQuestion: String,
+    sampleOptionA: String,
+    sampleOptionB: String,
+    onFontScaleChange: (Float) -> Unit
+) {
+    val presets = listOf(
+        Triple(0.85f, R.string.mcq_size_small, "mcq_font_small"),
+        Triple(1.00f, R.string.mcq_size_medium, "mcq_font_medium"),
+        Triple(1.18f, R.string.mcq_size_large, "mcq_font_large")
+    )
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("mcq_font_scale_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FormatSize,
+                    contentDescription = null,
+                    tint = ExamAccent,
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = stringResource(R.string.mcq_font_scale_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ExamAccent.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = "${(fontScale * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = ExamAccent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presets.forEach { (value, labelRes, tag) ->
+                    val isSelected = abs(fontScale - value) < 0.04f
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onFontScaleChange(value) },
+                        label = {
+                            Text(
+                                text = stringResource(labelRes),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = ExamAccent.copy(alpha = 0.2f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(tag)
+                    )
+                }
+            }
+
+            Slider(
+                value = fontScale,
+                onValueChange = onFontScaleChange,
+                valueRange = 0.75f..1.40f,
+                colors = SliderDefaults.colors(
+                    thumbColor = ExamAccent,
+                    activeTrackColor = ExamAccent
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mcq_font_scale_slider")
+            )
+
+            // Classroom Dark Live Preview
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF171D2B),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.mcq_live_preview_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ExamAccent
+                    )
+                    Text(
+                        text = sampleQuestion,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = (18f * fontScale).sp,
+                            lineHeight = (25f * fontScale).sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("A" to sampleOptionA, "B" to sampleOptionB).forEach { (letter, opt) ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF1E2638),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "$letter. $opt",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = (14f * fontScale).sp,
+                                        lineHeight = (19f * fontScale).sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
