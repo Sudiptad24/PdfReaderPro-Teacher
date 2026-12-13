@@ -533,6 +533,17 @@ fun SettingsScreenContent(
         Spacer(modifier = Modifier.height(8.dp))
 
         SettingsOptionItem(
+            icon = Icons.Rounded.Code,
+            title = stringResource(R.string.modified_by_sudipta),
+            subtitle = stringResource(R.string.modified_by_sudipta_desc),
+            accentColor = AccentTeal,
+            onClick = { showCreatorSheet = true },
+            animationDelay = 875
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingsOptionItem(
             icon = Icons.Rounded.Gavel,
             title = stringResource(R.string.app_license),
             subtitle = stringResource(R.string.gpl_full_name),
@@ -2527,8 +2538,33 @@ private fun CreatorContent() {
             text = stringResource(R.string.creator_title),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
         )
+
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = AccentTeal.copy(alpha = 0.14f),
+            modifier = Modifier.padding(bottom = 20.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Code,
+                    contentDescription = null,
+                    tint = AccentTeal,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.modified_by_sudipta),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AccentTeal
+                )
+            }
+        }
 
         Text(
             text = stringResource(R.string.about_app_description),

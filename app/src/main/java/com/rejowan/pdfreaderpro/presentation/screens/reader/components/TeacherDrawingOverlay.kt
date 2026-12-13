@@ -9,11 +9,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,6 +38,8 @@ import androidx.compose.material.icons.rounded.AutoFixNormal
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.Icon
@@ -44,10 +48,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -63,6 +69,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -103,6 +112,15 @@ private data class PendingInkRender(
 
 private const val LASER_LIFETIME_MS = 750L
 private val STROKE_WIDTH_PRESETS = listOf(3f, 6f, 10f)
+
+private const val DRAW_COLOR_WHITE: Int = 0xFFFFFFFF.toInt()
+private const val DRAW_COLOR_BLACK: Int = 0xFF212121.toInt()
+private const val DRAW_COLOR_ORANGE: Int = 0xFFFF9100.toInt()
+private const val DRAW_COLOR_PURPLE: Int = 0xFFAA00FF.toInt()
+
+/** Pen palette shown in the drawing dock: the four classics plus colours that read well on dark pages. */
+private val DOCK_PEN_COLORS: List<Int> = TeacherDrawColors.ALL +
+    listOf(DRAW_COLOR_WHITE, DRAW_COLOR_BLACK, DRAW_COLOR_ORANGE, DRAW_COLOR_PURPLE)
 
 /**
  * Full-screen drawing and laser pointer canvas for teacher presentations.
@@ -686,6 +704,22 @@ fun TeacherDrawingDock(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The dock can be minimised to a small pill and dragged anywhere on screen so it never
+    // covers the lesson content while the phone is mirrored to a TV.
+    var collapsed by rememberSaveable { mutableStateOf(false) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val maxDragX = with(density) { configuration.screenWidthDp.dp.toPx() / 2f }
+    val maxDragUp = with(density) {
+        (configuration.screenHeightDp.dp.toPx() - 160.dp.toPx()).coerceAtLeast(0f)
+    }
+
+    LaunchedEffect(isVisible) {
+        if (isVisible) collapsed = false
+    }
+
     AnimatedVisibility(
         visible = isVisible,
         enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
@@ -694,11 +728,44 @@ fun TeacherDrawingDock(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 12.dp, vertical = 14.dp)
     ) {
+        if (collapsed) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xEB1B1F2B),
+                tonalElevation = 8.dp,
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+                    .size(52.dp)
+                    .pointerInput(maxDragX, maxDragUp) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            dragX = (dragX + dragAmount.x).coerceIn(-maxDragX, maxDragX)
+                            dragY = (dragY + dragAmount.y).coerceIn(-maxDragUp, 0f)
+                        }
+                    }
+                    .clip(CircleShape)
+                    .clickable { collapsed = false }
+                    .testTag("draw_dock_expand")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Brush,
+                        contentDescription = stringResource(R.string.dock_expand),
+                        tint = Color(drawColor),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            return@AnimatedVisibility
+        }
+
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = Color(0xEB1B1F2B),
             tonalElevation = 8.dp,
-            shadowElevation = 12.dp
+            shadowElevation = 12.dp,
+            modifier = Modifier.offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
         ) {
             Row(
                 modifier = Modifier
@@ -707,6 +774,34 @@ fun TeacherDrawingDock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                // Drag handle: move the dock out of the way.
+                Icon(
+                    imageVector = Icons.Rounded.DragIndicator,
+                    contentDescription = stringResource(R.string.dock_move),
+                    tint = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .size(32.dp)
+                        .pointerInput(maxDragX, maxDragUp) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                dragX = (dragX + dragAmount.x).coerceIn(-maxDragX, maxDragX)
+                                dragY = (dragY + dragAmount.y).coerceIn(-maxDragUp, 0f)
+                            }
+                        }
+                        .testTag("draw_dock_move")
+                )
+
+                // Minimise to a small floating pill.
+                DockActionIcon(
+                    icon = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.dock_minimize),
+                    enabled = true,
+                    onClick = { collapsed = true },
+                    testTag = "draw_dock_minimize"
+                )
+
+                DockDivider()
+
                 // Hand / Zoom & Text Selection pass-through
                 DockToolButton(
                     icon = Icons.Rounded.PanTool,
@@ -727,14 +822,18 @@ fun TeacherDrawingDock(
                     testTag = "draw_tool_pen"
                 )
 
-                // Pen colors: Red, Blue, Green, Yellow
-                TeacherDrawColors.ALL.forEach { color ->
+                // Pen colours: classic four plus white, black, orange, purple
+                DOCK_PEN_COLORS.forEach { color ->
                     val isColorSelected = activeTool == TeacherDrawTool.PEN && drawColor == color
                     val desc = when (color) {
                         TeacherDrawColors.RED -> stringResource(R.string.pen_color_red)
                         TeacherDrawColors.BLUE -> stringResource(R.string.pen_color_blue)
                         TeacherDrawColors.GREEN -> stringResource(R.string.pen_color_green)
                         TeacherDrawColors.YELLOW -> stringResource(R.string.pen_color_yellow)
+                        DRAW_COLOR_WHITE -> stringResource(R.string.pen_color_white)
+                        DRAW_COLOR_BLACK -> stringResource(R.string.pen_color_black)
+                        DRAW_COLOR_ORANGE -> stringResource(R.string.pen_color_orange)
+                        DRAW_COLOR_PURPLE -> stringResource(R.string.pen_color_purple)
                         else -> stringResource(R.string.teacher_pen)
                     }
                     Box(

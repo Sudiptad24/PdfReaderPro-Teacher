@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pen_color_white">সাদা কলম</string>
+    <string name="pen_color_black">কালো কলম</string>
+    <string name="pen_color_orange">কমলা কলম</string>
+    <string name="pen_color_purple">বেগুনি কলম</string>
+    <string name="dock_move">টুলবার সরান</string>
+    <string name="dock_minimize">টুলবার ছোট করুন</string>
+    <string name="dock_expand">ড্রয়িং টুলবার দেখান</string>
+</resources>

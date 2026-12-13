@@ -1,0 +1,397 @@
+package com.rejowan.pdfreaderpro.presentation.screens.reader.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.rejowan.pdfreaderpro.R
+import com.rejowan.pdfreaderpro.domain.model.StickyNote
+import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
+import kotlinx.coroutines.delay
+
+private val PinRedLight = Color(0xFFFF8A80)
+private val PinRed = Color(0xFFE53935)
+private val PinRedDark = Color(0xFFB71C1C)
+private val PinRedRim = Color(0xFF8E0000)
+
+/**
+ * Glossy red push-pin. Pops in with a bouncy spring and (optionally) emits a slow, soft pulse
+ * ring so tappable notes are easy to spot on a projected screen without being distracting.
+ */
+@Composable
+fun RedPushPin(
+    modifier: Modifier = Modifier,
+    pinSize: Dp = 34.dp,
+    animateIn: Boolean = true,
+    pulse: Boolean = false
+) {
+    val popScale = remember { Animatable(if (animateIn) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animateIn) {
+            popScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+        }
+    }
+    val transition = rememberInfiniteTransition(label = "pin_pulse")
+    val ring = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pin_ring"
+    )
+
+    Canvas(
+        modifier = modifier
+            .size(pinSize)
+            .graphicsLayer {
+                scaleX = popScale.value
+                scaleY = popScale.value
+            }
+    ) {
+        val w = size.width
+        val c = Offset(w / 2f, size.height / 2f)
+        val r = w * 0.34f
+
+        if (pulse) {
+            val p = ring.value
+            drawCircle(
+                color = PinRed.copy(alpha = (1f - p) * 0.32f),
+                radius = r + w * 0.16f * p,
+                center = c
+            )
+        }
+
+        // Soft layered drop shadow.
+        for (i in 3 downTo 1) {
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.07f),
+                radius = r + w * 0.025f * i,
+                center = Offset(c.x + w * 0.04f, c.y + w * 0.07f)
+            )
+        }
+
+        // Dark base ring, glossy head, highlight and white rim.
+        drawCircle(color = PinRedRim, radius = r, center = c)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(PinRedLight, PinRed, PinRedDark),
+                center = Offset(c.x - r * 0.3f, c.y - r * 0.35f),
+                radius = r * 1.4f
+            ),
+            radius = r * 0.92f,
+            center = c
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.55f),
+            radius = r * 0.22f,
+            center = Offset(c.x - r * 0.35f, c.y - r * 0.38f)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.85f),
+            radius = r * 0.92f,
+            center = c,
+            style = Stroke(width = w * 0.035f)
+        )
+    }
+}
+
+/**
+ * Clean white ruled paper held by a red pin. The sheet swings in from the pin with a gentle
+ * spring, then the text is typed out. Tap the paper to reveal all text instantly.
+ */
+@Composable
+fun ModernStickyNotePaperDialog(
+    note: StickyNote,
+    onEdit: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val tts = remember(context) { TextToSpeechHelper(context) }
+    DisposableEffect(Unit) { onDispose { tts.shutdown() } }
+
+    val fullText = note.text.trim()
+    var displayedChars by remember(note.id, note.text) { mutableIntStateOf(0) }
+
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+        )
+    }
+    LaunchedEffect(note.id, note.text) {
+        displayedChars = 0
+        delay(280L)
+        for (i in 1..fullText.length) {
+            displayedChars = i
+            delay(14L)
+        }
+    }
+
+    val lineStepPx = with(density) { 28.sp.toPx() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(Color.Black.copy(alpha = 0.38f * enter.value.coerceIn(0f, 1f)))
+                }
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .graphicsLayer {
+                        val t = enter.value
+                        val s = 0.86f + 0.14f * t
+                        scaleX = s
+                        scaleY = s
+                        alpha = t.coerceIn(0f, 1f)
+                        rotationZ = -4f + 3.4f * t
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { displayedChars = fullText.length }
+                    )
+                    .testTag("sticky_note_paper_card")
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    shadowElevation = 18.dp,
+                    border = BorderStroke(1.dp, Color(0xFFE6E9EE)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 18.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Room for the pin that holds the sheet.
+                        Spacer(modifier = Modifier.height(26.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 8.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFFEBEE),
+                                modifier = Modifier.padding(end = 10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.StickyNote2,
+                                        contentDescription = null,
+                                        tint = Color(0xFFC62828),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.sticky_note_title),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFFB71C1C)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = stringResource(R.string.page_current, note.pageNumber + 1),
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = Color(0xFF607D8B),
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            IconButton(
+                                onClick = { tts.speak(fullText) },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VolumeUp,
+                                    contentDescription = stringResource(R.string.listen_note),
+                                    tint = Color(0xFF37474F),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            if (note.isEditable && onEdit != null) {
+                                IconButton(
+                                    onClick = onEdit,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("sticky_note_viewer_edit")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = stringResource(R.string.edit_note),
+                                        tint = Color(0xFF37474F),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("sticky_note_viewer_close")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.cancel),
+                                    tint = Color(0xFF37474F),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = Color(0xFFECEFF1), thickness = 1.dp)
+
+                        // Ruled paper body with a soft red margin line.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 160.dp, max = 340.dp)
+                                .padding(horizontal = 18.dp, vertical = 14.dp)
+                                .drawBehind {
+                                    var y = lineStepPx
+                                    while (y < size.height) {
+                                        drawLine(
+                                            color = Color(0xFFE3F2FD),
+                                            start = Offset(0f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = 1.dp.toPx()
+                                        )
+                                        y += lineStepPx
+                                    }
+                                    drawLine(
+                                        color = Color(0xFFEF9A9A).copy(alpha = 0.8f),
+                                        start = Offset(6.dp.toPx(), 0f),
+                                        end = Offset(6.dp.toPx(), size.height),
+                                        strokeWidth = 1.5.dp.toPx()
+                                    )
+                                }
+                        ) {
+                            val revealed = fullText.take(displayedChars)
+                            val isTyping = displayedChars < fullText.length
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(start = 16.dp)
+                            ) {
+                                Text(
+                                    text = if (isTyping) "$revealed ▍" else revealed,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 17.sp,
+                                        lineHeight = 28.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = Color(0xFF263238),
+                                    modifier = Modifier.testTag("sticky_note_typewriter_text")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                RedPushPin(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    pinSize = 46.dp,
+                    animateIn = true
+                )
+            }
+        }
+    }
+}

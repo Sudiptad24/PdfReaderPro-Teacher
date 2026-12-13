@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pen_color_white">White pen</string>
+    <string name="pen_color_black">Black pen</string>
+    <string name="pen_color_orange">Orange pen</string>
+    <string name="pen_color_purple">Purple pen</string>
+    <string name="dock_move">Move toolbar</string>
+    <string name="dock_minimize">Minimise toolbar</string>
+    <string name="dock_expand">Show drawing toolbar</string>
+</resources>

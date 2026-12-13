@@ -82,6 +82,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -518,7 +520,7 @@ fun StickyNotesPageOverlay(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.StickyNote2,
                         contentDescription = null,
-                        tint = Color(0xFFFFD54F),
+                        tint = Color(0xFFFF5252),
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -563,26 +565,11 @@ fun StickyNotesPageOverlay(
                             Modifier
                         }
                     )
+                    .semantics { contentDescription = note.text }
                     .testTag("sticky_note_pin_${note.id}"),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFFFC107),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .border(1.5.dp, Color.White, CircleShape)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.StickyNote2,
-                            contentDescription = note.text,
-                            tint = Color(0xFF3E2723),
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
+                RedPushPin(pinSize = 34.dp, pulse = isPinInteractive)
             }
         }
     }
@@ -753,8 +740,8 @@ fun StickyNoteEditorDialog(
 }
 
 /**
- * Premium realistic yellow notebook paper viewer for sticky notes with typewriter text animation.
- * Features top-right Edit and Close icons as requested by user.
+ * Paper viewer for sticky notes: white ruled sheet held by a red pin, with swing-in and
+ * typewriter animations. See [ModernStickyNotePaperDialog].
  */
 @Composable
 fun StickyNotePaperViewerDialog(
@@ -762,189 +749,5 @@ fun StickyNotePaperViewerDialog(
     onEdit: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
-    val tts = remember(context) { TextToSpeechHelper(context) }
-    DisposableEffect(Unit) { onDispose { tts.shutdown() } }
-    var displayedChars by remember(note.id, note.text) { mutableIntStateOf(0) }
-    val fullText = note.text.trim()
-
-    LaunchedEffect(note.id, note.text) {
-        displayedChars = 0
-        for (i in 1..fullText.length) {
-            displayedChars = i
-            delay(16L) // pleasant typewriter speed
-        }
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFFFFF9C4), // warm yellow ruled paper
-                shadowElevation = 14.dp,
-                tonalElevation = 6.dp,
-                border = BorderStroke(1.5.dp, Color(0xFFFBC02D).copy(alpha = 0.6f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            // Tap paper to instantly reveal entire text
-                            displayedChars = fullText.length
-                        }
-                    )
-                    .testTag("sticky_note_paper_card")
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Header: Binder pill + Page label, with Edit and Close icons on the top-right
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFFFFF176).copy(alpha = 0.5f))
-                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFBC02D).copy(alpha = 0.35f),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.StickyNote2,
-                                    contentDescription = null,
-                                    tint = Color(0xFF5D4037),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.sticky_note_title),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color(0xFF4E342E)
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = stringResource(R.string.page_current, note.pageNumber + 1),
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = Color(0xFF6D4C41),
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        IconButton(
-                            onClick = { tts.speak(fullText) },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.VolumeUp,
-                                contentDescription = stringResource(R.string.listen_note),
-                                tint = Color(0xFF4E342E),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // Top-right Edit button
-                        if (note.isEditable && onEdit != null) {
-                            IconButton(
-                                onClick = onEdit,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("sticky_note_viewer_edit")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.edit_note),
-                                    tint = Color(0xFF4E342E),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        // Top-right Close (cross) button
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .testTag("sticky_note_viewer_close")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.cancel),
-                                tint = Color(0xFF4E342E),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(
-                        color = Color(0xFFE0E0E0).copy(alpha = 0.8f),
-                        thickness = 1.dp
-                    )
-
-                    // Lined Paper Body with Left Red Rule & Typewriter Text
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 160.dp, max = 340.dp)
-                            .padding(16.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            // Red vertical notebook margin rule
-                            Box(
-                                modifier = Modifier
-                                    .width(2.dp)
-                                    .fillMaxHeight()
-                                    .background(Color(0xFFEF9A9A).copy(alpha = 0.7f))
-                            )
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            val textRevealed = fullText.take(displayedChars)
-                            val isTyping = displayedChars < fullText.length
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                            ) {
-                                Text(
-                                    text = if (isTyping) "$textRevealed ▍" else textRevealed,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 17.sp,
-                                        lineHeight = 26.sp,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    color = Color(0xFF3E2723),
-                                    modifier = Modifier.testTag("sticky_note_typewriter_text")
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ModernStickyNotePaperDialog(note = note, onEdit = onEdit, onDismiss = onDismiss)
 }
