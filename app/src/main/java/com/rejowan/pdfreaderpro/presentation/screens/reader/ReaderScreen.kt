@@ -524,14 +524,20 @@ fun ReaderScreen(
                         PdfViewer.SelectionMenuItem(
                             id = MENU_ID_HIGHLIGHT,
                             title = ctx.getString(R.string.highlight)
-                        ) {
-                            viewModel.onAction(ReaderAction.StartHighlight)
+                        ) { selection ->
+                            if (selection != null) {
+                                viewModel.onAction(ReaderAction.TextSelectionChanged(selection))
+                                viewModel.onAction(ReaderAction.StartHighlight)
+                            }
                         },
                         PdfViewer.SelectionMenuItem(
                             id = MENU_ID_ADD_NOTE,
                             title = ctx.getString(R.string.add_note)
-                        ) {
-                            viewModel.onAction(ReaderAction.HighlightAndAddNote(HighlightColors.YELLOW))
+                        ) { selection ->
+                            if (selection != null) {
+                                viewModel.onAction(ReaderAction.TextSelectionChanged(selection))
+                                viewModel.onAction(ReaderAction.HighlightAndAddNote(HighlightColors.YELLOW))
+                            }
                         }
                     )
 
@@ -1357,7 +1363,7 @@ fun ReaderScreen(
 
     if (showAiStudySheet) {
         AiStudyAssistantSheet(
-            initialText = "",
+            initialText = state.pendingSelection?.text.orEmpty(),
             onDismiss = { showAiStudySheet = false }
         )
     }

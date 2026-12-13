@@ -244,7 +244,7 @@ class PdfViewer @JvmOverloads constructor(
     data class SelectionMenuItem(
         val id: Int,
         val title: String,
-        val onClick: () -> Unit
+        val onClick: (TextSelection?) -> Unit
     )
 
     /**
@@ -2009,8 +2009,13 @@ class PdfViewer @JvmOverloads constructor(
             override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean {
                 val custom = selectionMenuItems.firstOrNull { it.id == item?.itemId }
                 if (custom != null) {
-                    custom.onClick()
-                    mode?.finish()
+                    // Query selection while the native action mode is still alive:
+                    // its dismissal can clear the WebView selection before the
+                    // debounced selectionchange bridge has reached the ViewModel.
+                    getTextSelection { selection ->
+                        custom.onClick(selection)
+                        mode?.finish()
+                    }
                     return true
                 }
 
