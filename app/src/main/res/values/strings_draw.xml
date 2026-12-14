@@ -7,4 +7,10 @@
     <string name="dock_move">Move toolbar</string>
     <string name="dock_minimize">Minimise toolbar</string>
     <string name="dock_expand">Show drawing toolbar</string>
+    <string name="teacher_line">Straight line</string>
+    <string name="teacher_text">Text</string>
+    <string name="teacher_text_dialog_title">Add text</string>
+    <string name="teacher_text_hint">Type here</string>
+    <string name="teacher_text_add">Add</string>
+    <string name="teacher_text_update">Update</string>
 </resources>

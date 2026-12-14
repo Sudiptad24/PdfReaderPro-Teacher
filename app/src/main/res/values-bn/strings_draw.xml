@@ -7,4 +7,10 @@
     <string name="dock_move">টুলবার সরান</string>
     <string name="dock_minimize">টুলবার ছোট করুন</string>
     <string name="dock_expand">ড্রয়িং টুলবার দেখান</string>
+    <string name="teacher_line">সরল রেখা</string>
+    <string name="teacher_text">টেক্সট</string>
+    <string name="teacher_text_dialog_title">টেক্সট যোগ করুন</string>
+    <string name="teacher_text_hint">এখানে লিখুন</string>
+    <string name="teacher_text_add">যোগ করুন</string>
+    <string name="teacher_text_update">আপডেট</string>
 </resources>

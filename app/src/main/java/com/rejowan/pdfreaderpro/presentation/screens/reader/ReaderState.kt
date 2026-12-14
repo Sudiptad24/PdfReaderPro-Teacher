@@ -614,13 +614,17 @@ enum class TeacherDrawTool {
     RECTANGLE,
     CIRCLE,
     ERASER,
-    LASER
+    LASER,
+    LINE,
+    TEXT
 }
 
 enum class PointerShapeType {
     ARROW,
     RECTANGLE,
-    CIRCLE
+    CIRCLE,
+    LINE,
+    TEXT
 }
 
 data class TeacherPointerShape(
@@ -632,7 +636,9 @@ data class TeacherPointerShape(
     val endX: Float,
     val endY: Float,
     val color: Int,
-    val strokeWidthDp: Float = 4f
+    val strokeWidthDp: Float = 4f,
+    /** Only used by [PointerShapeType.TEXT]; the typed annotation. */
+    val text: String = ""
 )
 
 /** Normalized point (0..1 relative to canvas dimensions). */
