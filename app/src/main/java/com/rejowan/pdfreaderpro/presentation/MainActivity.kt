@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import com.rejowan.pdfreaderpro.util.AppLanguage
+import com.rejowan.pdfreaderpro.util.configureAppCheck
 
 class MainActivity : AppCompatActivity() {
 
@@ -68,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         AppLanguage.syncDefaultLocale()
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

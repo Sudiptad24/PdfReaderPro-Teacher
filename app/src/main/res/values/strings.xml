@@ -1970,9 +1970,53 @@
     <string name="mcq_show_all_options">All options</string>
     <string name="mcq_back_to_explanation">Show explanation</string>
     <string name="mcq_exam_timer_badge_note">Exam timer from JSON: %1$s</string>
-    <string name="tool_category_study">Study Focus</string>
-    <string name="tool_study_timer">Study Timer</string>
-    <string name="tool_study_timer_desc">Pomodoro, stopwatch-style focus sessions, custom timer &amp; daily study hours</string>
+
+    <!-- Custom Categories on Home -->
+    <string name="home_category_all">All</string>
+    <string name="home_category_add">New Category</string>
+    <string name="create_category_title">New Category</string>
+    <string name="create_category_name_label">Category Name</string>
+    <string name="create_category_placeholder">e.g., Physics, Class 10, BCS</string>
+    <string name="create_category_color_label">Select Color</string>
+    <string name="assign_category_title">Set Category</string>
+    <string name="assign_category_empty">No custom categories yet. Tap \'+ New Category\' on the Home tab first.</string>
+    <string name="assign_category_action">Categories</string>
+    <string name="assign_category_desc">Organize into custom subjects or exam topics</string>
+
+    <!-- Study Timer & Stopwatch Tool -->
+    <string name="tool_study_timer">Study Timer &amp; Stopwatch</string>
+    <string name="tool_study_timer_desc">Pomodoro focus sessions, custom study timer &amp; precision stopwatch</string>
+    <string name="pomodoro">Pomodoro</string>
+    <string name="short_break">Short Break</string>
+    <string name="long_break">Long Break</string>
+    <string name="stopwatch">Stopwatch</string>
+    <string name="custom_timer">Custom Timer</string>
+    <string name="lap">Lap</string>
+    <string name="start">Start</string>
+    <string name="pause">Pause</string>
+    <string name="timer_alarm_title">Study Session Completed!</string>
+    <string name="timer_alarm_body">Well done! Take a well-deserved breather.</string>
+    <string name="custom_timer_dialog_title">Set Custom Timer</string>
+    <string name="custom_timer_minutes_label">Duration (minutes)</string>
+
+    <!-- Red Pin Highlight Note -->
+    <string name="note_pin_title">Saved Note</string>
+    <string name="click_to_view_note">Tap note to view</string>
+
+    <!-- AI Study Assistant & TTS -->
     <string name="ai_study_assistant">AI Study Assistant</string>
-    <string name="listen_note">Listen</string>
+    <string name="ai_study_assistant_desc">Summarize, explain in simple Bengali, or generate instant MCQs</string>
+    <string name="ai_summary_tab">Summary</string>
+    <string name="ai_explain_tab">Easy Explanation</string>
+    <string name="ai_quiz_tab">Generate MCQs</string>
+    <string name="ai_thinking">Analyzing study material…</string>
+    <string name="ai_generating_quiz">Generating interactive MCQs…</string>
+    <string name="ai_ask_placeholder">Ask anything about this page…</string>
+    <string name="ai_ask_send">Ask</string>
+    <string name="ai_short_label">AI</string>
+    <string name="tts_read_aloud">Audio Reader (TTS)</string>
+    <string name="tts_read_aloud_desc">Listen to this page read aloud</string>
+    <string name="tts_no_text_found">No readable text found on this page</string>
+    <string name="tts_playing">Reading aloud…</string>
+    <string name="tts_speed">Speed</string>
 </resources>

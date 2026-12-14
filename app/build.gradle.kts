@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.googleServices)
     jacoco
 }
 
@@ -115,6 +116,8 @@ android {
             excludes += "/META-INF/DEPENDENCIES"
             excludes += "/META-INF/LICENSE.md"
             excludes += "/META-INF/LICENSE-notice.md"
+            excludes += "/META-INF/NOTICE.md"
+            excludes += "/META-INF/NOTICE"
         }
     }
 }
@@ -200,6 +203,12 @@ dependencies {
     }
     implementation(libs.bouncycastle.provider)
     implementation(libs.bouncycastle.pkix)
+
+    // Firebase AI Logic & App Check
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.ai)
+    implementation(libs.firebase.appcheck.recaptcha)
+    implementation(libs.firebase.appcheck.debug)
 
 
     // Testing

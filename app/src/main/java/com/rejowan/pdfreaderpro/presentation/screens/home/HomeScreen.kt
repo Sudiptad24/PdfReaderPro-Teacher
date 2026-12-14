@@ -96,6 +96,9 @@ import com.rejowan.pdfreaderpro.presentation.screens.home.tabs.FilesTab
 import com.rejowan.pdfreaderpro.presentation.screens.home.tabs.RecentTab
 import com.rejowan.pdfreaderpro.presentation.screens.settings.SettingsScreenContent
 import com.rejowan.pdfreaderpro.presentation.screens.tools.ToolsScreen
+import com.rejowan.pdfreaderpro.presentation.screens.home.components.CategoryChipRow
+import com.rejowan.pdfreaderpro.presentation.screens.home.components.CreateCategoryDialog
+import com.rejowan.pdfreaderpro.presentation.screens.home.components.AssignCategoryDialog
 import com.rejowan.pdfreaderpro.util.FileOperations
 import android.app.Activity
 import android.content.Intent
@@ -216,6 +219,8 @@ fun HomeScreen(
     val recentFiles by viewModel.recentFiles.collectAsState()
     val favoriteFiles by viewModel.favoriteFiles.collectAsState()
     val folders by viewModel.folders.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val selectedCategoryId by viewModel.selectedCategoryId.collectAsState()
 
     // Selection mode state
     val isSelectionMode by viewModel.isSelectionMode.collectAsState()
@@ -233,6 +238,11 @@ fun HomeScreen(
     var showStatsSheet by remember { mutableStateOf(false) }
     var selectedFile by remember { mutableStateOf<PdfFile?>(null) }
     var selectedFileFavorite by remember { mutableStateOf(false) }
+
+    var showCreateCategoryDialog by remember { mutableStateOf(false) }
+    var showAssignCategoryDialog by remember { mutableStateOf(false) }
+    var fileForAssignCategory by remember { mutableStateOf<PdfFile?>(null) }
+    var initialCategoryIdsForAssign by remember { mutableStateOf<Set<Long>>(emptySet()) }
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -360,6 +370,15 @@ fun HomeScreen(
                                             com.rejowan.pdfreaderpro.domain.model.ViewMode.GRID
                                     )
                                 }
+                            )
+
+                            // Custom Category Chips (All, custom categories, + New Category)
+                            CategoryChipRow(
+                                categories = categories,
+                                selectedCategoryId = selectedCategoryId,
+                                onSelectCategory = { id -> viewModel.selectCategory(id) },
+                                onAddCategoryClick = { showCreateCategoryDialog = true },
+                                onDeleteCategoryClick = { category -> viewModel.deleteCategory(category.id) }
                             )
 
                             HorizontalPager(
@@ -609,7 +628,15 @@ fun HomeScreen(
             },
             onRemoveFromRecentsClick = if (selectedFileFromRecent) {
                 { viewModel.removeFromRecent(file.path) }
-            } else null
+            } else null,
+            onAssignCategoryClick = {
+                scope.launch {
+                    val currentIds = viewModel.getCategoryIdsForDocument(file.path).toSet()
+                    initialCategoryIdsForAssign = currentIds
+                    fileForAssignCategory = file
+                    showAssignCategoryDialog = true
+                }
+            }
         )
     }
 
@@ -681,18 +708,35 @@ fun HomeScreen(
         )
     }
 
-    // Batch Delete Confirmation Sheet
-    if (showBatchDeleteConfirm) {
-        BatchDeleteConfirmSheet(
-            count = selectedPaths.size,
-            onDismiss = { showBatchDeleteConfirm = false },
-            onConfirm = {
-                viewModel.deleteSelectedFiles { success, fail ->
-                    // Could show a snackbar here with results
-                }
-                showBatchDeleteConfirm = false
+    // Create Category Dialog
+    if (showCreateCategoryDialog) {
+        CreateCategoryDialog(
+            onDismiss = { showCreateCategoryDialog = false },
+            onConfirm = { name, colorHex ->
+                viewModel.createCategory(name, colorHex)
+                showCreateCategoryDialog = false
             }
         )
+    }
+
+    // Assign Category Dialog
+    if (showAssignCategoryDialog) {
+        fileForAssignCategory?.let { file ->
+            AssignCategoryDialog(
+                fileName = file.displayName,
+                categories = categories,
+                initialSelectedCategoryIds = initialCategoryIdsForAssign,
+                onDismiss = {
+                    showAssignCategoryDialog = false
+                    fileForAssignCategory = null
+                },
+                onSave = { selectedIds ->
+                    viewModel.setDocumentCategories(file.path, selectedIds)
+                    showAssignCategoryDialog = false
+                    fileForAssignCategory = null
+                }
+            )
+        }
     }
 }
 

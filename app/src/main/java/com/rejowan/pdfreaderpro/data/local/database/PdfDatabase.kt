@@ -13,9 +13,12 @@ import com.rejowan.pdfreaderpro.data.local.database.entity.AnnotationEntity
 import com.rejowan.pdfreaderpro.data.local.database.entity.BookmarkEntity
 import com.rejowan.pdfreaderpro.data.local.database.entity.FilePreferenceEntity
 import com.rejowan.pdfreaderpro.data.local.database.dao.SignatureDao
+import com.rejowan.pdfreaderpro.data.local.database.dao.CategoryDao
 import com.rejowan.pdfreaderpro.data.local.database.entity.SignatureEntity
 import com.rejowan.pdfreaderpro.data.local.database.entity.FavoriteEntity
 import com.rejowan.pdfreaderpro.data.local.database.entity.RecentEntity
+import com.rejowan.pdfreaderpro.data.local.database.entity.CategoryEntity
+import com.rejowan.pdfreaderpro.data.local.database.entity.DocumentCategoryCrossRef
 
 @Database(
     entities = [
@@ -24,14 +27,17 @@ import com.rejowan.pdfreaderpro.data.local.database.entity.RecentEntity
         BookmarkEntity::class,
         AnnotationEntity::class,
         FilePreferenceEntity::class,
-        SignatureEntity::class
+        SignatureEntity::class,
+        CategoryEntity::class,
+        DocumentCategoryCrossRef::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class PdfDatabase : RoomDatabase() {
 
     abstract fun signatureDao(): SignatureDao
+    abstract fun categoryDao(): CategoryDao
 
     abstract fun recentDao(): RecentDao
     abstract fun favoriteDao(): FavoriteDao
@@ -257,10 +263,38 @@ abstract class PdfDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `categories` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `colorHex` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `document_categories` (
+                        `documentPath` TEXT NOT NULL,
+                        `categoryId` INTEGER NOT NULL,
+                        PRIMARY KEY(`documentPath`, `categoryId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_document_categories_documentPath` ON `document_categories` (`documentPath`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_document_categories_categoryId` ON `document_categories` (`categoryId`)")
+            }
+        }
+
         val migrations =
             arrayOf(
                 MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+                MIGRATION_10_11
             )
     }
 }
+

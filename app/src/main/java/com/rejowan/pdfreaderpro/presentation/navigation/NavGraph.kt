@@ -26,9 +26,9 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.pagenumbers.PageNumbe
 import com.rejowan.pdfreaderpro.presentation.screens.tools.imagetopdf.ImageToPdfScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreatorScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamScreen
-import com.rejowan.pdfreaderpro.presentation.screens.tools.studytimer.StudyTimerScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.split.SplitScreen
+import com.rejowan.pdfreaderpro.presentation.screens.tools.studytimer.StudyTimerScreen
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -231,6 +231,7 @@ fun PdfReaderNavHost(
             )
         }
 
+        // Tool: Study Timer & Stopwatch
         composable<ToolStudyTimer> {
             StudyTimerScreen(navController = navController)
         }

@@ -2648,6 +2648,23 @@ class ReaderViewModel(
         return "${file.nameWithoutExtension}-annotated.pdf"
     }
 
+    suspend fun extractCurrentPageText(): String {
+        return com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractPageText(
+            pdfPath = pdfPath,
+            pageIndex = _state.value.currentPage,
+            password = documentPassword
+        )
+    }
+
+    suspend fun extractStudyContextText(maxPages: Int = 3): String {
+        return com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractContextText(
+            pdfPath = pdfPath,
+            centerPageIndex = _state.value.currentPage,
+            maxPages = maxPages,
+            password = documentPassword
+        )
+    }
+
     private companion object {
         // Fraction of the page's leading/trailing edge that acts as a page-turn tap zone.
         // The middle (1 - 2 * fraction) toggles the toolbar instead.

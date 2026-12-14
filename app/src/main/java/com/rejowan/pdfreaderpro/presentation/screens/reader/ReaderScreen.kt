@@ -56,7 +56,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -112,10 +114,10 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.MoreOptio
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AutoScrollSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AutoScrollOverlay
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TopBarMenuPanel
-import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AiStudyAssistantSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RemoveFavoriteSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SelectionActionBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.ImeSafeNoteDialog
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RedPinHighlightNotePopup
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SignatureSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StealthCornerLockButton
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNoteEditorDialog
@@ -123,6 +125,10 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNot
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherClassControlBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherDrawingDock
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherDrawingOverlay
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TtsAudioPlayerBar
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AiStudySheet
+import com.rejowan.pdfreaderpro.presentation.screens.reader.ai.AiStudyViewModel
+import com.rejowan.pdfreaderpro.presentation.screens.reader.tts.PdfTtsManager
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -172,11 +178,46 @@ fun ReaderScreen(
     }
 
     val state by viewModel.state.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
+    val aiStudyViewModel: AiStudyViewModel = koinViewModel()
+    var showAiStudySheet by remember { mutableStateOf(false) }
+    val openAiStudy: () -> Unit = {
+        coroutineScope.launch {
+            val extracted = viewModel.extractStudyContextText()
+            if (extracted.isBlank()) {
+                snackbarHostState.showSnackbar(context.getString(R.string.tts_no_text_found))
+            } else {
+                aiStudyViewModel.prepareContext(
+                    pageLabel = context.getString(R.string.page_current, state.currentPage + 1),
+                    extractedText = extracted
+                )
+                showAiStudySheet = true
+            }
+        }
+    }
+    val ttsManager = remember(context) { PdfTtsManager(context) }
+    val ttsState by ttsManager.state.collectAsState()
+    DisposableEffect(ttsManager) {
+        onDispose { ttsManager.shutdown() }
+    }
+
     var noteEditingHighlight by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.Highlight?>(null) }
+    var activeRedPinHighlight by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.Highlight?>(null) }
     var pendingNoteHighlightId by remember { mutableStateOf<Long?>(null) }
     var pendingStickyCoords by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
-    var showAiStudySheet by remember { mutableStateOf(false) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
+
+    LaunchedEffect(state.editingHighlightId, state.highlights) {
+        val editingId = state.editingHighlightId
+        if (editingId != null) {
+            val hl = state.highlights.firstOrNull { it.id == editingId }
+            if (hl != null && !hl.note.isNullOrBlank()) {
+                activeRedPinHighlight = hl
+            }
+        } else {
+            activeRedPinHighlight = null
+        }
+    }
 
     LaunchedEffect(pendingNoteHighlightId, state.highlights) {
         val targetId = pendingNoteHighlightId ?: return@LaunchedEffect
@@ -524,20 +565,14 @@ fun ReaderScreen(
                         PdfViewer.SelectionMenuItem(
                             id = MENU_ID_HIGHLIGHT,
                             title = ctx.getString(R.string.highlight)
-                        ) { selection ->
-                            if (selection != null) {
-                                viewModel.onAction(ReaderAction.TextSelectionChanged(selection))
-                                viewModel.onAction(ReaderAction.StartHighlight)
-                            }
+                        ) {
+                            viewModel.onAction(ReaderAction.StartHighlight)
                         },
                         PdfViewer.SelectionMenuItem(
                             id = MENU_ID_ADD_NOTE,
                             title = ctx.getString(R.string.add_note)
-                        ) { selection ->
-                            if (selection != null) {
-                                viewModel.onAction(ReaderAction.TextSelectionChanged(selection))
-                                viewModel.onAction(ReaderAction.HighlightAndAddNote(HighlightColors.YELLOW))
-                            }
+                        ) {
+                            viewModel.onAction(ReaderAction.HighlightAndAddNote(HighlightColors.YELLOW))
                         }
                     )
 
@@ -788,7 +823,7 @@ fun ReaderScreen(
                     else -> state.pendingSelection?.anchor
                 }
                 SelectionActionBar(
-                    isVisible = isEditingHighlight || isCreatingHighlight || state.pendingSelection != null,
+                    isVisible = (isEditingHighlight && activeRedPinHighlight == null) || isCreatingHighlight || state.pendingSelection != null,
                     anchor = activeAnchor,
                     viewerWidthDp = viewerWidthDp,
                     viewerHeightDp = viewerHeightDp,
@@ -870,7 +905,8 @@ fun ReaderScreen(
                 // Minimal controls for teaching on a mirrored TV. The PDF remains
                 // unobstructed until the teacher taps the page, and stays hidden when locked.
                 TeacherClassControlBar(
-                    isVisible = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode,
+                    isVisible = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode &&
+                        !state.isHighlightPickerVisible && state.pendingSelection == null && state.capturedSelection == null,
                     currentPage = state.currentPage,
                     totalPages = state.totalPages,
                     onPreviousPage = { viewModel.onAction(ReaderAction.PreviousPage) },
@@ -879,6 +915,7 @@ fun ReaderScreen(
                     onOpenDraw = { viewModel.onAction(ReaderAction.ToggleDrawingMode) },
                     onPlaceStickyNote = { viewModel.onAction(ReaderAction.ToggleStickyNotePlacement) },
                     onOpenNotesList = { viewModel.onAction(ReaderAction.ShowHighlightsSheet()) },
+                    onOpenAiStudy = openAiStudy,
                     onFitPage = { viewModel.onAction(ReaderAction.ZoomFitPage) },
                     onExitClassMode = { viewModel.onAction(ReaderAction.ToggleClassMode) },
                     modifier = Modifier.align(Alignment.BottomCenter)
@@ -924,6 +961,50 @@ fun ReaderScreen(
                     onQuickLaserClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.ARROW)) },
                     onUnlockClick = { viewModel.onAction(ReaderAction.UnlockScreen) },
                     modifier = Modifier.align(Alignment.TopEnd)
+                )
+
+                // Realistic Red-Pin White Paper Note Popup with typewriter reveal
+                activeRedPinHighlight?.let { highlight ->
+                    RedPinHighlightNotePopup(
+                        highlight = highlight,
+                        anchor = state.editingAnchor,
+                        viewerWidthDp = viewerWidthDp,
+                        viewerHeightDp = viewerHeightDp,
+                        onSpeakNote = { text ->
+                            ttsManager.speakText(
+                                rawText = text,
+                                label = context.getString(R.string.note_pin_title)
+                            )
+                        },
+                        onEditNote = { hl ->
+                            activeRedPinHighlight = null
+                            noteEditingHighlight = hl
+                            viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                        },
+                        onDeleteNote = { hl ->
+                            viewModel.onAction(ReaderAction.SetHighlightNote(hl.id, null))
+                            activeRedPinHighlight = null
+                            viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                        },
+                        onDismiss = {
+                            activeRedPinHighlight = null
+                            viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                        }
+                    )
+                }
+
+                // Floating TTS Audio Reader Player Bar
+                TtsAudioPlayerBar(
+                    state = ttsState,
+                    onTogglePlayPause = { ttsManager.togglePlayPause() },
+                    onCycleSpeed = { ttsManager.cycleSpeed() },
+                    onClose = { ttsManager.stopAndHide() },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(
+                            bottom = if (state.isToolbarVisible && !state.isFullScreen) 92.dp else 18.dp
+                        )
                 )
             }
         }
@@ -1270,6 +1351,20 @@ fun ReaderScreen(
             onAutoScrollClick = {
                 viewModel.onAction(ReaderAction.ShowAutoScrollSheet)
             },
+            onReadAloudClick = {
+                coroutineScope.launch {
+                    val pageText = viewModel.extractCurrentPageText()
+                    if (pageText.isBlank()) {
+                        snackbarHostState.showSnackbar(context.getString(R.string.tts_no_text_found))
+                    } else {
+                        ttsManager.speakText(
+                            rawText = pageText,
+                            label = context.getString(R.string.page_current, state.currentPage + 1)
+                        )
+                    }
+                }
+            },
+            onAiStudyClick = openAiStudy,
             onGoToPageClick = {
                 viewModel.onAction(ReaderAction.ShowPageJumpDialog)
             },
@@ -1322,7 +1417,6 @@ fun ReaderScreen(
         isVisible = state.isTopBarMenuVisible,
         isFavorite = state.isFavorite,
         onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) },
-        onAiStudyClick = { showAiStudySheet = true },
         onLockScreenClick = { viewModel.onAction(ReaderAction.LockScreen) },
         onInfoClick = { viewModel.onAction(ReaderAction.ShowInfoDialog) },
         onShareClick = { viewModel.onAction(ReaderAction.ShareDocument) },
@@ -1361,9 +1455,16 @@ fun ReaderScreen(
         )
     }
 
+    // AI Study Assistant Sheet
     if (showAiStudySheet) {
-        AiStudyAssistantSheet(
-            initialText = state.pendingSelection?.text.orEmpty(),
+        AiStudySheet(
+            viewModel = aiStudyViewModel,
+            onSpeakText = { textToSpeak ->
+                ttsManager.speakText(
+                    rawText = textToSpeak,
+                    label = context.getString(R.string.ai_study_assistant)
+                )
+            },
             onDismiss = { showAiStudySheet = false }
         )
     }

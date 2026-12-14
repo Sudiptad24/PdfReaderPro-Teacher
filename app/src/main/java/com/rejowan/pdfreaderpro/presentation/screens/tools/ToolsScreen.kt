@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +83,7 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyTimerTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqExamTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToPdfToImageTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyTimerTool
 import kotlinx.coroutines.delay
 
 // Accent colors (consistent with app design system)
@@ -131,6 +133,14 @@ internal val pdfTools = listOf(
         R.string.tool_mcq_creator,
         R.string.tool_mcq_creator_desc,
         Icons.Default.DataObject,
+        ToolCategory.EXAM,
+        isEnabled = true
+    ),
+    PdfTool(
+        "study_timer",
+        R.string.tool_study_timer,
+        R.string.tool_study_timer_desc,
+        Icons.Default.Timer,
         ToolCategory.EXAM,
         isEnabled = true
     ),
@@ -291,6 +301,7 @@ fun ToolsScreen(
                                 "study_timer" -> navController.navigateToStudyTimerTool()
                                 "mcq_exam" -> navController.navigateToMcqExamTool()
                                 "mcq_creator" -> navController.navigateToMcqCreatorTool()
+                                "study_timer" -> navController.navigateToStudyTimerTool()
                                 "merge" -> navController.navigateToMergeTool()
                                 "split" -> navController.navigateToSplitTool("")
                                 "compress" -> navController.navigateToCompressTool("")

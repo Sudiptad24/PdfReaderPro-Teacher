@@ -20,6 +20,8 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreator
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.split.SplitViewModel
+import com.rejowan.pdfreaderpro.presentation.screens.tools.studytimer.StudyTimerViewModel
+import com.rejowan.pdfreaderpro.presentation.screens.reader.ai.AiStudyViewModel
 import org.koin.android.ext.koin.androidApplication
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -46,4 +48,6 @@ val viewModelModule = module {
     viewModel { PdfToImageViewModel(get(), androidApplication()) }
     viewModel { McqCreatorViewModel(get(), androidApplication()) }
     viewModel { McqExamViewModel(get(), get(), androidApplication()) }
+    viewModel { StudyTimerViewModel(androidApplication()) }
+    viewModel { AiStudyViewModel() }
 }

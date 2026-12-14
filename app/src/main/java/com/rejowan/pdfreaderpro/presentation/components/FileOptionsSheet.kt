@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HistoryToggleOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -96,7 +97,8 @@ fun FileOptionsSheet(
     onRenameClick: () -> Unit,
     onInfoClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onRemoveFromRecentsClick: (() -> Unit)? = null
+    onRemoveFromRecentsClick: (() -> Unit)? = null,
+    onAssignCategoryClick: (() -> Unit)? = null
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -111,7 +113,8 @@ fun FileOptionsSheet(
             onRenameClick = onRenameClick,
             onInfoClick = onInfoClick,
             onDeleteClick = onDeleteClick,
-            onRemoveFromRecentsClick = onRemoveFromRecentsClick
+            onRemoveFromRecentsClick = onRemoveFromRecentsClick,
+            onAssignCategoryClick = onAssignCategoryClick
         )
     } else {
         FileOptionsBottomSheet(
@@ -123,7 +126,8 @@ fun FileOptionsSheet(
             onRenameClick = onRenameClick,
             onInfoClick = onInfoClick,
             onDeleteClick = onDeleteClick,
-            onRemoveFromRecentsClick = onRemoveFromRecentsClick
+            onRemoveFromRecentsClick = onRemoveFromRecentsClick,
+            onAssignCategoryClick = onAssignCategoryClick
         )
     }
 }
@@ -139,7 +143,8 @@ private fun FileOptionsBottomSheet(
     onRenameClick: () -> Unit,
     onInfoClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onRemoveFromRecentsClick: (() -> Unit)?
+    onRemoveFromRecentsClick: (() -> Unit)?,
+    onAssignCategoryClick: (() -> Unit)?
 ) {
     val sheetState = rememberModalBottomSheetState()
 
@@ -160,6 +165,7 @@ private fun FileOptionsBottomSheet(
             onInfoClick = onInfoClick,
             onDeleteClick = onDeleteClick,
             onRemoveFromRecentsClick = onRemoveFromRecentsClick,
+            onAssignCategoryClick = onAssignCategoryClick,
             modifier = Modifier.padding(bottom = 24.dp)
         )
     }
@@ -175,7 +181,8 @@ private fun FileOptionsSideSheet(
     onRenameClick: () -> Unit,
     onInfoClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onRemoveFromRecentsClick: (() -> Unit)?
+    onRemoveFromRecentsClick: (() -> Unit)?,
+    onAssignCategoryClick: (() -> Unit)?
 ) {
     // Back closes the panel the same way tapping outside it does.
     BackHandler { onDismiss() }
@@ -237,6 +244,7 @@ private fun FileOptionsSideSheet(
                     onInfoClick = onInfoClick,
                     onDeleteClick = onDeleteClick,
                     onRemoveFromRecentsClick = onRemoveFromRecentsClick,
+                    onAssignCategoryClick = onAssignCategoryClick,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -261,6 +269,7 @@ private fun FileOptionsContent(
     onInfoClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onRemoveFromRecentsClick: (() -> Unit)?,
+    onAssignCategoryClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -349,6 +358,21 @@ private fun FileOptionsContent(
                 onDismiss()
             }
         )
+
+        if (onAssignCategoryClick != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            FileActionCard(
+                icon = Icons.Outlined.Folder,
+                label = stringResource(R.string.assign_category_action),
+                description = stringResource(R.string.assign_category_desc),
+                accentColor = AccentAmber,
+                animationDelay = 220,
+                onClick = {
+                    onAssignCategoryClick()
+                    onDismiss()
+                }
+            )
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
         HorizontalDivider(

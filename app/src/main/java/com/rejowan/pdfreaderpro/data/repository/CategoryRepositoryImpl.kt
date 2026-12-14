@@ -1,0 +1,59 @@
+package com.rejowan.pdfreaderpro.data.repository
+
+import com.rejowan.pdfreaderpro.data.local.database.dao.CategoryDao
+import com.rejowan.pdfreaderpro.data.local.database.entity.CategoryEntity
+import com.rejowan.pdfreaderpro.data.local.database.entity.DocumentCategoryCrossRef
+import com.rejowan.pdfreaderpro.domain.repository.CategoryRepository
+import kotlinx.coroutines.flow.Flow
+
+class CategoryRepositoryImpl(
+    private val categoryDao: CategoryDao
+) : CategoryRepository {
+
+    override fun getAllCategories(): Flow<List<CategoryEntity>> {
+        return categoryDao.getAllCategories()
+    }
+
+    override suspend fun createCategory(name: String, colorHex: Long): Long {
+        return categoryDao.insertCategory(
+            CategoryEntity(
+                name = name,
+                colorHex = colorHex
+            )
+        )
+    }
+
+    override suspend fun deleteCategory(categoryId: Long) {
+        categoryDao.deleteCategoryMappings(categoryId)
+        categoryDao.deleteCategory(categoryId)
+    }
+
+    override suspend fun assignDocumentToCategory(documentPath: String, categoryId: Long) {
+        categoryDao.assignDocumentToCategory(
+            DocumentCategoryCrossRef(
+                documentPath = documentPath,
+                categoryId = categoryId
+            )
+        )
+    }
+
+    override suspend fun removeDocumentFromCategory(documentPath: String, categoryId: Long) {
+        categoryDao.removeDocumentFromCategory(documentPath, categoryId)
+    }
+
+    override suspend fun clearDocumentCategories(documentPath: String) {
+        categoryDao.clearDocumentCategories(documentPath)
+    }
+
+    override fun getCategoryIdsForDocument(documentPath: String): Flow<List<Long>> {
+        return categoryDao.getCategoryIdsForDocument(documentPath)
+    }
+
+    override fun getDocumentPathsForCategory(categoryId: Long): Flow<List<String>> {
+        return categoryDao.getDocumentPathsForCategory(categoryId)
+    }
+
+    override fun getAllDocumentCategoryMappings(): Flow<List<DocumentCategoryCrossRef>> {
+        return categoryDao.getAllDocumentCategoryMappings()
+    }
+}

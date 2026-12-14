@@ -1835,4 +1835,54 @@
     <string name="mcq_show_all_options">সব অপশন</string>
     <string name="mcq_back_to_explanation">ব্যাখ্যা দেখুন</string>
     <string name="mcq_exam_timer_badge_note">টাইমার (JSON থেকে): %1$s</string>
+
+    <!-- Custom Categories on Home -->
+    <string name="home_category_all">সব</string>
+    <string name="home_category_add">নতুন ক্যাটাগরি</string>
+    <string name="create_category_title">নতুন ক্যাটাগরি</string>
+    <string name="create_category_name_label">ক্যাটাগরির নাম</string>
+    <string name="create_category_placeholder">যেমন: পদার্থবিজ্ঞান, গণিত, BCS</string>
+    <string name="create_category_color_label">রং নির্বাচন করুন</string>
+    <string name="assign_category_title">ক্যাটাগরি নির্ধারণ করুন</string>
+    <string name="assign_category_empty">কোনো ক্যাটাগরি নেই। প্রথমে হোমে ক্যাটাগরি তৈরি করুন।</string>
+    <string name="assign_category_action">ক্যাটাগরি সেট করুন</string>
+    <string name="assign_category_desc">বিষয় বা টপিক অনুযায়ী সাজিয়ে রাখুন</string>
+
+    <!-- Study Timer & Stopwatch Tool -->
+    <string name="tool_study_timer">স্টাডি টাইমার ও স্টপওয়াচ</string>
+    <string name="tool_study_timer_desc">পোমোডোরো ফোকাস সেশন, কাস্টম স্টাডি টাইমার ও স্টপওয়াচ</string>
+    <string name="pomodoro">পোমোডোরো</string>
+    <string name="short_break">ছোট বিরতি</string>
+    <string name="long_break">বড় বিরতি</string>
+    <string name="stopwatch">স্টপওয়াচ</string>
+    <string name="custom_timer">কাস্টম টাইমার</string>
+    <string name="lap">ল্যাপ</string>
+    <string name="start">শুরু</string>
+    <string name="pause">থামুন</string>
+    <string name="timer_alarm_title">স্টাডি সেশন সমাপ্ত!</string>
+    <string name="timer_alarm_body">দারুণ কাজ করেছেন! এবার কিছুক্ষণ বিশ্রাম নিন।</string>
+    <string name="custom_timer_dialog_title">কাস্টম টাইমার সেট করুন</string>
+    <string name="custom_timer_minutes_label">সময়সীমা (মিনিট)</string>
+
+    <!-- Red Pin Highlight Note -->
+    <string name="note_pin_title">সংরক্ষিত নোট</string>
+    <string name="click_to_view_note">নোট দেখতে ট্যাপ করুন</string>
+
+    <!-- AI Study Assistant & TTS -->
+    <string name="ai_study_assistant">এআই স্টাডি অ্যাসিস্ট্যান্ট</string>
+    <string name="ai_study_assistant_desc">সারসংক্ষেপ, সহজ বাংলায় ব্যাখ্যা এবং তাৎক্ষণিক MCQ কুইজ তৈরি</string>
+    <string name="ai_summary_tab">সারসংক্ষেপ</string>
+    <string name="ai_explain_tab">সহজ ভাষায় ব্যাখ্যা</string>
+    <string name="ai_quiz_tab">MCQ তৈরি</string>
+    <string name="ai_thinking">পড়ার বিষয় বিশ্লেষণ করা হচ্ছে…</string>
+    <string name="ai_generating_quiz">MCQ প্রশ্ন তৈরি হচ্ছে…</string>
+    <string name="ai_ask_placeholder">এই পেজ সম্পর্কে যেকোনো প্রশ্ন লিখুন…</string>
+    <string name="ai_ask_send">জিজ্ঞাসা করুন</string>
+    <string name="ai_short_label">AI</string>
+    <string name="tts_read_aloud">অডিও রিডার (TTS)</string>
+    <string name="tts_read_aloud_desc">এই পেজটি শুনে পড়ুন</string>
+    <string name="tts_no_text_found">এই পেজে পড়ার মতো কোনো টেক্সট পাওয়া যায়নি</string>
+    <string name="tts_playing">অডিও পড়া হচ্ছে…</string>
+    <string name="tts_speed">গতি</string>
 </resources>
+

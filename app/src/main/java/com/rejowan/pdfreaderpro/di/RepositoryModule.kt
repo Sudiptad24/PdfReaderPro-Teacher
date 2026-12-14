@@ -32,6 +32,9 @@ val repositoryModule = module {
     single<PreferencesRepository> { PreferencesRepositoryImpl(get()) }
     single<PdfToolsRepository> { PdfToolsRepositoryImpl(androidContext()) }
     single<UpdateRepository> { UpdateRepositoryImpl(get(), get()) }
+    single<com.rejowan.pdfreaderpro.domain.repository.CategoryRepository> {
+        com.rejowan.pdfreaderpro.data.repository.CategoryRepositoryImpl(get())
+    }
     single { ApkDownloadManager(androidContext()) }
     single { McqExamStore(androidContext()) }
     factory { QuizSoundEngine() }

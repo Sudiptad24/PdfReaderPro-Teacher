@@ -24,5 +24,6 @@ val databaseModule = module {
     single { get<PdfDatabase>().bookmarkDao() }
     single { get<PdfDatabase>().annotationDao() }
     single { get<PdfDatabase>().signatureDao() }
+    single { get<PdfDatabase>().categoryDao() }
     single { get<PdfDatabase>().filePreferenceDao() }
 }

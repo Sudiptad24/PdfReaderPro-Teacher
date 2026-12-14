@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Draw
@@ -67,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,6 +97,8 @@ fun MoreOptionsSheet(
     hasHighlights: Boolean,
     onSignClick: () -> Unit,
     onAutoScrollClick: () -> Unit,
+    onReadAloudClick: () -> Unit,
+    onAiStudyClick: () -> Unit,
     onGoToPageClick: () -> Unit,
     onPrintClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -115,6 +120,8 @@ fun MoreOptionsSheet(
             hasHighlights = hasHighlights,
             onSignClick = onSignClick,
             onAutoScrollClick = onAutoScrollClick,
+            onReadAloudClick = onReadAloudClick,
+            onAiStudyClick = onAiStudyClick,
             onGoToPageClick = onGoToPageClick,
             onPrintClick = onPrintClick,
             onShareClick = onShareClick,
@@ -133,6 +140,8 @@ fun MoreOptionsSheet(
             hasHighlights = hasHighlights,
             onSignClick = onSignClick,
             onAutoScrollClick = onAutoScrollClick,
+            onReadAloudClick = onReadAloudClick,
+            onAiStudyClick = onAiStudyClick,
             onGoToPageClick = onGoToPageClick,
             onPrintClick = onPrintClick,
             onShareClick = onShareClick,
@@ -155,6 +164,8 @@ private fun MoreOptionsBottomSheet(
     hasHighlights: Boolean,
     onSignClick: () -> Unit,
     onAutoScrollClick: () -> Unit,
+    onReadAloudClick: () -> Unit,
+    onAiStudyClick: () -> Unit,
     onGoToPageClick: () -> Unit,
     onPrintClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -181,6 +192,8 @@ private fun MoreOptionsBottomSheet(
             hasHighlights = hasHighlights,
             onSignClick = onSignClick,
             onAutoScrollClick = onAutoScrollClick,
+            onReadAloudClick = onReadAloudClick,
+            onAiStudyClick = onAiStudyClick,
             onGoToPageClick = onGoToPageClick,
             onPrintClick = onPrintClick,
             onShareClick = onShareClick,
@@ -203,6 +216,8 @@ private fun MoreOptionsSideSheet(
     hasHighlights: Boolean,
     onSignClick: () -> Unit,
     onAutoScrollClick: () -> Unit,
+    onReadAloudClick: () -> Unit,
+    onAiStudyClick: () -> Unit,
     onGoToPageClick: () -> Unit,
     onPrintClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -268,6 +283,8 @@ private fun MoreOptionsSideSheet(
                     hasHighlights = hasHighlights,
                     onSignClick = onSignClick,
                     onAutoScrollClick = onAutoScrollClick,
+                    onReadAloudClick = onReadAloudClick,
+                    onAiStudyClick = onAiStudyClick,
                     onGoToPageClick = onGoToPageClick,
                     onPrintClick = onPrintClick,
                     onShareClick = onShareClick,
@@ -298,6 +315,8 @@ private fun MoreOptionsSheetContent(
     hasHighlights: Boolean,
     onSignClick: () -> Unit,
     onAutoScrollClick: () -> Unit,
+    onReadAloudClick: () -> Unit,
+    onAiStudyClick: () -> Unit,
     onGoToPageClick: () -> Unit,
     onPrintClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -323,6 +342,21 @@ private fun MoreOptionsSheetContent(
         Spacer(modifier = Modifier.height(6.dp))
 
         OptionItem(
+            icon = Icons.Rounded.AutoAwesome,
+            title = stringResource(R.string.ai_study_assistant),
+            subtitle = stringResource(R.string.ai_study_assistant_desc),
+            accentColor = AccentPurple,
+            onClick = {
+                onDismiss()
+                onAiStudyClick()
+            },
+            animationDelay = 0,
+            modifier = Modifier.testTag("more_options_ai_study")
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        OptionItem(
             icon = Icons.Rounded.Bookmark,
             title = stringResource(R.string.bookmarks),
             subtitle = stringResource(R.string.view_manage_bookmarks),
@@ -331,7 +365,7 @@ private fun MoreOptionsSheetContent(
                 onDismiss()
                 onBookmarksClick()
             },
-            animationDelay = 0
+            animationDelay = 15
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -409,6 +443,20 @@ private fun MoreOptionsSheetContent(
                 onAutoScrollClick()
             },
             animationDelay = 50
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        OptionItem(
+            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+            title = stringResource(R.string.tts_read_aloud),
+            subtitle = stringResource(R.string.tts_read_aloud_desc),
+            accentColor = AccentTeal,
+            onClick = {
+                onDismiss()
+                onReadAloudClick()
+            },
+            animationDelay = 75
         )
 
         Spacer(modifier = Modifier.height(6.dp))

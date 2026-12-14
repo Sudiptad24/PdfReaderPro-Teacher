@@ -14,6 +14,9 @@ import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
 import com.rejowan.pdfreaderpro.domain.repository.RecentRepository
 import com.rejowan.pdfreaderpro.util.FileOperations
 import java.io.File
+import com.rejowan.pdfreaderpro.data.local.database.entity.CategoryEntity
+import com.rejowan.pdfreaderpro.data.local.database.entity.DocumentCategoryCrossRef
+import com.rejowan.pdfreaderpro.domain.repository.CategoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -29,7 +32,8 @@ class HomeViewModel(
     private val pdfFileRepository: PdfFileRepository,
     private val recentRepository: RecentRepository,
     private val favoriteRepository: FavoriteRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val categoryRepository: CategoryRepository
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(true)
@@ -60,18 +64,45 @@ class HomeViewModel(
     private val _selectedPaths = MutableStateFlow<Set<String>>(emptySet())
     val selectedPaths: StateFlow<Set<String>> = _selectedPaths.asStateFlow()
 
+    val categories: StateFlow<List<CategoryEntity>> = categoryRepository.getAllCategories()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private val _selectedCategoryId = MutableStateFlow<Long?>(null)
+    val selectedCategoryId: StateFlow<Long?> = _selectedCategoryId.asStateFlow()
+
+    val documentCategoryMappings: StateFlow<List<DocumentCategoryCrossRef>> = categoryRepository.getAllDocumentCategoryMappings()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val categoryFilteredPaths: StateFlow<Set<String>?> = combine(
+        _selectedCategoryId,
+        categoryRepository.getAllDocumentCategoryMappings()
+    ) { catId, mappings ->
+        if (catId == null) null
+        else mappings.filter { it.categoryId == catId }.map { it.documentPath }.toSet()
+    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
     val allFiles: StateFlow<List<PdfFile>> = combine(
         pdfFileRepository.getAllPdfFiles(),
-        _sortOption
-    ) { files, sort ->
-        sortFiles(files, sort)
+        _sortOption,
+        categoryFilteredPaths
+    ) { files, sort, paths ->
+        val list = if (paths == null) files else files.filter { it.path in paths }
+        sortFiles(list, sort)
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val recentFiles: StateFlow<List<RecentFile>> = recentRepository.getRecentFiles()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val recentFiles: StateFlow<List<RecentFile>> = combine(
+        recentRepository.getRecentFiles(),
+        categoryFilteredPaths
+    ) { recents, paths ->
+        if (paths == null) recents else recents.filter { it.path in paths }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val favoriteFiles: StateFlow<List<PdfFile>> = favoriteRepository.getFavorites()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val favoriteFiles: StateFlow<List<PdfFile>> = combine(
+        favoriteRepository.getFavorites(),
+        categoryFilteredPaths
+    ) { favs, paths ->
+        if (paths == null) favs else favs.filter { it.path in paths }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val folders: StateFlow<List<PdfFolder>> = combine(
         pdfFileRepository.getPdfFolders(),
@@ -334,6 +365,39 @@ class HomeViewModel(
             SortOption.DATE_ASC -> files.sortedBy { it.dateModified }
             SortOption.SIZE_DESC -> files.sortedByDescending { it.size }
             SortOption.SIZE_ASC -> files.sortedBy { it.size }
+        }
+    }
+
+    fun selectCategory(categoryId: Long?) {
+        _selectedCategoryId.value = categoryId
+    }
+
+    fun createCategory(name: String, colorHex: Long) {
+        viewModelScope.launch {
+            val id = categoryRepository.createCategory(name.trim(), colorHex)
+            _selectedCategoryId.value = id
+        }
+    }
+
+    fun deleteCategory(categoryId: Long) {
+        viewModelScope.launch {
+            if (_selectedCategoryId.value == categoryId) {
+                _selectedCategoryId.value = null
+            }
+            categoryRepository.deleteCategory(categoryId)
+        }
+    }
+
+    suspend fun getCategoryIdsForDocument(documentPath: String): List<Long> {
+        return categoryRepository.getCategoryIdsForDocument(documentPath).first()
+    }
+
+    fun setDocumentCategories(documentPath: String, categoryIds: Set<Long>) {
+        viewModelScope.launch {
+            categoryRepository.clearDocumentCategories(documentPath)
+            categoryIds.forEach { catId ->
+                categoryRepository.assignDocumentToCategory(documentPath, catId)
+            }
         }
     }
 
