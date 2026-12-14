@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab_categories">Categories</string>
+    <string name="category_create">New category</string>
+    <string name="category_rename">Rename category</string>
+    <string name="category_delete">Delete category</string>
+    <string name="category_delete_message">Delete \"%1$s\"? Your PDF files will not be deleted.</string>
+    <string name="category_name_label">Category name</string>
+    <string name="category_empty_title">No categories yet</string>
+    <string name="category_empty_desc">Create your own categories like Physics, Notes or Exams and organise your PDFs.</string>
+    <string name="category_pdf_count">%1$d PDFs</string>
+    <string name="category_add_pdfs">Add PDFs</string>
+    <string name="category_detail_empty">No PDFs in this category yet</string>
+    <string name="category_remove_pdf">Remove from category</string>
+    <string name="category_search_hint">Search PDFs</string>
+    <string name="category_done_count">Done (%1$d)</string>
+</resources>

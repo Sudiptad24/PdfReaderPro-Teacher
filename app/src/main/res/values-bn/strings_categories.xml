@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab_categories">ক্যাটাগরি</string>
+    <string name="category_create">নতুন ক্যাটাগরি</string>
+    <string name="category_rename">ক্যাটাগরির নাম বদলান</string>
+    <string name="category_delete">ক্যাটাগরি মুছুন</string>
+    <string name="category_delete_message">\"%1$s\" মুছবেন? আপনার PDF ফাইলগুলো মুছবে না।</string>
+    <string name="category_name_label">ক্যাটাগরির নাম</string>
+    <string name="category_empty_title">এখনো কোনো ক্যাটাগরি নেই</string>
+    <string name="category_empty_desc">পদার্থবিজ্ঞান, নোটস বা পরীক্ষার মতো নিজের নামে ক্যাটাগরি বানিয়ে PDF সাজিয়ে রাখুন।</string>
+    <string name="category_pdf_count">%1$d টি PDF</string>
+    <string name="category_add_pdfs">PDF যোগ করুন</string>
+    <string name="category_detail_empty">এই ক্যাটাগরিতে এখনো কোনো PDF নেই</string>
+    <string name="category_remove_pdf">ক্যাটাগরি থেকে সরান</string>
+    <string name="category_search_hint">PDF খুঁজুন</string>
+    <string name="category_done_count">সম্পন্ন (%1$d)</string>
+</resources>

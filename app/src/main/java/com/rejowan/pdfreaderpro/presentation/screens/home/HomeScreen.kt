@@ -91,6 +91,7 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToReader
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSearch
 import com.rejowan.pdfreaderpro.presentation.screens.folders.FoldersScreen
 import com.rejowan.pdfreaderpro.presentation.screens.home.tabs.FavoritesTab
+import com.rejowan.pdfreaderpro.presentation.screens.home.tabs.CategoriesTab
 import com.rejowan.pdfreaderpro.presentation.screens.home.tabs.FilesTab
 import com.rejowan.pdfreaderpro.presentation.screens.home.tabs.RecentTab
 import com.rejowan.pdfreaderpro.presentation.screens.settings.SettingsScreenContent
@@ -122,7 +123,8 @@ enum class BottomNavItem(
 enum class HomeSubTab(@StringRes val titleRes: Int) {
     RECENT(R.string.home_tab_recent),
     FAVORITES(R.string.home_tab_favorites),
-    ALL(R.string.home_tab_all_files)
+    ALL(R.string.home_tab_all_files),
+    CATEGORIES(R.string.home_tab_categories)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -433,6 +435,15 @@ fun HomeScreen(
                                                 viewModel.enterSelectionMode(pdf.path)
                                             }
                                         }
+                                    )
+
+                                    HomeSubTab.CATEGORIES -> CategoriesTab(
+                                        allFiles = allFiles,
+                                        hasPermission = hasPermission,
+                                        onFileClick = { pdf ->
+                                            navController.navigateToReader(pdf.path)
+                                        },
+                                        onGrantPermissionClick = openPermissionSettings
                                     )
 
                                     HomeSubTab.ALL -> FilesTab(
