@@ -2019,4 +2019,6 @@
     <string name="tts_no_text_found">No readable text found on this page</string>
     <string name="tts_playing">Reading aloud…</string>
     <string name="tts_speed">Speed</string>
+    <string name="listen_note">Listen to note</string>
+    <string name="tool_category_study">Study</string>
 </resources>

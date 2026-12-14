@@ -1884,5 +1884,7 @@
     <string name="tts_no_text_found">এই পেজে পড়ার মতো কোনো টেক্সট পাওয়া যায়নি</string>
     <string name="tts_playing">অডিও পড়া হচ্ছে…</string>
     <string name="tts_speed">গতি</string>
+    <string name="listen_note">নোট শুনুন</string>
+    <string name="tool_category_study">স্টাডি</string>
 </resources>
 

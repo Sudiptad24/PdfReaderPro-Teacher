@@ -1417,6 +1417,7 @@ fun ReaderScreen(
         isVisible = state.isTopBarMenuVisible,
         isFavorite = state.isFavorite,
         onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) },
+        onAiStudyClick = openAiStudy,
         onLockScreenClick = { viewModel.onAction(ReaderAction.LockScreen) },
         onInfoClick = { viewModel.onAction(ReaderAction.ShowInfoDialog) },
         onShareClick = { viewModel.onAction(ReaderAction.ShareDocument) },
