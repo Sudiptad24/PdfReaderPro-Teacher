@@ -55,7 +55,7 @@ splashscreen = "1.2.0"
 webkit = "1.17.1"
 
 # iText PDF
-itext = "9.8.0"
+itext = "9.8.1"
 bouncycastle = "1.86"
 
 # Firebase
