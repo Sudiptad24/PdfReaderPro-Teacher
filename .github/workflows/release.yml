@@ -94,6 +94,19 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Ensure google-services.json exists
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              echo "::warning::app/google-services.json missing in repo; generating placeholder config for CI build."
+              python3 -c 'import json; json.dump({"project_info":{"project_number":"000000000000","project_id":"placeholder-project-id","storage_bucket":"placeholder-project-id.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000","android_client_info":{"package_name":"com.rejowan.pdfreaderpro"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyPlaceholderKeyForCIBuildOnly00000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}, open("app/google-services.json", "w"), indent=2)'
+            fi
+          fi
+
       - name: Run Unit Tests
         run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --no-daemon
 
@@ -115,6 +128,19 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: gradle
+
+      - name: Ensure google-services.json exists
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              echo "::warning::app/google-services.json missing in repo; generating placeholder config for CI build."
+              python3 -c 'import json; json.dump({"project_info":{"project_number":"000000000000","project_id":"placeholder-project-id","storage_bucket":"placeholder-project-id.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000","android_client_info":{"package_name":"com.rejowan.pdfreaderpro"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyPlaceholderKeyForCIBuildOnly00000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}, open("app/google-services.json", "w"), indent=2)'
+            fi
+          fi
 
       - name: Run Lint
         run: chmod +x gradlew && ./gradlew :app:lintRelease --no-daemon
@@ -140,6 +166,19 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: gradle
+
+      - name: Ensure google-services.json exists
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              echo "::warning::app/google-services.json missing in repo; generating placeholder config for CI build."
+              python3 -c 'import json; json.dump({"project_info":{"project_number":"000000000000","project_id":"placeholder-project-id","storage_bucket":"placeholder-project-id.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000","android_client_info":{"package_name":"com.rejowan.pdfreaderpro"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyPlaceholderKeyForCIBuildOnly00000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}, open("app/google-services.json", "w"), indent=2)'
+            fi
+          fi
 
       - name: Decode Keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/release.keystore
