@@ -1,6 +1,10 @@
 package com.rejowan.pdfreaderpro.presentation.screens.home.tabs
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,29 +28,27 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,8 +58,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rejowan.pdfreaderpro.R
@@ -66,9 +70,13 @@ import com.rejowan.pdfreaderpro.data.local.CATEGORY_COLOR_COUNT
 import com.rejowan.pdfreaderpro.data.local.PdfCategory
 import com.rejowan.pdfreaderpro.data.local.PdfCategoryStore
 import com.rejowan.pdfreaderpro.domain.model.PdfFile
-import com.rejowan.pdfreaderpro.presentation.components.PermissionRequiredState
+import com.rejowan.pdfreaderpro.presentation.screens.home.components.CategoryPdfPickerSheet
+import com.rejowan.pdfreaderpro.util.FileOperations
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+import java.io.File
 
 private val CategoryPalette = listOf(
     Color(0xFF7E57C2),
@@ -86,8 +94,7 @@ private fun categoryColor(index: Int): Color =
 
 /**
  * Home tab where the user creates their own named categories (e.g. "Physics", "Exam notes")
- * and files PDFs into them. Everything is self-contained: it reads and writes through
- * [PdfCategoryStore], so the Home screen only supplies the list of device PDFs.
+ * and files PDFs into them via scanned library search OR browsing phone storage directly.
  */
 @Composable
 fun CategoriesTab(
@@ -95,9 +102,11 @@ fun CategoriesTab(
     hasPermission: Boolean,
     onFileClick: (PdfFile) -> Unit,
     onGrantPermissionClick: () -> Unit,
+    onRegisterPickedPath: suspend (String) -> PdfFile? = { null },
     modifier: Modifier = Modifier,
     store: PdfCategoryStore = koinInject()
 ) {
+    val context = LocalContext.current
     val categories by store.categories.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
@@ -109,24 +118,48 @@ fun CategoriesTab(
 
     val open = categories.firstOrNull { it.id == openId }
 
+    val browseLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        val currentOpen = open ?: return@rememberLauncherForActivityResult
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val resolvedPaths = mutableListOf<String>()
+            uris.forEach { uri ->
+                val resolved = withContext(Dispatchers.IO) {
+                    FileOperations.resolveUriToPath(context, uri)
+                }
+                if (resolved != null) {
+                    onRegisterPickedPath(resolved)
+                    resolvedPaths.add(resolved)
+                }
+            }
+            if (resolvedPaths.isNotEmpty()) {
+                val merged = (currentOpen.paths + resolvedPaths).distinct()
+                store.setPaths(currentOpen.id, merged)
+            }
+        }
+    }
+
     BackHandler(enabled = open != null) { openId = null }
 
     Box(modifier = modifier.fillMaxSize()) {
-        when {
-            !hasPermission -> PermissionRequiredState(onGrantClick = onGrantPermissionClick)
-
-            open != null -> CategoryDetail(
+        if (open != null) {
+            CategoryDetail(
                 category = open,
                 allFiles = allFiles,
                 onBack = { openId = null },
                 onAddPdfs = { showPicker = true },
+                onBrowsePhone = { browseLauncher.launch(arrayOf("application/pdf")) },
                 onFileClick = onFileClick,
                 onRemoveFile = { path -> scope.launch { store.removePath(open.id, path) } }
             )
-
-            else -> CategoryList(
+        } else {
+            CategoryList(
                 categories = categories,
                 allFiles = allFiles,
+                hasPermission = hasPermission,
+                onGrantPermissionClick = onGrantPermissionClick,
                 onCreate = { showCreate = true },
                 onOpen = { openId = it.id },
                 onRename = { renameTarget = it },
@@ -142,7 +175,12 @@ fun CategoriesTab(
             confirmLabel = stringResource(R.string.save),
             onConfirm = { name ->
                 showCreate = false
-                scope.launch { store.create(name) }
+                scope.launch {
+                    val created = store.create(name)
+                    if (created != null && created.name.isNotBlank()) {
+                        openId = created.id
+                    }
+                }
             },
             onDismiss = { showCreate = false }
         )
@@ -182,9 +220,11 @@ fun CategoriesTab(
     }
 
     if (showPicker && open != null) {
-        PdfPickerSheet(
+        CategoryPdfPickerSheet(
+            categoryName = open.name,
             allFiles = allFiles,
             initiallySelected = open.paths,
+            onRegisterPickedPath = onRegisterPickedPath,
             onConfirm = { chosen ->
                 showPicker = false
                 scope.launch { store.setPaths(open.id, chosen) }
@@ -198,6 +238,8 @@ fun CategoriesTab(
 private fun CategoryList(
     categories: List<PdfCategory>,
     allFiles: List<PdfFile>,
+    hasPermission: Boolean,
+    onGrantPermissionClick: () -> Unit,
     onCreate: () -> Unit,
     onOpen: (PdfCategory) -> Unit,
     onRename: (PdfCategory) -> Unit,
@@ -210,6 +252,38 @@ private fun CategoryList(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (!hasPermission && allFiles.isEmpty()) {
+            item(key = "permission_banner") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Storage,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = stringResource(R.string.category_picker_empty_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onGrantPermissionClick) {
+                            Text(stringResource(R.string.grant_permission))
+                        }
+                    }
+                }
+            }
+        }
+
         item(key = "create") {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -218,6 +292,7 @@ private fun CategoryList(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .clickable(onClick = onCreate)
+                    .testTag("category_create_card")
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -272,13 +347,13 @@ private fun CategoryList(
                         text = stringResource(R.string.category_empty_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        textAlign = TextAlign.Center
                     )
                 }
             }
         } else {
             items(items = categories, key = { it.id }) { category ->
-                val count = category.paths.count { it in existingPaths }
+                val count = category.paths.count { it in existingPaths || File(it).exists() }
                 CategoryCard(
                     category = category,
                     count = count,
@@ -377,12 +452,28 @@ private fun CategoryDetail(
     allFiles: List<PdfFile>,
     onBack: () -> Unit,
     onAddPdfs: () -> Unit,
+    onBrowsePhone: () -> Unit,
     onFileClick: (PdfFile) -> Unit,
     onRemoveFile: (String) -> Unit
 ) {
     val color = categoryColor(category.colorIndex)
     val filesByPath = remember(allFiles) { allFiles.associateBy { it.path } }
-    val files = remember(category.paths, filesByPath) { category.paths.mapNotNull { filesByPath[it] } }
+    val files = remember(category.paths, filesByPath) {
+        category.paths.mapNotNull { path ->
+            filesByPath[path] ?: File(path).takeIf { it.exists() }?.let { file ->
+                PdfFile(
+                    id = path.hashCode().toLong(),
+                    name = file.name,
+                    path = file.absolutePath,
+                    uri = Uri.fromFile(file),
+                    size = file.length(),
+                    dateModified = file.lastModified(),
+                    dateAdded = file.lastModified(),
+                    parentFolder = file.parent.orEmpty()
+                )
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -443,10 +534,31 @@ private fun CategoryDetail(
                 Text(
                     text = stringResource(R.string.category_detail_empty),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onAddPdfs) { Text(stringResource(R.string.category_add_pdfs)) }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = onAddPdfs,
+                        modifier = Modifier.testTag("category_detail_add_pdfs_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.category_add_pdfs))
+                    }
+                    OutlinedButton(
+                        onClick = onBrowsePhone,
+                        modifier = Modifier.testTag("category_detail_browse_phone_button")
+                    ) {
+                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.category_browse_phone))
+                    }
+                }
             }
         } else {
             LazyColumn(
@@ -508,98 +620,6 @@ private fun CategoryDetail(
                     }
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PdfPickerSheet(
-    allFiles: List<PdfFile>,
-    initiallySelected: List<String>,
-    onConfirm: (List<String>) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val selected = remember { mutableStateListOf<String>().apply { addAll(initiallySelected) } }
-    var query by remember { mutableStateOf("") }
-
-    val visible = remember(allFiles, query) {
-        val q = query.trim()
-        allFiles
-            .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
-            .sortedBy { it.name.lowercase() }
-    }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text(
-                text = stringResource(R.string.category_add_pdfs),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.category_search_hint)) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-            ) {
-                items(items = visible, key = { it.path }) { file ->
-                    val checked = file.path in selected
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                if (checked) selected.remove(file.path) else selected.add(file.path)
-                            }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { isChecked ->
-                                if (isChecked) {
-                                    if (file.path !in selected) selected.add(file.path)
-                                } else {
-                                    selected.remove(file.path)
-                                }
-                            }
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = file.displayName,
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = file.folderName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { onConfirm(selected.toList()) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.category_done_count, selected.size))
-            }
-            Spacer(Modifier.height(20.dp))
         }
     }
 }

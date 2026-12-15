@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.rejowan.pdfreaderpro.domain.model.PdfFile
 import com.rejowan.pdfreaderpro.domain.model.ViewMode
+import com.rejowan.pdfreaderpro.presentation.components.EmptyCategoryFilesState
 import com.rejowan.pdfreaderpro.presentation.components.EmptyFilesState
 import com.rejowan.pdfreaderpro.presentation.components.LoadingState
 import com.rejowan.pdfreaderpro.presentation.components.PdfGridItem
@@ -37,7 +38,10 @@ fun FilesTab(
     isSelectionMode: Boolean = false,
     selectedPaths: Set<String> = emptySet(),
     onSelectionToggle: (PdfFile) -> Unit = {},
-    onLongClick: (PdfFile) -> Unit = onFileOptionsClick
+    onLongClick: (PdfFile) -> Unit = onFileOptionsClick,
+    selectedCategoryName: String? = null,
+    onAddPdfsToCategory: (() -> Unit)? = null,
+    onBrowsePhoneForCategory: (() -> Unit)? = null
 ) {
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -45,11 +49,18 @@ fun FilesTab(
         modifier = modifier.fillMaxSize()
     ) {
         when {
-            !hasPermission -> {
+            !hasPermission && selectedCategoryName == null -> {
                 PermissionRequiredState(onGrantClick = onGrantPermissionClick)
             }
-            isLoading && files.isEmpty() -> {
+            isLoading && files.isEmpty() && selectedCategoryName == null -> {
                 LoadingState()
+            }
+            files.isEmpty() && selectedCategoryName != null && onAddPdfsToCategory != null && onBrowsePhoneForCategory != null -> {
+                EmptyCategoryFilesState(
+                    categoryName = selectedCategoryName,
+                    onPickFromLibrary = onAddPdfsToCategory,
+                    onBrowsePhone = onBrowsePhoneForCategory
+                )
             }
             files.isEmpty() -> {
                 EmptyFilesState(onScanClick = onRefresh)

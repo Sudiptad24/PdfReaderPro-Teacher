@@ -99,6 +99,8 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToRemovePagesToo
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToWatermarkTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToPageNumbersTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToPdfToImageTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqExamTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.PageJumpSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.PageScrubber
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.PasswordDialog
@@ -182,18 +184,13 @@ fun ReaderScreen(
     val aiStudyViewModel: AiStudyViewModel = koinViewModel()
     var showAiStudySheet by remember { mutableStateOf(false) }
     val openAiStudy: () -> Unit = {
-        coroutineScope.launch {
-            val extracted = viewModel.extractStudyContextText()
-            if (extracted.isBlank()) {
-                snackbarHostState.showSnackbar(context.getString(R.string.tts_no_text_found))
-            } else {
-                aiStudyViewModel.prepareContext(
-                    pageLabel = context.getString(R.string.page_current, state.currentPage + 1),
-                    extractedText = extracted
-                )
-                showAiStudySheet = true
-            }
-        }
+        aiStudyViewModel.prepareDocument(
+            documentTitle = state.documentTitle?.takeIf { it.isNotBlank() } ?: viewModel.getDocumentFileName() ?: "Document",
+            initialPage0 = state.currentPage,
+            totalPages = state.totalPages.coerceAtLeast(1),
+            extractor = { targetPage0 -> viewModel.extractTextForAiPage(pageIndex0 = targetPage0, pageWindow = 1) }
+        )
+        showAiStudySheet = true
     }
     val ttsManager = remember(context) { PdfTtsManager(context) }
     val ttsState by ttsManager.state.collectAsState()
@@ -994,6 +991,12 @@ fun ReaderScreen(
                 }
 
                 // Floating TTS Audio Reader Player Bar
+                val classControlsShowing = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode
+                val ttsBottomPadding = when {
+                    classControlsShowing -> 88.dp
+                    state.isToolbarVisible && !state.isFullScreen -> 96.dp
+                    else -> 20.dp
+                }
                 TtsAudioPlayerBar(
                     state = ttsState,
                     onTogglePlayPause = { ttsManager.togglePlayPause() },
@@ -1002,9 +1005,7 @@ fun ReaderScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(
-                            bottom = if (state.isToolbarVisible && !state.isFullScreen) 92.dp else 18.dp
-                        )
+                        .padding(bottom = ttsBottomPadding)
                 )
             }
         }
@@ -1465,6 +1466,12 @@ fun ReaderScreen(
                     rawText = textToSpeak,
                     label = context.getString(R.string.ai_study_assistant)
                 )
+            },
+            onOpenInExamTool = { examId ->
+                navController.navigateToMcqExamTool(examId)
+            },
+            onOpenInCreatorTool = { examId ->
+                navController.navigateToMcqCreatorTool(examId)
             },
             onDismiss = { showAiStudySheet = false }
         )

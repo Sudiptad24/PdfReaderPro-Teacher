@@ -12,6 +12,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -33,9 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +65,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -71,6 +81,7 @@ import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.StickyNote
 import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 private val PinRedLight = Color(0xFFFF8A80)
 private val PinRed = Color(0xFFE53935)
@@ -132,7 +143,6 @@ fun RedPushPin(
             )
         }
 
-        // Soft layered drop shadow.
         for (i in 3 downTo 1) {
             drawCircle(
                 color = Color.Black.copy(alpha = 0.07f),
@@ -141,7 +151,6 @@ fun RedPushPin(
             )
         }
 
-        // Dark base ring, glossy head, highlight and white rim.
         drawCircle(color = PinRedRim, radius = r, center = c)
         drawCircle(
             brush = Brush.radialGradient(
@@ -167,8 +176,8 @@ fun RedPushPin(
 }
 
 /**
- * Clean white ruled paper held by a red pin. The sheet swings in from the pin with a gentle
- * spring, then the text is typed out. Tap the paper to reveal all text instantly.
+ * Clean white ruled paper held by a red pin. Supports two-finger pan & pinch zoom
+ * (plus 1-finger header drag) so teachers can reposition it over any part of the screen.
  */
 @Composable
 fun ModernStickyNotePaperDialog(
@@ -184,6 +193,11 @@ fun ModernStickyNotePaperDialog(
     val fullText = note.text.trim()
     var displayedChars by remember(note.id, note.text) { mutableIntStateOf(0) }
 
+    var panX by remember(note.id) { mutableFloatStateOf(0f) }
+    var panY by remember(note.id) { mutableFloatStateOf(0f) }
+    var userScale by remember(note.id) { mutableFloatStateOf(1f) }
+    val isMoved = abs(panX) > 4f || abs(panY) > 4f || abs(userScale - 1f) > 0.04f
+
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         enter.animateTo(
@@ -193,10 +207,10 @@ fun ModernStickyNotePaperDialog(
     }
     LaunchedEffect(note.id, note.text) {
         displayedChars = 0
-        delay(280L)
+        delay(240L)
         for (i in 1..fullText.length) {
             displayedChars = i
-            delay(14L)
+            delay(12L)
         }
     }
 
@@ -213,7 +227,7 @@ fun ModernStickyNotePaperDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    drawRect(Color.Black.copy(alpha = 0.38f * enter.value.coerceIn(0f, 1f)))
+                    drawRect(Color.Black.copy(alpha = 0.34f * enter.value.coerceIn(0f, 1f)))
                 }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .clickable(
@@ -230,11 +244,29 @@ fun ModernStickyNotePaperDialog(
                     .widthIn(max = 520.dp)
                     .graphicsLayer {
                         val t = enter.value
-                        val s = 0.86f + 0.14f * t
+                        val s = (0.86f + 0.14f * t) * userScale
                         scaleX = s
                         scaleY = s
+                        translationX = panX
+                        translationY = panY
                         alpha = t.coerceIn(0f, 1f)
                         rotationZ = -4f + 3.4f * t
+                    }
+                    .pointerInput(note.id) {
+                        awaitEachGesture {
+                            do {
+                                val event = awaitPointerEvent()
+                                val pressedCount = event.changes.count { it.pressed }
+                                if (pressedCount >= 2) {
+                                    val pan = event.calculatePan()
+                                    val zoom = event.calculateZoom()
+                                    panX = (panX + pan.x).coerceIn(-650f, 650f)
+                                    panY = (panY + pan.y).coerceIn(-650f, 650f)
+                                    userScale = (userScale * zoom).coerceIn(0.75f, 1.65f)
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -244,21 +276,27 @@ fun ModernStickyNotePaperDialog(
                     .testTag("sticky_note_paper_card")
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFFFFFCF5),
                     shadowElevation = 18.dp,
-                    border = BorderStroke(1.dp, Color(0xFFE6E9EE)),
+                    border = BorderStroke(1.2.dp, Color(0xFFE7DEC8)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 18.dp)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Room for the pin that holds the sheet.
                         Spacer(modifier = Modifier.height(26.dp))
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .pointerInput(note.id) {
+                                    detectDragGestures { change, dragAmount ->
+                                        change.consume()
+                                        panX = (panX + dragAmount.x).coerceIn(-650f, 650f)
+                                        panY = (panY + dragAmount.y).coerceIn(-650f, 650f)
+                                    }
+                                }
                                 .padding(start = 18.dp, end = 8.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -293,14 +331,32 @@ fun ModernStickyNotePaperDialog(
                                 modifier = Modifier.weight(1f)
                             )
 
+                            if (isMoved) {
+                                IconButton(
+                                    onClick = {
+                                        panX = 0f
+                                        panY = 0f
+                                        userScale = 1f
+                                    },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = stringResource(R.string.reset),
+                                        tint = Color(0xFF607D8B),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
                             IconButton(
                                 onClick = { tts.speak(fullText) },
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.VolumeUp,
+                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                                     contentDescription = stringResource(R.string.listen_note),
-                                    tint = Color(0xFF37474F),
+                                    tint = Color(0xFF0284C7),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -336,9 +392,8 @@ fun ModernStickyNotePaperDialog(
                             }
                         }
 
-                        HorizontalDivider(color = Color(0xFFECEFF1), thickness = 1.dp)
+                        HorizontalDivider(color = Color(0xFFEDE6D6), thickness = 1.dp)
 
-                        // Ruled paper body with a soft red margin line.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -383,11 +438,40 @@ fun ModernStickyNotePaperDialog(
                                 )
                             }
                         }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenWith,
+                                contentDescription = null,
+                                tint = Color(0xFF9CA3AF),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = stringResource(R.string.note_two_finger_move_hint),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                color = Color(0xFF9CA3AF)
+                            )
+                        }
                     }
                 }
 
                 RedPushPin(
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .pointerInput(note.id) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                panX = (panX + dragAmount.x).coerceIn(-650f, 650f)
+                                panY = (panY + dragAmount.y).coerceIn(-650f, 650f)
+                            }
+                        },
                     pinSize = 46.dp,
                     animateIn = true
                 )

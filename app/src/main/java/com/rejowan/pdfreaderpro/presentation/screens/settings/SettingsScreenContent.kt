@@ -82,6 +82,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.ZoomIn
@@ -130,7 +131,9 @@ import com.rejowan.pdfreaderpro.domain.model.ScreenOrientation
 import com.rejowan.pdfreaderpro.domain.model.ScrollMode
 import com.rejowan.pdfreaderpro.domain.model.ThemeMode
 import com.rejowan.pdfreaderpro.domain.model.UpdateCheckInterval
+import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.domain.model.UpdateState
+import com.rejowan.pdfreaderpro.presentation.components.AiApiConfigSheet
 import com.rejowan.pdfreaderpro.presentation.components.DownloadProgressSheet
 import com.rejowan.pdfreaderpro.presentation.components.UpdateAvailableSheet
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
@@ -165,6 +168,7 @@ fun SettingsScreenContent(
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val preferences by viewModel.preferences.collectAsState()
+    val aiConfig by viewModel.aiConfig.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val downloadState by viewModel.downloadState.collectAsState()
     val hasPendingApk by viewModel.hasPendingApk.collectAsState()
@@ -220,6 +224,7 @@ fun SettingsScreenContent(
     var showCreatorSheet by remember { mutableStateOf(false) }
     var showAppLicenseSheet by remember { mutableStateOf(false) }
     var showUpdateIntervalSheet by remember { mutableStateOf(false) }
+    var showAiApiSheet by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -420,6 +425,33 @@ fun SettingsScreenContent(
             checked = preferences.readerKeepScreenOn,
             onCheckedChange = { viewModel.setReaderKeepScreenOn(it) },
             animationDelay = 450
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // AI Study & API Section
+        SectionLabel(text = stringResource(R.string.ai_settings_section), delay = 475)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        val aiSubtitle = when (aiConfig.provider) {
+            AiProvider.BUILTIN -> stringResource(R.string.ai_provider_builtin)
+            AiProvider.GEMINI -> {
+                val status = if (aiConfig.geminiApiKey.isNotBlank()) "✓" else "Key needed"
+                "${stringResource(R.string.ai_provider_gemini)} • ${aiConfig.geminiModel} ($status)"
+            }
+            AiProvider.CUSTOM -> {
+                val status = if (aiConfig.customApiKey.isNotBlank() && aiConfig.customBaseUrl.isNotBlank()) "✓" else "Setup needed"
+                "${stringResource(R.string.ai_provider_custom)} • ${aiConfig.customModel} ($status)"
+            }
+        }
+
+        SettingsOptionItem(
+            icon = Icons.Rounded.AutoAwesome,
+            title = stringResource(R.string.ai_api_settings_title),
+            subtitle = aiSubtitle,
+            accentColor = AccentPurple,
+            onClick = { showAiApiSheet = true },
+            animationDelay = 485
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -855,6 +887,23 @@ fun SettingsScreenContent(
                     context.startActivitySafely(intent)
                 }
             }
+        )
+    }
+
+    if (showAiApiSheet) {
+        AiApiConfigSheet(
+            currentConfig = aiConfig,
+            onSave = { provider, geminiKey, geminiModel, customBaseUrl, customKey, customModel ->
+                viewModel.saveAiConfig(
+                    provider = provider,
+                    geminiApiKey = geminiKey,
+                    geminiModel = geminiModel,
+                    customBaseUrl = customBaseUrl,
+                    customApiKey = customKey,
+                    customModel = customModel
+                )
+            },
+            onDismiss = { showAiApiSheet = false }
         )
     }
 }

@@ -2649,20 +2649,52 @@ class ReaderViewModel(
     }
 
     suspend fun extractCurrentPageText(): String {
-        return com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractPageText(
+        val currentIdx = _state.value.currentPage
+        val fromFile = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractPageText(
             pdfPath = pdfPath,
-            pageIndex = _state.value.currentPage,
+            pageIndex = currentIdx,
             password = documentPassword
         )
+        if (fromFile.isNotBlank()) return fromFile
+        return pdfViewer?.extractPageTextFromEngine(currentIdx + 1).orEmpty()
     }
 
-    suspend fun extractStudyContextText(maxPages: Int = 3): String {
-        return com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractContextText(
-            pdfPath = pdfPath,
-            centerPageIndex = _state.value.currentPage,
-            maxPages = maxPages,
-            password = documentPassword
-        )
+    suspend fun extractStudyContextText(maxPages: Int = 1): String {
+        return extractTextForAiPage(pageIndex0 = _state.value.currentPage, pageWindow = maxPages)
+    }
+
+    suspend fun extractTextForAiPage(pageIndex0: Int, pageWindow: Int = 1): String {
+        val safePage0 = pageIndex0.coerceAtLeast(0)
+        val fromFile = if (pageWindow <= 1) {
+            com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractPageText(
+                pdfPath = pdfPath,
+                pageIndex = safePage0,
+                password = documentPassword
+            )
+        } else {
+            com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractContextText(
+                pdfPath = pdfPath,
+                centerPageIndex = safePage0,
+                maxPages = pageWindow,
+                password = documentPassword
+            )
+        }
+        if (fromFile.isNotBlank()) return fromFile
+
+        val viewer = pdfViewer ?: return ""
+        val maxTotal = _state.value.totalPages.coerceAtLeast(1)
+        val endPage1 = (safePage0 + pageWindow).coerceAtMost(maxTotal)
+        val sb = StringBuilder()
+        for (page1 in (safePage0 + 1)..endPage1) {
+            val engineText = viewer.extractPageTextFromEngine(page1).trim()
+            if (engineText.isNotEmpty()) {
+                if (pageWindow > 1) {
+                    sb.append("--- Page ").append(page1).append(" ---\n")
+                }
+                sb.append(engineText).append("\n\n")
+            }
+        }
+        return sb.toString().take(12_000).trim()
     }
 
     private companion object {

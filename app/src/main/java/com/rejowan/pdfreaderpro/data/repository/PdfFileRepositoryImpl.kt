@@ -121,9 +121,42 @@ class PdfFileRepositoryImpl(
     override suspend fun refreshPdfs() {
         withContext(Dispatchers.IO) {
             val pdfs = queryPdfFiles()
-            _pdfFiles.value = pdfs
-            Timber.d("Refreshed PDFs: ${pdfs.size} files found")
+            val scannedPaths = pdfs.mapTo(HashSet()) { it.path }
+            val extraPicked = _pdfFiles.value.filter { it.path !in scannedPaths && File(it.path).exists() }
+            _pdfFiles.value = pdfs + extraPicked
+            Timber.d("Refreshed PDFs: ${pdfs.size} scanned, ${extraPicked.size} picked")
         }
+    }
+
+    override suspend fun registerPickedFile(path: String): PdfFile? = withContext(Dispatchers.IO) {
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return@withContext null
+
+        val existing = _pdfFiles.value.firstOrNull { it.path == file.absolutePath }
+        if (existing != null) return@withContext existing
+
+        val pageCount = PdfThumbnailManager.getPageCount(file.absolutePath)
+        val newItem = PdfFile(
+            id = (file.absolutePath.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L),
+            name = file.name,
+            path = file.absolutePath,
+            uri = Uri.fromFile(file),
+            size = file.length(),
+            dateModified = file.lastModified(),
+            dateAdded = file.lastModified(),
+            parentFolder = file.parent ?: "",
+            pageCount = pageCount
+        )
+        _pdfFiles.value = listOf(newItem) + _pdfFiles.value
+        runCatching {
+            android.media.MediaScannerConnection.scanFile(
+                context,
+                arrayOf(file.absolutePath),
+                arrayOf("application/pdf"),
+                null
+            )
+        }
+        newItem
     }
 
     private fun queryPdfFiles(): List<PdfFile> {

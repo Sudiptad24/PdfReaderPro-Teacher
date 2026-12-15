@@ -14,4 +14,8 @@
     <string name="category_remove_pdf">Remove from category</string>
     <string name="category_search_hint">Search PDFs</string>
     <string name="category_done_count">Done (%1$d)</string>
+    <string name="category_browse_phone">Browse phone files</string>
+    <string name="category_empty_filtered_title">No PDFs in this category</string>
+    <string name="category_empty_filtered_desc">Add PDFs from your library or browse files on your phone.</string>
+    <string name="category_picker_empty_hint">No matching scanned PDFs found. Use Browse phone files above to add any PDF directly from storage.</string>
 </resources>

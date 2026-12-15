@@ -42,8 +42,11 @@ fun CategoryChipRow(
     onSelectCategory: (Long?) -> Unit,
     onAddCategoryClick: () -> Unit,
     onDeleteCategoryClick: (CategoryEntity) -> Unit,
+    onAddPdfsToCategoryClick: ((CategoryEntity) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -132,6 +135,41 @@ fun CategoryChipRow(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Contextual "+ Add PDFs" pill when a custom category is active
+        if (selectedCategory != null && onAddPdfsToCategoryClick != null) {
+            val catColor = Color(selectedCategory.colorHex)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = catColor.copy(alpha = 0.16f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, catColor.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onAddPdfsToCategoryClick(selectedCategory) }
+                    .testTag("category_add_pdfs_pill")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        tint = catColor,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.category_add_pdfs),
+                        color = catColor,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                    )
                 }
             }
         }

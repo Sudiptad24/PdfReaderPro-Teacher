@@ -12,11 +12,12 @@ import kotlinx.coroutines.flow.map
 
 private val Context.aiDataStore: DataStore<Preferences> by preferencesDataStore(name = "ai_study_prefs")
 
-enum class AiProvider { GEMINI, CUSTOM }
+enum class AiProvider { BUILTIN, GEMINI, CUSTOM }
 
 data class AiStudyConfig(
-    val provider: AiProvider = AiProvider.GEMINI,
+    val provider: AiProvider = AiProvider.BUILTIN,
     val geminiApiKey: String = "",
+    val geminiModel: String = "gemini-2.0-flash",
     val customBaseUrl: String = "",
     val customApiKey: String = "",
     val customModel: String = "gpt-4o-mini"
@@ -31,6 +32,7 @@ class AiPreferencesStore(private val context: Context) {
     private object Keys {
         val PROVIDER = stringPreferencesKey("ai_provider")
         val GEMINI_KEY = stringPreferencesKey("gemini_api_key")
+        val GEMINI_MODEL = stringPreferencesKey("gemini_model")
         val CUSTOM_BASE = stringPreferencesKey("custom_base_url")
         val CUSTOM_KEY = stringPreferencesKey("custom_api_key")
         val CUSTOM_MODEL = stringPreferencesKey("custom_model")
@@ -39,14 +41,20 @@ class AiPreferencesStore(private val context: Context) {
     }
 
     val config: Flow<AiStudyConfig> = context.aiDataStore.data.map { p ->
+        val geminiKey = p[Keys.GEMINI_KEY].orEmpty()
+        val storedProvider = p[Keys.PROVIDER]?.let {
+            runCatching { AiProvider.valueOf(it) }.getOrNull()
+        }
+        val resolvedProvider = storedProvider
+            ?: if (geminiKey.isNotBlank()) AiProvider.GEMINI else AiProvider.BUILTIN
+
         AiStudyConfig(
-            provider = p[Keys.PROVIDER]?.let {
-                runCatching { AiProvider.valueOf(it) }.getOrDefault(AiProvider.GEMINI)
-            } ?: AiProvider.GEMINI,
-            geminiApiKey = p[Keys.GEMINI_KEY].orEmpty(),
+            provider = resolvedProvider,
+            geminiApiKey = geminiKey,
+            geminiModel = p[Keys.GEMINI_MODEL]?.takeIf { it.isNotBlank() } ?: "gemini-2.0-flash",
             customBaseUrl = p[Keys.CUSTOM_BASE].orEmpty(),
             customApiKey = p[Keys.CUSTOM_KEY].orEmpty(),
-            customModel = p[Keys.CUSTOM_MODEL] ?: "gpt-4o-mini"
+            customModel = p[Keys.CUSTOM_MODEL]?.takeIf { it.isNotBlank() } ?: "gpt-4o-mini"
         )
     }
 
@@ -65,6 +73,10 @@ class AiPreferencesStore(private val context: Context) {
         context.aiDataStore.edit { it[Keys.GEMINI_KEY] = key.trim() }
     }
 
+    suspend fun setGeminiModel(model: String) {
+        context.aiDataStore.edit { it[Keys.GEMINI_MODEL] = model.trim().ifEmpty { "gemini-2.0-flash" } }
+    }
+
     suspend fun setCustomBaseUrl(url: String) {
         context.aiDataStore.edit { it[Keys.CUSTOM_BASE] = url.trim() }
     }
@@ -75,6 +87,24 @@ class AiPreferencesStore(private val context: Context) {
 
     suspend fun setCustomModel(model: String) {
         context.aiDataStore.edit { it[Keys.CUSTOM_MODEL] = model.trim().ifEmpty { "gpt-4o-mini" } }
+    }
+
+    suspend fun saveFullConfig(
+        provider: AiProvider,
+        geminiApiKey: String,
+        geminiModel: String,
+        customBaseUrl: String,
+        customApiKey: String,
+        customModel: String
+    ) {
+        context.aiDataStore.edit { prefs ->
+            prefs[Keys.PROVIDER] = provider.name
+            prefs[Keys.GEMINI_KEY] = geminiApiKey.trim()
+            prefs[Keys.GEMINI_MODEL] = geminiModel.trim().ifEmpty { "gemini-2.0-flash" }
+            prefs[Keys.CUSTOM_BASE] = customBaseUrl.trim()
+            prefs[Keys.CUSTOM_KEY] = customApiKey.trim()
+            prefs[Keys.CUSTOM_MODEL] = customModel.trim().ifEmpty { "gpt-4o-mini" }
+        }
     }
 
     suspend fun addFocusedSeconds(seconds: Long, dayKey: String) {

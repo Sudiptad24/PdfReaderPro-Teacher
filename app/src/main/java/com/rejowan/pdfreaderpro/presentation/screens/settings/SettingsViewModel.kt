@@ -3,6 +3,9 @@ package com.rejowan.pdfreaderpro.presentation.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rejowan.pdfreaderpro.BuildConfig
+import com.rejowan.pdfreaderpro.data.local.AiPreferencesStore
+import com.rejowan.pdfreaderpro.data.local.AiProvider
+import com.rejowan.pdfreaderpro.data.local.AiStudyConfig
 import com.rejowan.pdfreaderpro.domain.model.AppPreferences
 import com.rejowan.pdfreaderpro.domain.model.GithubRelease
 import com.rejowan.pdfreaderpro.domain.model.QuickZoomPreset
@@ -28,7 +31,8 @@ import java.io.File
 class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
     private val updateRepository: UpdateRepository,
-    private val apkDownloadManager: ApkDownloadManager
+    private val apkDownloadManager: ApkDownloadManager,
+    private val aiPreferencesStore: AiPreferencesStore
 ) : ViewModel() {
 
     companion object {
@@ -39,6 +43,9 @@ class SettingsViewModel(
 
     val preferences: StateFlow<AppPreferences> = preferencesRepository.preferences
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppPreferences())
+
+    val aiConfig: StateFlow<AiStudyConfig> = aiPreferencesStore.config
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AiStudyConfig())
 
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
@@ -356,6 +363,26 @@ class SettingsViewModel(
     fun setReaderTapToTurnPage(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setReaderTapToTurnPage(enabled)
+        }
+    }
+
+    fun saveAiConfig(
+        provider: AiProvider,
+        geminiApiKey: String,
+        geminiModel: String,
+        customBaseUrl: String,
+        customApiKey: String,
+        customModel: String
+    ) {
+        viewModelScope.launch {
+            aiPreferencesStore.saveFullConfig(
+                provider = provider,
+                geminiApiKey = geminiApiKey,
+                geminiModel = geminiModel,
+                customBaseUrl = customBaseUrl,
+                customApiKey = customApiKey,
+                customModel = customModel
+            )
         }
     }
 }

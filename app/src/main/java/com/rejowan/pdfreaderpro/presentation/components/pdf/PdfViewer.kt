@@ -58,7 +58,13 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.setting.UiSettings
 import com.rejowan.pdfreaderpro.R
 import org.json.JSONObject
 import java.io.File
+import kotlin.coroutines.resume
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A custom `View` for displaying PDF documents.
@@ -1959,6 +1965,103 @@ class PdfViewer @JvmOverloads constructor(
         webView callDirectly "getSelectionInfo"(callback = { raw ->
             callback(parseSelectionResult(raw))
         })
+    }
+
+    /**
+     * Extracts readable text for a 1-based [pageNumber1Based] directly from the loaded PDF.js
+     * document (or rendered text layer), serving as a reliable fallback when file-path based
+     * iText extraction fails or returns empty (e.g., encrypted, content://, or custom encodings).
+     */
+    suspend fun extractPageTextFromEngine(pageNumber1Based: Int): String = withContext(Dispatchers.Main) {
+        if (!isInitialized || pageNumber1Based < 1) return@withContext ""
+        val key = "p_${pageNumber1Based}_${System.nanoTime()}"
+        val startJs = """
+            (function() {
+                try {
+                    globalThis.__pdfTextExtract = globalThis.__pdfTextExtract || {};
+                    globalThis.__pdfTextExtract['$key'] = { done: false, text: '' };
+                    var app = globalThis.PDFViewerApplication;
+                    if (!app || !app.pdfDocument) {
+                        var layer = document.querySelector('.page[data-page-number="$pageNumber1Based"] .textLayer');
+                        var domText = layer ? (layer.innerText || layer.textContent || '') : '';
+                        globalThis.__pdfTextExtract['$key'] = { done: true, text: domText.trim() };
+                        return 'started';
+                    }
+                    app.pdfDocument.getPage($pageNumber1Based).then(function(page) {
+                        return page.getTextContent();
+                    }).then(function(tc) {
+                        var parts = [];
+                        var lastY = null;
+                        for (var i = 0; i < tc.items.length; i++) {
+                            var item = tc.items[i];
+                            if (!item || typeof item.str !== 'string') continue;
+                            var y = item.transform && item.transform.length > 5 ? item.transform[5] : null;
+                            if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+                                parts.push('\n');
+                            } else if (parts.length > 0 && item.str.length > 0) {
+                                var prev = parts[parts.length - 1];
+                                if (prev !== '\n' && !prev.endsWith(' ') && !item.str.startsWith(' ')) {
+                                    parts.push(' ');
+                                }
+                            }
+                            parts.push(item.str);
+                            if (item.hasEOL) parts.push('\n');
+                            if (y !== null) lastY = y;
+                        }
+                        var joined = parts.join('').replace(/[ \t]+\n/g, '\n').trim();
+                        if (!joined) {
+                            var layer = document.querySelector('.page[data-page-number="$pageNumber1Based"] .textLayer');
+                            joined = layer ? (layer.innerText || layer.textContent || '').trim() : '';
+                        }
+                        globalThis.__pdfTextExtract['$key'] = { done: true, text: joined };
+                    }).catch(function() {
+                        var layer = document.querySelector('.page[data-page-number="$pageNumber1Based"] .textLayer');
+                        var domText = layer ? (layer.innerText || layer.textContent || '').trim() : '';
+                        globalThis.__pdfTextExtract['$key'] = { done: true, text: domText };
+                    });
+                    return 'started';
+                } catch (e) {
+                    return 'err';
+                }
+            })();
+        """.trimIndent()
+
+        suspendCancellableCoroutine<Unit> { cont ->
+            webView.evaluateJavascript(startJs) {
+                if (cont.isActive) cont.resume(Unit)
+            }
+        }
+
+        val extracted = withTimeoutOrNull(3500L) {
+            var resultText = ""
+            repeat(50) {
+                val raw = suspendCancellableCoroutine<String?> { cont ->
+                    val pollJs = """
+                        (function() {
+                            var entry = globalThis.__pdfTextExtract && globalThis.__pdfTextExtract['$key'];
+                            if (!entry || !entry.done) return null;
+                            delete globalThis.__pdfTextExtract['$key'];
+                            return entry.text || '';
+                        })();
+                    """.trimIndent()
+                    webView.evaluateJavascript(pollJs) { value ->
+                        if (cont.isActive) cont.resume(value)
+                    }
+                }
+                if (raw != null && raw != "null") {
+                    resultText = try {
+                        Json.decodeFromString<String>(raw)
+                    } catch (_: Exception) {
+                        raw.trim('"')
+                    }
+                    return@withTimeoutOrNull resultText.trim()
+                }
+                delay(70L)
+            }
+            ""
+        } ?: ""
+
+        extracted
     }
 
     /**

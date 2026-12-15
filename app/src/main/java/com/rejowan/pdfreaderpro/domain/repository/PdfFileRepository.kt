@@ -13,4 +13,5 @@ interface PdfFileRepository {
     suspend fun renamePdf(pdfFile: PdfFile, newName: String): Result<PdfFile>
     suspend fun deletePdf(pdfFile: PdfFile): Result<Unit>
     suspend fun refreshPdfs()
+    suspend fun registerPickedFile(path: String): PdfFile? = null
 }

@@ -9,6 +9,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -31,14 +32,43 @@ class AiStudyService(
     private val client: HttpClient,
     private val json: Json
 ) {
-    suspend fun run(config: AiStudyConfig, action: AiStudyAction, sourceText: String): Result<String> {
+    suspend fun run(
+        config: AiStudyConfig,
+        action: AiStudyAction,
+        sourceText: String,
+        mcqCount: Int = 5
+    ): Result<String> {
         val text = sourceText.trim()
-        if (text.isEmpty()) return Result.failure(IllegalArgumentException("Empty text"))
-        val prompt = buildPrompt(action, text)
+        if (text.isEmpty()) return Result.failure(IllegalArgumentException("No readable text on this page."))
+        val prompt = buildPrompt(action, text, mcqCount)
+        return generateText(
+            config = config,
+            prompt = prompt,
+            expectJson = (action == AiStudyAction.GENERATE_MCQ)
+        )
+    }
+
+    suspend fun generateText(
+        config: AiStudyConfig,
+        prompt: String,
+        systemInstruction: String? = null,
+        expectJson: Boolean = false
+    ): Result<String> {
         return try {
             val out = when (config.provider) {
-                AiProvider.GEMINI -> callGemini(config.geminiApiKey, prompt)
-                AiProvider.CUSTOM -> callOpenAiCompatible(config, prompt)
+                AiProvider.BUILTIN -> throw IllegalStateException("Use built-in Firebase AI for BUILTIN provider.")
+                AiProvider.GEMINI -> callGemini(
+                    apiKey = config.geminiApiKey,
+                    model = config.geminiModel.ifBlank { "gemini-2.0-flash" },
+                    prompt = prompt,
+                    systemInstruction = systemInstruction,
+                    expectJson = expectJson
+                )
+                AiProvider.CUSTOM -> callOpenAiCompatible(
+                    config = config,
+                    prompt = prompt,
+                    systemInstruction = systemInstruction
+                )
             }
             Result.success(out.trim())
         } catch (t: Throwable) {
@@ -46,7 +76,7 @@ class AiStudyService(
         }
     }
 
-    private fun buildPrompt(action: AiStudyAction, text: String): String {
+    private fun buildPrompt(action: AiStudyAction, text: String, mcqCount: Int): String {
         val clipped = text.take(12_000)
         return when (action) {
             AiStudyAction.SUMMARIZE_BN ->
@@ -56,28 +86,46 @@ class AiStudyService(
             AiStudyAction.EXPLAIN_BN ->
                 "নিচের অংশটি একজন স্কুল/কলেজ শিক্ষার্থীর জন্য সহজ বাংলায় বুঝিয়ে ব্যাখ্যা করো।\n\n$clipped"
             AiStudyAction.GENERATE_MCQ ->
-                """Create 5 multiple-choice questions from the text.
-Use this exact format for each question:
-Q1. question
-A) option
-B) option
-C) option
-D) option
-ANS: X
-Explanation: short reason
-
-Prefer Bangla if source is Bangla.
+                """Create $mcqCount multiple-choice questions from the text below.
+Return strictly a JSON object with this structure:
+{
+  "questions": [
+    {
+      "question": "question text",
+      "options": ["opt A", "opt B", "opt C", "opt D"],
+      "correctIndex": 0,
+      "explanation": "short explanation"
+    }
+  ]
+}
+Match the language of the source text (Bengali if Bangla, otherwise English).
 
 Text:
 $clipped"""
         }
     }
 
-    private suspend fun callGemini(apiKey: String, prompt: String): String {
-        require(apiKey.isNotBlank()) { "Gemini API key missing. Add it in AI Study settings." }
-        val url =
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$apiKey"
+    private suspend fun callGemini(
+        apiKey: String,
+        model: String,
+        prompt: String,
+        systemInstruction: String?,
+        expectJson: Boolean
+    ): String {
+        val trimmedKey = apiKey.trim()
+        require(trimmedKey.isNotBlank()) { "Gemini API key is missing. Add your API key in Settings -> AI Study & API." }
+
+        val cleanModel = model.trim().ifEmpty { "gemini-2.0-flash" }
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$trimmedKey"
+
         val body = buildJsonObject {
+            if (!systemInstruction.isNullOrBlank()) {
+                put("systemInstruction", buildJsonObject {
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("text", JsonPrimitive(systemInstruction)) })
+                    })
+                })
+            }
             put("contents", buildJsonArray {
                 add(buildJsonObject {
                     put("parts", buildJsonArray {
@@ -85,35 +133,58 @@ $clipped"""
                     })
                 })
             })
+            if (expectJson) {
+                put("generationConfig", buildJsonObject {
+                    put("responseMimeType", JsonPrimitive("application/json"))
+                })
+            }
         }
+
         val response = client.post(url) {
             contentType(ContentType.Application.Json)
             setBody(body.toString())
         }
         val raw = response.bodyAsText()
-        val root = json.parseToJsonElement(raw).jsonObject
-        root["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull?.let {
-            throw IllegalStateException(it)
+        val parsed = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+
+        parsed?.get("error")?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull?.let { msg ->
+            throw IllegalStateException(msg.ifBlank { "Gemini API error (${response.status.value})" })
         }
-        val candidates = root["candidates"] as? JsonArray
-            ?: throw IllegalStateException("No response from Gemini")
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException("Gemini API request failed (HTTP ${response.status.value}). Check API key & model.")
+        }
+
+        val candidates = parsed?.get("candidates") as? JsonArray
+            ?: throw IllegalStateException("No response received from Gemini.")
         val text = candidates.firstOrNull()
             ?.jsonObject?.get("content")
             ?.jsonObject?.get("parts")
             ?.jsonArray?.firstOrNull()
             ?.jsonObject?.get("text")
             ?.jsonPrimitive?.contentOrNull
-        return text ?: throw IllegalStateException("Empty Gemini response")
+        return text?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Gemini returned an empty response.")
     }
 
-    private suspend fun callOpenAiCompatible(config: AiStudyConfig, prompt: String): String {
-        require(config.customBaseUrl.isNotBlank()) { "Custom API base URL missing." }
-        require(config.customApiKey.isNotBlank()) { "Custom API key missing." }
-        val base = config.customBaseUrl.trimEnd('/')
+    private suspend fun callOpenAiCompatible(
+        config: AiStudyConfig,
+        prompt: String,
+        systemInstruction: String?
+    ): String {
+        val base = config.customBaseUrl.trim().trimEnd('/')
+        val key = config.customApiKey.trim()
+        require(base.isNotBlank()) { "Custom API Base URL is missing. Configure it in AI Study settings." }
+        require(key.isNotBlank()) { "Custom API Key is missing. Configure it in AI Study settings." }
+
         val url = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
         val body = buildJsonObject {
-            put("model", JsonPrimitive(config.customModel.ifBlank { "gpt-4o-mini" }))
+            put("model", JsonPrimitive(config.customModel.trim().ifBlank { "gpt-4o-mini" }))
             put("messages", buildJsonArray {
+                if (!systemInstruction.isNullOrBlank()) {
+                    add(buildJsonObject {
+                        put("role", JsonPrimitive("system"))
+                        put("content", JsonPrimitive(systemInstruction))
+                    })
+                }
                 add(buildJsonObject {
                     put("role", JsonPrimitive("user"))
                     put("content", JsonPrimitive(prompt))
@@ -121,22 +192,28 @@ $clipped"""
             })
             put("temperature", JsonPrimitive(0.4))
         }
+
         val response = client.post(url) {
             contentType(ContentType.Application.Json)
-            header("Authorization", "Bearer ${config.customApiKey}")
+            header("Authorization", "Bearer $key")
             setBody(body.toString())
         }
         val raw = response.bodyAsText()
-        val root = json.parseToJsonElement(raw).jsonObject
-        root["error"]?.let {
-            val msg = (it as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull ?: it.toString()
-            throw IllegalStateException(msg)
+        val parsed = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+
+        parsed?.get("error")?.let { err ->
+            val msg = (err as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull ?: err.toString()
+            throw IllegalStateException(msg.ifBlank { "Custom API error (${response.status.value})" })
         }
-        val content = root["choices"]
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException("Custom API failed (HTTP ${response.status.value}). Verify Base URL, key, and model.")
+        }
+
+        val content = parsed?.get("choices")
             ?.jsonArray?.firstOrNull()
             ?.jsonObject?.get("message")
             ?.jsonObject?.get("content")
             ?.jsonPrimitive?.contentOrNull
-        return content ?: throw IllegalStateException("Empty custom API response")
+        return content?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Custom API returned an empty response.")
     }
 }

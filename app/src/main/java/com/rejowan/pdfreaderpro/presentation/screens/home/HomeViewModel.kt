@@ -81,6 +81,13 @@ class HomeViewModel(
         else mappings.filter { it.categoryId == catId }.map { it.documentPath }.toSet()
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
+    val unfilteredAllFiles: StateFlow<List<PdfFile>> = combine(
+        pdfFileRepository.getAllPdfFiles(),
+        _sortOption
+    ) { files, sort ->
+        sortFiles(files, sort)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     val allFiles: StateFlow<List<PdfFile>> = combine(
         pdfFileRepository.getAllPdfFiles(),
         _sortOption,
@@ -399,6 +406,35 @@ class HomeViewModel(
                 categoryRepository.assignDocumentToCategory(documentPath, catId)
             }
         }
+    }
+
+    fun assignPdfsToCategory(categoryId: Long, selectedPaths: Set<String>) {
+        viewModelScope.launch {
+            val existingForCat = documentCategoryMappings.value
+                .filter { it.categoryId == categoryId }
+                .map { it.documentPath }
+                .toSet()
+
+            (existingForCat - selectedPaths).forEach { removedPath ->
+                categoryRepository.removeDocumentFromCategory(removedPath, categoryId)
+            }
+            (selectedPaths - existingForCat).forEach { addedPath ->
+                categoryRepository.assignDocumentToCategory(addedPath, categoryId)
+            }
+        }
+    }
+
+    fun addPdfsToCategory(categoryId: Long, paths: Collection<String>) {
+        if (paths.isEmpty()) return
+        viewModelScope.launch {
+            paths.forEach { path ->
+                categoryRepository.assignDocumentToCategory(path, categoryId)
+            }
+        }
+    }
+
+    suspend fun registerPickedPdf(path: String): PdfFile? {
+        return pdfFileRepository.registerPickedFile(path)
     }
 
     private fun sortFolders(folders: List<PdfFolder>, sortOption: FolderSortOption): List<PdfFolder> {

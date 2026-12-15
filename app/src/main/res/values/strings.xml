@@ -2021,4 +2021,34 @@
     <string name="tts_speed">Speed</string>
     <string name="listen_note">Listen to note</string>
     <string name="tool_category_study">Study</string>
+    <string name="note_two_finger_move_hint">Two-finger move &amp; zoom</string>
+    <string name="previous_page">Previous page</string>
+    <string name="next_page">Next page</string>
+
+    <!-- AI API Settings & Enhanced Study Assistant -->
+    <string name="ai_settings_section">AI STUDY &amp; API</string>
+    <string name="ai_api_settings_title">AI Provider &amp; API Key</string>
+    <string name="ai_api_settings_subtitle">Built-in Gemini or your own Gemini / Custom API key</string>
+    <string name="ai_provider_builtin">Built-in AI (Recommended)</string>
+    <string name="ai_provider_builtin_desc">Works out of the box with no manual API key setup</string>
+    <string name="ai_provider_gemini">Personal Gemini API Key</string>
+    <string name="ai_provider_gemini_desc">Use your own Google AI Studio Gemini key and model</string>
+    <string name="ai_provider_custom">Custom OpenAI-Compatible API</string>
+    <string name="ai_provider_custom_desc">Connect OpenAI, OpenRouter, Groq, or a local LLM endpoint</string>
+    <string name="ai_gemini_key_label">Gemini API Key</string>
+    <string name="ai_model_label">Model Name</string>
+    <string name="ai_custom_url_label">Endpoint URL (chat/completions)</string>
+    <string name="ai_custom_key_label">API Key (Bearer token)</string>
+    <string name="ai_extracting_page">Reading page %1$d…</string>
+    <string name="ai_no_text_on_page_title">No selectable text on Page %1$d</string>
+    <string name="ai_no_text_on_page_desc">This page may be scanned or image-based. Switch to another page or paste topic text below.</string>
+    <string name="ai_manual_text_label">Paste topic or page text</string>
+    <string name="ai_manual_text_hint">Paste text or write a topic to study or generate MCQs…</string>
+    <string name="ai_generate_from_text">Analyze Text</string>
+    <string name="ai_mcq_count_label">Questions</string>
+    <string name="ai_mcq_start_exam">Practice / Take Exam</string>
+    <string name="ai_mcq_edit_in_creator">Edit in MCQ Creator</string>
+    <string name="ai_select_page_title">Jump to Page</string>
+    <string name="ai_select_page_hint">Enter page number (1 – %1$d)</string>
+    <string name="ai_page_number_label">Page number</string>
 </resources>

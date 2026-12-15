@@ -12,6 +12,8 @@ import com.rejowan.pdfreaderpro.domain.model.ReleaseAsset
 import com.rejowan.pdfreaderpro.domain.model.UpdateCheckInterval
 import com.rejowan.pdfreaderpro.domain.model.UpdateState
 import com.rejowan.pdfreaderpro.domain.repository.UpdateRepository
+import com.rejowan.pdfreaderpro.data.local.AiPreferencesStore
+import com.rejowan.pdfreaderpro.data.local.AiStudyConfig
 import com.rejowan.pdfreaderpro.presentation.screens.settings.SettingsViewModel
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
 import io.mockk.coEvery
@@ -41,6 +43,7 @@ class SettingsViewModelTest {
     private lateinit var preferencesRepository: PreferencesRepository
     private lateinit var updateRepository: UpdateRepository
     private lateinit var apkDownloadManager: ApkDownloadManager
+    private lateinit var aiPreferencesStore: AiPreferencesStore
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -50,9 +53,11 @@ class SettingsViewModelTest {
         preferencesRepository = mockk(relaxed = true)
         updateRepository = mockk(relaxed = true)
         apkDownloadManager = mockk(relaxed = true)
+        aiPreferencesStore = mockk(relaxed = true)
 
         // Setup mocks for init block
         coEvery { preferencesRepository.preferences } returns flowOf(AppPreferences())
+        coEvery { aiPreferencesStore.config } returns flowOf(AiStudyConfig())
         coEvery { updateRepository.getLastCheckTime() } returns System.currentTimeMillis() // Recent check to skip auto-check
         coEvery { updateRepository.checkForUpdate(any(), any(), any()) } returns Result.success(null)
         coEvery { apkDownloadManager.hasPendingApk(any()) } returns false
@@ -68,7 +73,8 @@ class SettingsViewModelTest {
         return SettingsViewModel(
             preferencesRepository = preferencesRepository,
             updateRepository = updateRepository,
-            apkDownloadManager = apkDownloadManager
+            apkDownloadManager = apkDownloadManager,
+            aiPreferencesStore = aiPreferencesStore
         )
     }
 

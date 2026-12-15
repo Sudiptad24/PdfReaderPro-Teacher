@@ -97,9 +97,14 @@ import com.rejowan.pdfreaderpro.presentation.screens.home.tabs.RecentTab
 import com.rejowan.pdfreaderpro.presentation.screens.settings.SettingsScreenContent
 import com.rejowan.pdfreaderpro.presentation.screens.tools.ToolsScreen
 import com.rejowan.pdfreaderpro.presentation.screens.home.components.CategoryChipRow
+import com.rejowan.pdfreaderpro.presentation.screens.home.components.CategoryPdfPickerSheet
 import com.rejowan.pdfreaderpro.presentation.screens.home.components.CreateCategoryDialog
 import com.rejowan.pdfreaderpro.presentation.screens.home.components.AssignCategoryDialog
 import com.rejowan.pdfreaderpro.util.FileOperations
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -215,12 +220,14 @@ fun HomeScreen(
     val folderSortOption by viewModel.folderSortOption.collectAsState()
     val folderSearchQuery by viewModel.folderSearchQuery.collectAsState()
 
+    val unfilteredAllFiles by viewModel.unfilteredAllFiles.collectAsState()
     val allFiles by viewModel.allFiles.collectAsState()
     val recentFiles by viewModel.recentFiles.collectAsState()
     val favoriteFiles by viewModel.favoriteFiles.collectAsState()
     val folders by viewModel.folders.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val selectedCategoryId by viewModel.selectedCategoryId.collectAsState()
+    val documentCategoryMappings by viewModel.documentCategoryMappings.collectAsState()
 
     // Selection mode state
     val isSelectionMode by viewModel.isSelectionMode.collectAsState()
@@ -240,9 +247,32 @@ fun HomeScreen(
     var selectedFileFavorite by remember { mutableStateOf(false) }
 
     var showCreateCategoryDialog by remember { mutableStateOf(false) }
+    var categoryIdForPdfPicker by remember { mutableStateOf<Long?>(null) }
     var showAssignCategoryDialog by remember { mutableStateOf(false) }
     var fileForAssignCategory by remember { mutableStateOf<PdfFile?>(null) }
     var initialCategoryIdsForAssign by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    val browsePhoneForCategoryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        val targetCatId = selectedCategoryId ?: return@rememberLauncherForActivityResult
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val resolvedPaths = mutableListOf<String>()
+            uris.forEach { uri ->
+                val path = withContext(Dispatchers.IO) {
+                    FileOperations.resolveUriToPath(context, uri)
+                }
+                if (path != null) {
+                    viewModel.registerPickedPdf(path)
+                    resolvedPaths.add(path)
+                }
+            }
+            if (resolvedPaths.isNotEmpty()) {
+                viewModel.addPdfsToCategory(targetCatId, resolvedPaths)
+            }
+        }
+    }
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -378,7 +408,8 @@ fun HomeScreen(
                                 selectedCategoryId = selectedCategoryId,
                                 onSelectCategory = { id -> viewModel.selectCategory(id) },
                                 onAddCategoryClick = { showCreateCategoryDialog = true },
-                                onDeleteCategoryClick = { category -> viewModel.deleteCategory(category.id) }
+                                onDeleteCategoryClick = { category -> viewModel.deleteCategory(category.id) },
+                                onAddPdfsToCategoryClick = { category -> categoryIdForPdfPicker = category.id }
                             )
 
                             HorizontalPager(
@@ -457,43 +488,54 @@ fun HomeScreen(
                                     )
 
                                     HomeSubTab.CATEGORIES -> CategoriesTab(
-                                        allFiles = allFiles,
+                                        allFiles = unfilteredAllFiles,
                                         hasPermission = hasPermission,
                                         onFileClick = { pdf ->
                                             navController.navigateToReader(pdf.path)
                                         },
-                                        onGrantPermissionClick = openPermissionSettings
+                                        onGrantPermissionClick = openPermissionSettings,
+                                        onRegisterPickedPath = { path -> viewModel.registerPickedPdf(path) }
                                     )
 
-                                    HomeSubTab.ALL -> FilesTab(
-                                        files = allFiles,
-                                        viewMode = viewMode,
-                                        isLoading = isLoading,
-                                        isRefreshing = isRefreshing,
-                                        hasPermission = hasPermission,
-                                        onFileClick = { pdf ->
-                                            navController.navigateToReader(pdf.path)
-                                        },
-                                        onFileOptionsClick = { pdf ->
-                                            selectedFile = pdf
-                                            selectedFileFromRecent = false
-                                            scope.launch {
-                                                selectedFileFavorite = viewModel.isFavorite(pdf.path)
+                                    HomeSubTab.ALL -> {
+                                        val selectedCat = categories.firstOrNull { it.id == selectedCategoryId }
+                                        FilesTab(
+                                            files = allFiles,
+                                            viewMode = viewMode,
+                                            isLoading = isLoading,
+                                            isRefreshing = isRefreshing,
+                                            hasPermission = hasPermission,
+                                            onFileClick = { pdf ->
+                                                navController.navigateToReader(pdf.path)
+                                            },
+                                            onFileOptionsClick = { pdf ->
+                                                selectedFile = pdf
+                                                selectedFileFromRecent = false
+                                                scope.launch {
+                                                    selectedFileFavorite = viewModel.isFavorite(pdf.path)
+                                                }
+                                            },
+                                            onRefresh = { viewModel.refresh() },
+                                            onGrantPermissionClick = openPermissionSettings,
+                                            isSelectionMode = isSelectionMode,
+                                            selectedPaths = selectedPaths,
+                                            onSelectionToggle = { pdf ->
+                                                viewModel.toggleSelection(pdf.path)
+                                            },
+                                            onLongClick = { pdf ->
+                                                if (!isSelectionMode) {
+                                                    viewModel.enterSelectionMode(pdf.path)
+                                                }
+                                            },
+                                            selectedCategoryName = selectedCat?.name,
+                                            onAddPdfsToCategory = selectedCat?.let { cat ->
+                                                { categoryIdForPdfPicker = cat.id }
+                                            },
+                                            onBrowsePhoneForCategory = selectedCat?.let {
+                                                { browsePhoneForCategoryLauncher.launch(arrayOf("application/pdf")) }
                                             }
-                                        },
-                                        onRefresh = { viewModel.refresh() },
-                                        onGrantPermissionClick = openPermissionSettings,
-                                        isSelectionMode = isSelectionMode,
-                                        selectedPaths = selectedPaths,
-                                        onSelectionToggle = { pdf ->
-                                            viewModel.toggleSelection(pdf.path)
-                                        },
-                                        onLongClick = { pdf ->
-                                            if (!isSelectionMode) {
-                                                viewModel.enterSelectionMode(pdf.path)
-                                            }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -735,6 +777,29 @@ fun HomeScreen(
                     showAssignCategoryDialog = false
                     fileForAssignCategory = null
                 }
+            )
+        }
+    }
+
+    // Add / Search / Browse PDFs into selected Category
+    categoryIdForPdfPicker?.let { catId ->
+        val targetCategory = categories.firstOrNull { it.id == catId }
+        if (targetCategory != null) {
+            val currentCategoryPaths = remember(documentCategoryMappings, catId) {
+                documentCategoryMappings
+                    .filter { it.categoryId == catId }
+                    .map { it.documentPath }
+            }
+            CategoryPdfPickerSheet(
+                categoryName = targetCategory.name,
+                allFiles = unfilteredAllFiles,
+                initiallySelected = currentCategoryPaths,
+                onRegisterPickedPath = { path -> viewModel.registerPickedPdf(path) },
+                onConfirm = { chosenPaths ->
+                    viewModel.assignPdfsToCategory(catId, chosenPaths.toSet())
+                    categoryIdForPdfPicker = null
+                },
+                onDismiss = { categoryIdForPdfPicker = null }
             )
         }
     }

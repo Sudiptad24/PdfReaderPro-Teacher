@@ -56,18 +56,22 @@ class PdfCategoryStore(private val context: Context) {
         }
     }
 
-    suspend fun create(name: String) {
+    suspend fun create(name: String): PdfCategory? {
         val clean = name.trim().take(MAX_NAME_LENGTH)
-        if (clean.isEmpty()) return
+        if (clean.isEmpty()) return null
+        var created: PdfCategory? = null
         update { list ->
-            list + PdfCategory(
+            val next = PdfCategory(
                 id = UUID.randomUUID().toString(),
                 name = clean,
                 colorIndex = list.size % CATEGORY_COLOR_COUNT,
                 paths = emptyList(),
                 createdAt = System.currentTimeMillis()
             )
+            created = next
+            list + next
         }
+        return created
     }
 
     suspend fun rename(id: String, name: String) {

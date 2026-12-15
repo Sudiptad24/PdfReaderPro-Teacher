@@ -49,5 +49,5 @@ val viewModelModule = module {
     viewModel { McqCreatorViewModel(get(), androidApplication()) }
     viewModel { McqExamViewModel(get(), get(), androidApplication()) }
     viewModel { StudyTimerViewModel(androidApplication()) }
-    viewModel { AiStudyViewModel() }
+    viewModel { AiStudyViewModel(get(), get(), get()) }
 }
