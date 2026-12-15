@@ -9,6 +9,7 @@ import com.rejowan.pdfreaderpro.domain.model.PdfFolder
 import com.rejowan.pdfreaderpro.domain.model.RecentFile
 import com.rejowan.pdfreaderpro.domain.model.SortOption
 import com.rejowan.pdfreaderpro.domain.model.ViewMode
+import com.rejowan.pdfreaderpro.domain.repository.CategoryRepository
 import com.rejowan.pdfreaderpro.domain.repository.FavoriteRepository
 import com.rejowan.pdfreaderpro.domain.repository.PdfFileRepository
 import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
@@ -43,6 +44,7 @@ class HomeViewModelTest {
     private lateinit var recentRepository: RecentRepository
     private lateinit var favoriteRepository: FavoriteRepository
     private lateinit var preferencesRepository: PreferencesRepository
+    private lateinit var categoryRepository: CategoryRepository
     private lateinit var viewModel: HomeViewModel
 
     @get:Rule
@@ -56,6 +58,7 @@ class HomeViewModelTest {
         recentRepository = mockk(relaxed = true)
         favoriteRepository = mockk(relaxed = true)
         preferencesRepository = mockk(relaxed = true)
+        categoryRepository = mockk(relaxed = true)
 
         // Default mocks
         every { pdfFileRepository.getAllPdfFiles() } returns flowOf(emptyList())
@@ -64,6 +67,8 @@ class HomeViewModelTest {
         every { recentRepository.getRecentFiles() } returns flowOf(emptyList())
         every { favoriteRepository.getFavorites() } returns flowOf(emptyList())
         every { preferencesRepository.preferences } returns flowOf(AppPreferences())
+        every { categoryRepository.getAllCategories() } returns flowOf(emptyList())
+        every { categoryRepository.getAllDocumentCategoryMappings() } returns flowOf(emptyList())
         coEvery { pdfFileRepository.refreshPdfs() } returns Unit
     }
 
@@ -77,7 +82,8 @@ class HomeViewModelTest {
             pdfFileRepository = pdfFileRepository,
             recentRepository = recentRepository,
             favoriteRepository = favoriteRepository,
-            preferencesRepository = preferencesRepository
+            preferencesRepository = preferencesRepository,
+            categoryRepository = categoryRepository
         )
     }
 

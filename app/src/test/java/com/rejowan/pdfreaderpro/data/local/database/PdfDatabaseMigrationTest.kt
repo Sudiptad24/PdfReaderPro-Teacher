@@ -43,7 +43,7 @@ class PdfDatabaseMigrationTest {
         steps.zipWithNext { earlier, later ->
             assertEquals(earlier.second, later.first)
         }
-        assertEquals(10, steps.last().second)
+        assertEquals(11, steps.last().second)
     }
 
     @Test

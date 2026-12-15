@@ -301,7 +301,6 @@ fun ToolsScreen(
                                 "study_timer" -> navController.navigateToStudyTimerTool()
                                 "mcq_exam" -> navController.navigateToMcqExamTool()
                                 "mcq_creator" -> navController.navigateToMcqCreatorTool()
-                                "study_timer" -> navController.navigateToStudyTimerTool()
                                 "merge" -> navController.navigateToMergeTool()
                                 "split" -> navController.navigateToSplitTool("")
                                 "compress" -> navController.navigateToCompressTool("")
