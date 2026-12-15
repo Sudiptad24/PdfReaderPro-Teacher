@@ -442,28 +442,30 @@ fun RedPinHighlightNotePopup(
                                         }
                                     }
 
-                                    IconButton(
-                                        onClick = { onEditNote(highlight) },
-                                        modifier = Modifier.size(38.dp).testTag("note_popup_edit")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Edit,
-                                            contentDescription = stringResource(R.string.edit_note),
-                                            tint = Color(0xFF4B5563),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    if (highlight.isEditable) {
+                                        IconButton(
+                                            onClick = { onEditNote(highlight) },
+                                            modifier = Modifier.size(38.dp).testTag("note_popup_edit")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Edit,
+                                                contentDescription = stringResource(R.string.edit_note),
+                                                tint = Color(0xFF4B5563),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
 
-                                    IconButton(
-                                        onClick = { onDeleteNote(highlight) },
-                                        modifier = Modifier.size(38.dp).testTag("note_popup_delete")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = stringResource(R.string.delete_note),
-                                            tint = Color(0xFFEF4444),
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        IconButton(
+                                            onClick = { onDeleteNote(highlight) },
+                                            modifier = Modifier.size(38.dp).testTag("note_popup_delete")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = stringResource(R.string.delete_note),
+                                                tint = Color(0xFFEF4444),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
 
                                     IconButton(

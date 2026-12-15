@@ -1515,6 +1515,10 @@ class ReaderViewModel(
             }
 
             is ReaderAction.HighlightTapped -> {
+                val tapped = _state.value.allHighlights.firstOrNull { it.id == action.highlight.id }
+                if (tapped != null && !tapped.isEditable && tapped.note.isNullOrBlank()) {
+                    return
+                }
                 _state.update {
                     it.copy(
                         isHighlightPickerVisible = true,
@@ -2715,50 +2719,60 @@ class ReaderViewModel(
         val safeEnd = maxOf(startPage0, endPage0).coerceIn(safeStart, total - 1)
         val pageCount = safeEnd - safeStart + 1
 
-        var extractedText = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractRangeText(
+        val detailed = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractRangeTextDetailed(
             pdfPath = pdfPath,
             startPage0 = safeStart,
             endPage0 = safeEnd,
             password = documentPassword,
             maxChars = 18_000
         )
+        var extractedText = detailed.text
+        var anyPageSparse = detailed.hasSparsePage
 
         val viewer = pdfViewer
         if (extractedText.isBlank() && viewer != null) {
             val sb = StringBuilder()
+            var engineSparse = false
             for (page1 in (safeStart + 1)..(safeEnd + 1)) {
                 val engineText = viewer.extractPageTextFromEngine(page1).trim()
-                if (engineText.isNotEmpty()) {
+                if (engineText.length < 40) {
+                    engineSparse = true
+                }
+                if (engineText.isNotEmpty() && sb.length < 18_000) {
                     if (pageCount > 1) {
                         sb.append("--- Page ").append(page1).append(" ---\n")
                     }
                     sb.append(engineText).append("\n\n")
                 }
-                if (sb.length >= 18_000) break
             }
             extractedText = sb.toString().take(18_000).trim()
+            anyPageSparse = engineSparse
         }
 
-        val needsVision = includeVisionImages || extractedText.length < 40
+        val needsVision = includeVisionImages || anyPageSparse || extractedText.length < 40
         val images: List<Bitmap> = if (needsVision) {
-            val fromRenderer = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.renderPageRangeBitmaps(
+            val maxVisionPages = 10
+            val cappedEnd = minOf(safeEnd, safeStart + maxVisionPages - 1)
+            val targetCount = cappedEnd - safeStart + 1
+            val adaptiveWidth = when {
+                targetCount > 5 -> 900
+                targetCount > 2 -> 1080
+                else -> 1280
+            }
+
+            val fromRenderer = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.renderPageRangeBitmapsMap(
                 pdfPath = pdfPath,
                 startPage0 = safeStart,
-                endPage0 = safeEnd,
-                maxPages = 5,
-                maxWidthPx = 1280
+                endPage0 = cappedEnd,
+                maxPages = maxVisionPages,
+                maxWidthPx = adaptiveWidth
             )
-            if (fromRenderer.isNotEmpty()) {
-                fromRenderer
-            } else if (viewer != null) {
-                buildList {
-                    val cappedEnd = minOf(safeEnd, safeStart + 4)
-                    for (p0 in safeStart..cappedEnd) {
-                        viewer.renderPageBitmapFromEngine(p0 + 1, maxWidthPx = 1100)?.let { add(it) }
-                    }
+            buildList {
+                for (p0 in safeStart..cappedEnd) {
+                    val bmp = fromRenderer[p0]
+                        ?: viewer?.renderPageBitmapFromEngine(p0 + 1, maxWidthPx = adaptiveWidth)
+                    if (bmp != null) add(bmp)
                 }
-            } else {
-                emptyList()
             }
         } else {
             emptyList()

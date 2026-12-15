@@ -99,13 +99,11 @@
     }
 }
 
-/* Popups for annotations that carry a real note. PDF.js positions these off the
-   annotation with no regard for the viewport, so on a phone they run off the right
-   edge. Cap the width and let long notes wrap instead of overflowing. */
+/* Hide PDF.js's small native annotation popups; tapping annotated highlights or sticky pins
+   opens the app's stationery note viewer card cleanly with full Unicode support. */
 .annotationLayer .popupAnnotation,
 .annotationLayer .popup {
-    max-width: min(260px, 70vw);
-    overflow-wrap: break-word;
+    display: none !important;
 }
 
 #editorUndoBar {

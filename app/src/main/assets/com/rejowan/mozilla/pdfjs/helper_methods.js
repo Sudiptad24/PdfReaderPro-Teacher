@@ -1659,6 +1659,8 @@ function setupSelectionReporting() {
 
 // Stored highlights for the open document, keyed by 1-based page number.
 const storedHighlights = new Map();
+// Baked/native document highlights carrying a note, keyed by 1-based page number.
+const storedDocumentHighlights = new Map();
 
 const HIGHLIGHT_LAYER_CLASS = "jwi-highlight-layer";
 const HIGHLIGHT_CLASS = "jwi-highlight";
@@ -1845,29 +1847,79 @@ function highlightAnchorAtPoint(x, y) {
             break;
         }
     }
-    if (!hitId) return "";
 
     const container = document.getElementById("viewerContainer");
+    if (!container) return "";
     const containerBounds = container.getBoundingClientRect();
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
 
-    for (const element of document.querySelectorAll(
-        `.${HIGHLIGHT_CLASS}[data-highlight-id="${hitId}"]`
-    )) {
-        const b = element.getBoundingClientRect();
-        left = Math.min(left, b.left);
-        top = Math.min(top, b.top);
-        right = Math.max(right, b.right);
-        bottom = Math.max(bottom, b.bottom);
+    if (hitId) {
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+
+        for (const element of document.querySelectorAll(
+            `.${HIGHLIGHT_CLASS}[data-highlight-id="${hitId}"]`
+        )) {
+            const b = element.getBoundingClientRect();
+            left = Math.min(left, b.left);
+            top = Math.min(top, b.top);
+            right = Math.max(right, b.right);
+            bottom = Math.max(bottom, b.bottom);
+        }
+
+        return JSON.stringify({
+            id: hitId,
+            x: left - containerBounds.left,
+            y: top - containerBounds.top,
+            w: right - left,
+            h: bottom - top
+        });
     }
 
-    return JSON.stringify({
-        id: hitId,
-        x: left - containerBounds.left,
-        y: top - containerBounds.top,
-        w: right - left,
-        h: bottom - top
-    });
+    // Fallback: hit-test baked/native PDF highlight annotations that carry a note.
+    for (const [pageNumber, items] of storedDocumentHighlights.entries()) {
+        const pageView = getHighlightPageView(pageNumber);
+        if (!pageView || !pageView.div || !pageView.pdfPage || !pageView.viewport) continue;
+        const pageBounds = pageView.div.getBoundingClientRect();
+        if (x < pageBounds.left || x > pageBounds.right || y < pageBounds.top || y > pageBounds.bottom) continue;
+
+        const pageOrigin = contentBoxOrigin(pageView.div, pageBounds);
+        const view = pageView.pdfPage.view;
+        const viewport = pageView.viewport;
+
+        for (const item of items) {
+            if (!item.note || !item.note.trim() || !item.quads) continue;
+            let hit = false;
+            let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+            for (const q of item.quads) {
+                const topLeft = fromNormalisedPoint(view, q.x, q.y);
+                const bottomRight = fromNormalisedPoint(view, q.x + q.w, q.y + q.h);
+                const a = viewport.convertToViewportPoint(topLeft[0], topLeft[1]);
+                const b = viewport.convertToViewportPoint(bottomRight[0], bottomRight[1]);
+                const rLeft = pageOrigin.x + Math.min(a[0], b[0]);
+                const rTop = pageOrigin.y + Math.min(a[1], b[1]);
+                const rRight = pageOrigin.x + Math.max(a[0], b[0]);
+                const rBottom = pageOrigin.y + Math.max(a[1], b[1]);
+
+                if (x >= rLeft - 4 && x <= rRight + 4 && y >= rTop - 4 && y <= rBottom + 4) {
+                    hit = true;
+                }
+                left = Math.min(left, rLeft);
+                top = Math.min(top, rTop);
+                right = Math.max(right, rRight);
+                bottom = Math.max(bottom, rBottom);
+            }
+            if (hit && left !== Infinity) {
+                return JSON.stringify({
+                    id: String(item.id),
+                    x: left - containerBounds.left,
+                    y: top - containerBounds.top,
+                    w: right - left,
+                    h: bottom - top
+                });
+            }
+        }
+    }
+
+    return "";
 }
 
 // #endregion
@@ -1993,6 +2045,7 @@ async function loadDocumentHighlights() {
 
     const results = [];
     const stickyResults = [];
+    storedDocumentHighlights.clear();
 
     try {
         for (let pageNumber = 1; pageNumber <= document_.numPages; pageNumber++) {
@@ -2030,7 +2083,7 @@ async function loadDocumentHighlights() {
                     }
                     if (quads.length === 0) return;
 
-                    results.push({
+                    const docItem = {
                         // Stable within a document, and distinct from the app's own
                         // database ids, which are positive.
                         id: -(pageNumber * 1000 + index + 1),
@@ -2040,7 +2093,12 @@ async function loadDocumentHighlights() {
                         note: (annotation.contentsObj && annotation.contentsObj.str) || "",
                         label: (annotation.titleObj && annotation.titleObj.str) || "",
                         quads: quads
-                    });
+                    };
+                    results.push(docItem);
+                    if (!storedDocumentHighlights.has(pageNumber)) {
+                        storedDocumentHighlights.set(pageNumber, []);
+                    }
+                    storedDocumentHighlights.get(pageNumber).push(docItem);
                 });
             }
 

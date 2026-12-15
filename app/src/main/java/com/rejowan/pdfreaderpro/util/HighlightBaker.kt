@@ -1,5 +1,6 @@
 package com.rejowan.pdfreaderpro.util
 
+import com.itextpdf.io.font.PdfEncodings
 import com.itextpdf.kernel.colors.DeviceRgb
 import com.itextpdf.kernel.geom.Rectangle
 import com.itextpdf.kernel.pdf.PdfDocument
@@ -67,9 +68,9 @@ object HighlightBaker {
                             // here, and a highlight with neither note nor label gets
                             // no popup at all.
                             highlight.note?.takeIf { it.isNotBlank() }
-                                ?.let { setContents(PdfString(it)) }
+                                ?.let { setContents(PdfString(it, PdfEncodings.UNICODE_BIG)) }
                             highlight.label?.takeIf { it.isNotBlank() }
-                                ?.let { setTitle(PdfString(it)) }
+                                ?.let { setTitle(PdfString(it, PdfEncodings.UNICODE_BIG)) }
                         }
 
                         page.addAnnotation(annotation)

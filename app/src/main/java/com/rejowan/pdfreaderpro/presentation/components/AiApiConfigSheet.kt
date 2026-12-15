@@ -20,25 +20,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +57,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rejowan.pdfreaderpro.R
+import com.rejowan.pdfreaderpro.data.ai.AiStudyService
 import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.data.local.AiStudyConfig
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 private val AiAccent = Color(0xFF8B5CF6)
 
@@ -67,20 +76,89 @@ fun AiApiConfigSheet(
         geminiModel: String,
         customBaseUrl: String,
         customApiKey: String,
-        customModel: String
+        customModel: String,
+        builtinModel: String
     ) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    aiStudyService: AiStudyService = koinInject()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
 
     var provider by remember(currentConfig) { mutableStateOf(currentConfig.provider) }
+    var builtinModel by remember(currentConfig) { mutableStateOf(currentConfig.builtinModel.ifBlank { "gemini-4-hydrogen" }) }
     var geminiKey by remember(currentConfig) { mutableStateOf(currentConfig.geminiApiKey) }
-    var geminiModel by remember(currentConfig) { mutableStateOf(currentConfig.geminiModel.ifBlank { "gemini-2.0-flash" }) }
+    var geminiModel by remember(currentConfig) { mutableStateOf(currentConfig.geminiModel.ifBlank { "gemini-2.5-flash" }) }
     var customBaseUrl by remember(currentConfig) { mutableStateOf(currentConfig.customBaseUrl) }
     var customApiKey by remember(currentConfig) { mutableStateOf(currentConfig.customApiKey) }
     var customModel by remember(currentConfig) { mutableStateOf(currentConfig.customModel.ifBlank { "gpt-4o-mini" }) }
     var showGeminiKey by remember { mutableStateOf(false) }
     var showCustomKey by remember { mutableStateOf(false) }
+
+    var fetchedGeminiModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var fetchedCustomModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var isFetchingModels by remember { mutableStateOf(false) }
+    var fetchError by remember { mutableStateOf<String?>(null) }
+
+    fun triggerFetch(p: AiProvider) {
+        if (p == AiProvider.BUILTIN) {
+            fetchError = null
+            return
+        }
+        coroutineScope.launch {
+            isFetchingModels = true
+            fetchError = null
+            val res = aiStudyService.fetchAvailableModels(
+                provider = p,
+                geminiApiKey = geminiKey,
+                customBaseUrl = customBaseUrl,
+                customApiKey = customApiKey
+            )
+            res.fold(
+                onSuccess = { models ->
+                    when (p) {
+                        AiProvider.GEMINI -> {
+                            fetchedGeminiModels = models
+                            if (geminiModel.isBlank() || geminiModel !in models) {
+                                geminiModel = models.firstOrNull().orEmpty().ifBlank { "gemini-2.5-flash" }
+                            }
+                        }
+                        AiProvider.CUSTOM -> {
+                            fetchedCustomModels = models
+                            if (customModel.isBlank() || customModel !in models) {
+                                customModel = models.firstOrNull().orEmpty().ifBlank { "gpt-4o-mini" }
+                            }
+                        }
+                        AiProvider.BUILTIN -> Unit
+                    }
+                },
+                onFailure = { e ->
+                    fetchError = e.localizedMessage ?: "Failed to fetch models"
+                }
+            )
+            isFetchingModels = false
+        }
+    }
+
+    // Auto-fetch available models when provider opens or valid credentials are entered
+    LaunchedEffect(provider, geminiKey, customBaseUrl, customApiKey) {
+        fetchError = null
+        when (provider) {
+            AiProvider.GEMINI -> {
+                if (geminiKey.trim().length >= 20) {
+                    delay(450)
+                    triggerFetch(AiProvider.GEMINI)
+                }
+            }
+            AiProvider.CUSTOM -> {
+                if (customBaseUrl.trim().startsWith("http") && customApiKey.trim().length >= 8) {
+                    delay(450)
+                    triggerFetch(AiProvider.CUSTOM)
+                }
+            }
+            AiProvider.BUILTIN -> Unit
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -153,6 +231,20 @@ fun AiApiConfigSheet(
                 modifier = Modifier.testTag("ai_provider_custom")
             )
 
+            if (provider == AiProvider.BUILTIN) {
+                val builtinModels = listOf("gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash")
+                Text(
+                    text = stringResource(R.string.ai_default_model_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ModelChipSelectorRow(
+                    models = builtinModels,
+                    selectedModel = builtinModel,
+                    onSelectModel = { builtinModel = it }
+                )
+            }
+
             if (provider == AiProvider.GEMINI) {
                 Spacer(Modifier.height(2.dp))
                 OutlinedTextField(
@@ -174,38 +266,28 @@ fun AiApiConfigSheet(
                     modifier = Modifier.fillMaxWidth().testTag("ai_gemini_key_input")
                 )
 
-                Text(
-                    text = stringResource(R.string.ai_model_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                ModelFetchHeaderRow(
+                    isFetching = isFetchingModels,
+                    canFetch = geminiKey.isNotBlank(),
+                    onRefresh = { triggerFetch(AiProvider.GEMINI) }
                 )
 
-                val geminiModels = listOf("gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash")
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    geminiModels.forEach { preset ->
-                        val active = geminiModel == preset
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (active) AiAccent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, if (active) AiAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { geminiModel = preset }
-                        ) {
-                            Text(
-                                text = preset,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (active) AiAccent else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
+                fetchError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
+
+                val geminiModels = fetchedGeminiModels.ifEmpty {
+                    listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite")
+                }
+                ModelChipSelectorRow(
+                    models = geminiModels,
+                    selectedModel = geminiModel,
+                    onSelectModel = { geminiModel = it }
+                )
 
                 OutlinedTextField(
                     value = geminiModel,
@@ -248,6 +330,28 @@ fun AiApiConfigSheet(
                     modifier = Modifier.fillMaxWidth().testTag("ai_custom_key_input")
                 )
 
+                ModelFetchHeaderRow(
+                    isFetching = isFetchingModels,
+                    canFetch = customBaseUrl.isNotBlank() && customApiKey.isNotBlank(),
+                    onRefresh = { triggerFetch(AiProvider.CUSTOM) }
+                )
+
+                fetchError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                if (fetchedCustomModels.isNotEmpty()) {
+                    ModelChipSelectorRow(
+                        models = fetchedCustomModels,
+                        selectedModel = customModel,
+                        onSelectModel = { customModel = it }
+                    )
+                }
+
                 OutlinedTextField(
                     value = customModel,
                     onValueChange = { customModel = it },
@@ -280,7 +384,8 @@ fun AiApiConfigSheet(
                             geminiModel,
                             customBaseUrl,
                             customApiKey,
-                            customModel
+                            customModel,
+                            builtinModel
                         )
                         onDismiss()
                     },
@@ -290,6 +395,102 @@ fun AiApiConfigSheet(
                     modifier = Modifier.weight(2f).testTag("ai_api_save_button")
                 ) {
                     Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModelFetchHeaderRow(
+    isFetching: Boolean,
+    canFetch: Boolean,
+    onRefresh: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = stringResource(R.string.ai_default_model_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedButton(
+            onClick = onRefresh,
+            enabled = canFetch && !isFetching,
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.testTag("ai_fetch_models_button")
+        ) {
+            if (isFetching) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = AiAccent
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.ai_fetching_models), style = MaterialTheme.typography.labelSmall)
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = AiAccent,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(stringResource(R.string.ai_fetch_models), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModelChipSelectorRow(
+    models: List<String>,
+    selectedModel: String,
+    onSelectModel: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        models.forEach { preset ->
+            val active = selectedModel == preset
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (active) AiAccent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(
+                    width = if (active) 1.5.dp else 1.dp,
+                    color = if (active) AiAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                ),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onSelectModel(preset) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (active) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = AiAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Text(
+                        text = preset,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (active) AiAccent else MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }

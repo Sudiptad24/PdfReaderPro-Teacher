@@ -1,5 +1,6 @@
 package com.rejowan.pdfreaderpro.presentation.screens.reader.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -40,6 +41,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
@@ -113,6 +116,14 @@ fun AiStudySheet(
     var customTextInput by remember { mutableStateOf("") }
     var showPageRangeDialog by remember { mutableStateOf(false) }
     var showApiSettingsSheet by remember { mutableStateOf(false) }
+    var isOutputFullscreen by remember { mutableStateOf(false) }
+
+    val canExpandOutput = hasExpandableOutput(state)
+    val effectiveFullscreen = isOutputFullscreen && canExpandOutput
+
+    BackHandler(enabled = effectiveFullscreen) {
+        isOutputFullscreen = false
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -125,123 +136,257 @@ fun AiStudySheet(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                val isTvOrLandscape = maxWidth >= 640.dp && maxWidth > maxHeight
+            if (effectiveFullscreen) {
+                AiFullscreenOutputView(
+                    state = state,
+                    onSpeakText = onSpeakText,
+                    onSelectOption = { qIdx, optIdx -> viewModel.selectQuizOption(qIdx, optIdx) },
+                    onResetQuiz = { viewModel.resetQuizAnswers() },
+                    onOpenInExamTool = {
+                        coroutineScope.launch {
+                            val saved = viewModel.saveMcqsToExamStore()
+                            if (saved != null) {
+                                isOutputFullscreen = false
+                                onDismiss()
+                                onOpenInExamTool(saved.id)
+                            }
+                        }
+                    },
+                    onOpenInCreatorTool = {
+                        coroutineScope.launch {
+                            val saved = viewModel.saveMcqsToExamStore()
+                            if (saved != null) {
+                                isOutputFullscreen = false
+                                onDismiss()
+                                onOpenInCreatorTool(saved.id)
+                            }
+                        }
+                    },
+                    onExitFullscreen = { isOutputFullscreen = false }
+                )
+            } else {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    val isWideSplitLayout = maxWidth >= 840.dp && maxHeight >= 520.dp
+                    val isCompactLandscape = !isWideSplitLayout && maxWidth > maxHeight
 
-                Column(modifier = Modifier.fillMaxSize()) {
-                    AiWorkspaceHeader(
-                        state = state,
-                        onPrevPage = {
-                            val span = (state.rangeEndPage0 - state.rangeStartPage0).coerceAtLeast(0)
-                            val newStart = (state.rangeStartPage0 - 1).coerceAtLeast(0)
-                            val newEnd = (newStart + span).coerceAtMost(state.totalPages - 1)
-                            viewModel.loadPageRange(newStart, newEnd)
-                        },
-                        onNextPage = {
-                            val span = (state.rangeEndPage0 - state.rangeStartPage0).coerceAtLeast(0)
-                            val newStart = (state.rangeStartPage0 + 1).coerceAtMost(state.totalPages - 1)
-                            val newEnd = (newStart + span).coerceAtMost(state.totalPages - 1)
-                            viewModel.loadPageRange(newStart, newEnd)
-                        },
-                        onOpenRangeDialog = { showPageRangeDialog = true },
-                        onOpenApiSettings = { showApiSettingsSheet = true },
-                        onRefresh = { viewModel.regenerateCurrentTab() },
-                        onDismiss = onDismiss
-                    )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        AiWorkspaceHeader(
+                            state = state,
+                            isCompact = isCompactLandscape,
+                            showExpandButton = canExpandOutput,
+                            onExpandOutput = { isOutputFullscreen = true },
+                            onPrevPage = {
+                                val span = (state.rangeEndPage0 - state.rangeStartPage0).coerceAtLeast(0)
+                                val newStart = (state.rangeStartPage0 - 1).coerceAtLeast(0)
+                                val newEnd = (newStart + span).coerceAtMost(state.totalPages - 1)
+                                viewModel.loadPageRange(newStart, newEnd)
+                            },
+                            onNextPage = {
+                                val span = (state.rangeEndPage0 - state.rangeStartPage0).coerceAtLeast(0)
+                                val newStart = (state.rangeStartPage0 + 1).coerceAtMost(state.totalPages - 1)
+                                val newEnd = (newStart + span).coerceAtMost(state.totalPages - 1)
+                                viewModel.loadPageRange(newStart, newEnd)
+                            },
+                            onOpenRangeDialog = { showPageRangeDialog = true },
+                            onOpenApiSettings = { showApiSettingsSheet = true },
+                            onRefresh = { viewModel.regenerateCurrentTab() },
+                            onDismiss = onDismiss
+                        )
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                    Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(if (isCompactLandscape) 6.dp else 10.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Spacer(modifier = Modifier.height(if (isCompactLandscape) 6.dp else 10.dp))
 
-                    if (isTvOrLandscape) {
-                        // Two-column TV & Tablet Landscape Workspace
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            // Left Control Rail
-                            Column(
+                        if (isWideSplitLayout) {
+                            // Two-column TV & Tablet Landscape Workspace
+                            Row(
                                 modifier = Modifier
-                                    .width(320.dp)
-                                    .fillMaxHeight()
-                                    .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                AiSourceScopeCard(
+                                // Left Control Rail
+                                Column(
+                                    modifier = Modifier
+                                        .width(310.dp)
+                                        .fillMaxHeight()
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    AiSourceScopeCard(
+                                        state = state,
+                                        onOpenRangeDialog = { showPageRangeDialog = true },
+                                        onToggleVision = { viewModel.toggleIncludeVision(it) }
+                                    )
+
+                                    AiModeVerticalSelector(
+                                        activeTab = state.activeTab,
+                                        onSelectTab = { viewModel.selectTab(it) }
+                                    )
+
+                                    if (state.activeTab == AiStudyTab.MCQ_QUIZ) {
+                                        McqCountSelectorRow(
+                                            mcqCount = state.mcqCount,
+                                            onSelectMcqCount = { viewModel.setMcqCount(it) }
+                                        )
+                                    }
+
+                                    Button(
+                                        onClick = { viewModel.generateActiveTab() },
+                                        enabled = !state.isExtractingText && state.hasSourceMaterial && !isActiveTabLoading(state),
+                                        colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
+                                        shape = RoundedCornerShape(14.dp),
+                                        contentPadding = PaddingValues(vertical = 13.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("ai_generate_primary_button")
+                                    ) {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.ai_generate_action),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    }
+
+                                    if (state.hasSourceMaterial && !state.isExtractingText) {
+                                        AiQuestionBar(
+                                            value = followUpInput,
+                                            onValueChange = { followUpInput = it },
+                                            onSend = {
+                                                val q = followUpInput.trim()
+                                                if (q.isNotEmpty()) {
+                                                    viewModel.askFollowUp(q)
+                                                    followUpInput = ""
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+
+                                // Right Main Output Stage
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(18.dp)
+                                    ) {
+                                        AiMainStageContent(
+                                            state = state,
+                                            isLargeDisplay = true,
+                                            customTextInput = customTextInput,
+                                            onCustomTextChange = { customTextInput = it },
+                                            onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
+                                            onGenerateNow = { viewModel.generateActiveTab() },
+                                            onRetryExtract = {
+                                                viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
+                                            },
+                                            onPickRange = { showPageRangeDialog = true },
+                                            onSpeakText = onSpeakText,
+                                            onExpandOutput = { isOutputFullscreen = true },
+                                            onOpenApiSettings = { showApiSettingsSheet = true },
+                                            onSelectMcqCount = { viewModel.setMcqCount(it) },
+                                            showMcqCountRow = false,
+                                            onSelectOption = { qIdx, optIdx -> viewModel.selectQuizOption(qIdx, optIdx) },
+                                            onResetQuiz = { viewModel.resetQuizAnswers() },
+                                            onOpenInExamTool = {
+                                                coroutineScope.launch {
+                                                    val saved = viewModel.saveMcqsToExamStore()
+                                                    if (saved != null) {
+                                                        onDismiss()
+                                                        onOpenInExamTool(saved.id)
+                                                    }
+                                                }
+                                            },
+                                            onOpenInCreatorTool = {
+                                                coroutineScope.launch {
+                                                    val saved = viewModel.saveMcqsToExamStore()
+                                                    if (saved != null) {
+                                                        onDismiss()
+                                                        onOpenInCreatorTool(saved.id)
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (isCompactLandscape) {
+                            // Phone Compact Landscape: 1 slim horizontal control bar + maximum vertical height for output
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AiSourceScopeChipsOnly(
                                     state = state,
                                     onOpenRangeDialog = { showPageRangeDialog = true },
                                     onToggleVision = { viewModel.toggleIncludeVision(it) }
                                 )
 
-                                AiModeVerticalSelector(
+                                AiModePillRow(
                                     activeTab = state.activeTab,
-                                    onSelectTab = { viewModel.selectTab(it) }
+                                    onSelectTab = { viewModel.selectTab(it) },
+                                    enableScroll = false
                                 )
 
-                                if (state.activeTab == AiStudyTab.MCQ_QUIZ) {
-                                    McqCountSelectorRow(
-                                        mcqCount = state.mcqCount,
-                                        onSelectMcqCount = { viewModel.setMcqCount(it) }
-                                    )
-                                }
-
-                                Button(
-                                    onClick = { viewModel.generateActiveTab() },
-                                    enabled = !state.isExtractingText && state.hasSourceMaterial && !isActiveTabLoading(state),
-                                    colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(vertical = 13.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("ai_generate_primary_button")
-                                ) {
-                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.ai_generate_action),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                }
-
-                                if (state.hasSourceMaterial && !state.isExtractingText) {
-                                    AiQuestionBar(
-                                        value = followUpInput,
-                                        onValueChange = { followUpInput = it },
-                                        onSend = {
-                                            val q = followUpInput.trim()
-                                            if (q.isNotEmpty()) {
-                                                viewModel.askFollowUp(q)
-                                                followUpInput = ""
-                                            }
+                                if (state.hasSourceMaterial && !state.isExtractingText && !isActiveTabLoading(state)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = AiAccent,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { viewModel.generateActiveTab() }
+                                            .testTag("ai_compact_generate_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                            Text(
+                                                text = stringResource(R.string.ai_generate_action),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = Color.White
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                             }
 
-                            // Right Main Output Stage
+                            Spacer(modifier = Modifier.height(6.dp))
+
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .weight(1f)
-                                    .fillMaxHeight()
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(18.dp)
+                                        .padding(12.dp)
                                 ) {
                                     AiMainStageContent(
                                         state = state,
-                                        isLargeDisplay = true,
+                                        isLargeDisplay = false,
                                         customTextInput = customTextInput,
                                         onCustomTextChange = { customTextInput = it },
                                         onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
@@ -251,9 +396,10 @@ fun AiStudySheet(
                                         },
                                         onPickRange = { showPageRangeDialog = true },
                                         onSpeakText = onSpeakText,
+                                        onExpandOutput = { isOutputFullscreen = true },
                                         onOpenApiSettings = { showApiSettingsSheet = true },
                                         onSelectMcqCount = { viewModel.setMcqCount(it) },
-                                        showMcqCountRow = false,
+                                        showMcqCountRow = true,
                                         onSelectOption = { qIdx, optIdx -> viewModel.selectQuizOption(qIdx, optIdx) },
                                         onResetQuiz = { viewModel.resetQuizAnswers() },
                                         onOpenInExamTool = {
@@ -277,89 +423,90 @@ fun AiStudySheet(
                                     )
                                 }
                             }
-                        }
-                    } else {
-                        // Portrait Phone Full-Screen Workspace
-                        AiSourceScopeCompactBar(
-                            state = state,
-                            onOpenRangeDialog = { showPageRangeDialog = true },
-                            onToggleVision = { viewModel.toggleIncludeVision(it) }
-                        )
+                        } else {
+                            // Portrait Phone Full-Screen Workspace
+                            AiSourceScopeCompactBar(
+                                state = state,
+                                onOpenRangeDialog = { showPageRangeDialog = true },
+                                onToggleVision = { viewModel.toggleIncludeVision(it) }
+                            )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                        AiModePillRow(
-                            activeTab = state.activeTab,
-                            onSelectTab = { viewModel.selectTab(it) }
-                        )
+                            AiModePillRow(
+                                activeTab = state.activeTab,
+                                onSelectTab = { viewModel.selectTab(it) }
+                            )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        ) {
-                            Box(
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(14.dp)
+                                    .fillMaxWidth()
+                                    .weight(1f)
                             ) {
-                                AiMainStageContent(
-                                    state = state,
-                                    isLargeDisplay = false,
-                                    customTextInput = customTextInput,
-                                    onCustomTextChange = { customTextInput = it },
-                                    onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
-                                    onGenerateNow = { viewModel.generateActiveTab() },
-                                    onRetryExtract = {
-                                        viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
-                                    },
-                                    onPickRange = { showPageRangeDialog = true },
-                                    onSpeakText = onSpeakText,
-                                    onOpenApiSettings = { showApiSettingsSheet = true },
-                                    onSelectMcqCount = { viewModel.setMcqCount(it) },
-                                    showMcqCountRow = true,
-                                    onSelectOption = { qIdx, optIdx -> viewModel.selectQuizOption(qIdx, optIdx) },
-                                    onResetQuiz = { viewModel.resetQuizAnswers() },
-                                    onOpenInExamTool = {
-                                        coroutineScope.launch {
-                                            val saved = viewModel.saveMcqsToExamStore()
-                                            if (saved != null) {
-                                                onDismiss()
-                                                onOpenInExamTool(saved.id)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(14.dp)
+                                ) {
+                                    AiMainStageContent(
+                                        state = state,
+                                        isLargeDisplay = false,
+                                        customTextInput = customTextInput,
+                                        onCustomTextChange = { customTextInput = it },
+                                        onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
+                                        onGenerateNow = { viewModel.generateActiveTab() },
+                                        onRetryExtract = {
+                                            viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
+                                        },
+                                        onPickRange = { showPageRangeDialog = true },
+                                        onSpeakText = onSpeakText,
+                                        onExpandOutput = { isOutputFullscreen = true },
+                                        onOpenApiSettings = { showApiSettingsSheet = true },
+                                        onSelectMcqCount = { viewModel.setMcqCount(it) },
+                                        showMcqCountRow = true,
+                                        onSelectOption = { qIdx, optIdx -> viewModel.selectQuizOption(qIdx, optIdx) },
+                                        onResetQuiz = { viewModel.resetQuizAnswers() },
+                                        onOpenInExamTool = {
+                                            coroutineScope.launch {
+                                                val saved = viewModel.saveMcqsToExamStore()
+                                                if (saved != null) {
+                                                    onDismiss()
+                                                    onOpenInExamTool(saved.id)
+                                                }
+                                            }
+                                        },
+                                        onOpenInCreatorTool = {
+                                            coroutineScope.launch {
+                                                val saved = viewModel.saveMcqsToExamStore()
+                                                if (saved != null) {
+                                                    onDismiss()
+                                                    onOpenInCreatorTool(saved.id)
+                                                }
                                             }
                                         }
-                                    },
-                                    onOpenInCreatorTool = {
-                                        coroutineScope.launch {
-                                            val saved = viewModel.saveMcqsToExamStore()
-                                            if (saved != null) {
-                                                onDismiss()
-                                                onOpenInCreatorTool(saved.id)
-                                            }
+                                    )
+                                }
+                            }
+
+                            if (state.hasSourceMaterial && !state.isExtractingText) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                AiQuestionBar(
+                                    value = followUpInput,
+                                    onValueChange = { followUpInput = it },
+                                    onSend = {
+                                        val q = followUpInput.trim()
+                                        if (q.isNotEmpty()) {
+                                            viewModel.askFollowUp(q)
+                                            followUpInput = ""
                                         }
                                     }
                                 )
                             }
-                        }
-
-                        if (state.hasSourceMaterial && !state.isExtractingText) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            AiQuestionBar(
-                                value = followUpInput,
-                                onValueChange = { followUpInput = it },
-                                onSend = {
-                                    val q = followUpInput.trim()
-                                    if (q.isNotEmpty()) {
-                                        viewModel.askFollowUp(q)
-                                        followUpInput = ""
-                                    }
-                                }
-                            )
                         }
                     }
                 }
@@ -383,14 +530,15 @@ fun AiStudySheet(
     if (showApiSettingsSheet) {
         AiApiConfigSheet(
             currentConfig = state.activeConfig,
-            onSave = { provider, geminiKey, geminiModel, customBaseUrl, customKey, customModel ->
+            onSave = { provider, geminiKey, geminiModel, customBaseUrl, customKey, customModel, builtinModel ->
                 viewModel.saveAiConfig(
                     provider = provider,
                     geminiApiKey = geminiKey,
                     geminiModel = geminiModel,
                     customBaseUrl = customBaseUrl,
                     customApiKey = customKey,
-                    customModel = customModel
+                    customModel = customModel,
+                    builtinModel = builtinModel
                 )
             },
             onDismiss = { showApiSettingsSheet = false }
@@ -404,9 +552,18 @@ private fun isActiveTabLoading(state: AiStudyState): Boolean = when (state.activ
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Loading
 }
 
+private fun hasExpandableOutput(state: AiStudyState): Boolean = when (state.activeTab) {
+    AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Streaming || state.summaryState is AiTextUiState.Success
+    AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Streaming || state.explainState is AiTextUiState.Success
+    AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Success
+}
+
 @Composable
 private fun AiWorkspaceHeader(
     state: AiStudyState,
+    isCompact: Boolean = false,
+    showExpandButton: Boolean = false,
+    onExpandOutput: () -> Unit = {},
     onPrevPage: () -> Unit,
     onNextPage: () -> Unit,
     onOpenRangeDialog: () -> Unit,
@@ -417,7 +574,7 @@ private fun AiWorkspaceHeader(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
@@ -427,7 +584,7 @@ private fun AiWorkspaceHeader(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = null,
                 tint = AiAccent,
-                modifier = Modifier.padding(9.dp).size(20.dp)
+                modifier = Modifier.padding(if (isCompact) 7.dp else 9.dp).size(if (isCompact) 18.dp else 20.dp)
             )
         }
 
@@ -438,13 +595,13 @@ private fun AiWorkspaceHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val providerLabel = when (state.activeConfig.provider) {
-                AiProvider.BUILTIN -> stringResource(R.string.ai_provider_builtin)
-                AiProvider.GEMINI -> state.activeConfig.geminiModel
-                AiProvider.CUSTOM -> state.activeConfig.customModel
+            val modelLabel = when (state.activeConfig.provider) {
+                AiProvider.BUILTIN -> state.activeConfig.builtinModel.ifBlank { "gemini-4-hydrogen" }
+                AiProvider.GEMINI -> state.activeConfig.geminiModel.ifBlank { "gemini-2.5-flash" }
+                AiProvider.CUSTOM -> state.activeConfig.customModel.ifBlank { "gpt-4o-mini" }
             }
             Text(
-                text = "${state.documentTitle.ifBlank { "Document" }} • $providerLabel",
+                text = "${state.documentTitle.ifBlank { "Document" }} • $modelLabel",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -499,6 +656,19 @@ private fun AiWorkspaceHeader(
                         modifier = Modifier.size(18.dp)
                     )
                 }
+            }
+        }
+
+        if (showExpandButton) {
+            IconButton(
+                onClick = onExpandOutput,
+                modifier = Modifier.size(40.dp).testTag("ai_header_fullscreen_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Fullscreen,
+                    contentDescription = stringResource(R.string.study_output_fullscreen),
+                    tint = AiAccent
+                )
             }
         }
 
@@ -630,59 +800,74 @@ private fun AiSourceScopeCompactBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = AiAccent.copy(alpha = 0.12f),
-            border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.35f)),
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onOpenRangeDialog)
-                .testTag("ai_range_compact_chip")
-        ) {
-            Text(
-                text = "${state.pageLabel.ifBlank { "Page ${state.currentPage0 + 1}" }} • ${stringResource(R.string.ai_range_button)}",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = AiAccent,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-            )
-        }
+        AiSourceScopeChipsOnly(
+            state = state,
+            onOpenRangeDialog = onOpenRangeDialog,
+            onToggleVision = onToggleVision
+        )
+    }
+}
 
-        val visionOn = state.includeVisionImages || state.isVisionActive
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (visionOn) CorrectGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(
-                1.dp,
-                if (visionOn) CorrectGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            ),
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .clickable { onToggleVision(!state.includeVisionImages) }
-                .testTag("ai_vision_compact_chip")
+@Composable
+private fun AiSourceScopeChipsOnly(
+    state: AiStudyState,
+    onOpenRangeDialog: () -> Unit,
+    onToggleVision: (Boolean) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = AiAccent.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onOpenRangeDialog)
+            .testTag("ai_range_compact_chip")
+    ) {
+        Text(
+            text = "${state.pageLabel.ifBlank { "Page ${state.currentPage0 + 1}" }} • ${stringResource(R.string.ai_range_button)}",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = AiAccent,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+        )
+    }
+
+    val visionOn = state.includeVisionImages || state.isVisionActive
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (visionOn) CorrectGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            1.dp,
+            if (visionOn) CorrectGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        ),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onToggleVision(!state.includeVisionImages) }
+            .testTag("ai_vision_compact_chip")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ImageSearch,
-                    contentDescription = null,
-                    tint = if (visionOn) CorrectGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = if (state.isVisionActive) {
-                        stringResource(R.string.ai_vision_badge_count, state.sourceImages.size)
-                    } else {
-                        stringResource(R.string.ai_vision_chip)
-                    },
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (visionOn) FontWeight.Bold else FontWeight.Medium
-                    ),
-                    color = if (visionOn) CorrectGreen else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.ImageSearch,
+                contentDescription = null,
+                tint = if (visionOn) CorrectGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = if (state.isVisionActive) {
+                    stringResource(R.string.ai_vision_badge_count, state.sourceImages.size)
+                } else {
+                    stringResource(R.string.ai_vision_chip)
+                },
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (visionOn) FontWeight.Bold else FontWeight.Medium
+                ),
+                maxLines = 1,
+                color = if (visionOn) CorrectGreen else MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -729,17 +914,23 @@ private fun AiModeVerticalSelector(
 @Composable
 private fun AiModePillRow(
     activeTab: AiStudyTab,
-    onSelectTab: (AiStudyTab) -> Unit
+    onSelectTab: (AiStudyTab) -> Unit,
+    enableScroll: Boolean = true
 ) {
     val tabs = listOf(
         AiStudyTab.SUMMARY to R.string.ai_summary_tab,
         AiStudyTab.EXPLAIN_BN to R.string.ai_explain_tab,
         AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab
     )
-    Row(
-        modifier = Modifier
+    val rowModifier = if (enableScroll) {
+        Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .horizontalScroll(rememberScrollState())
+    } else {
+        Modifier
+    }
+    Row(
+        modifier = rowModifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         tabs.forEach { (tab, titleRes) ->
@@ -822,6 +1013,7 @@ private fun AiMainStageContent(
     onRetryExtract: () -> Unit,
     onPickRange: () -> Unit,
     onSpeakText: (String) -> Unit,
+    onExpandOutput: () -> Unit,
     onOpenApiSettings: () -> Unit,
     onSelectMcqCount: (Int) -> Unit,
     showMcqCountRow: Boolean,
@@ -868,7 +1060,8 @@ private fun AiMainStageContent(
                 isLargeDisplay = isLargeDisplay,
                 onGenerateNow = onGenerateNow,
                 onOpenApiSettings = onOpenApiSettings,
-                onSpeakText = onSpeakText
+                onSpeakText = onSpeakText,
+                onExpandOutput = onExpandOutput
             )
             AiStudyTab.EXPLAIN_BN -> AiTextContentView(
                 uiState = state.explainState,
@@ -876,7 +1069,8 @@ private fun AiMainStageContent(
                 isLargeDisplay = isLargeDisplay,
                 onGenerateNow = onGenerateNow,
                 onOpenApiSettings = onOpenApiSettings,
-                onSpeakText = onSpeakText
+                onSpeakText = onSpeakText,
+                onExpandOutput = onExpandOutput
             )
             AiStudyTab.MCQ_QUIZ -> AiQuizContentView(
                 uiState = state.quizState,
@@ -890,6 +1084,7 @@ private fun AiMainStageContent(
                 onResetQuiz = onResetQuiz,
                 onOpenInExamTool = onOpenInExamTool,
                 onOpenInCreatorTool = onOpenInCreatorTool,
+                onExpandOutput = onExpandOutput,
                 onOpenApiSettings = onOpenApiSettings
             )
         }
@@ -1059,7 +1254,8 @@ private fun AiTextContentView(
     isLargeDisplay: Boolean,
     onGenerateNow: () -> Unit,
     onOpenApiSettings: () -> Unit,
-    onSpeakText: (String) -> Unit
+    onSpeakText: (String) -> Unit,
+    onExpandOutput: () -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
 
@@ -1094,8 +1290,24 @@ private fun AiTextContentView(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    OutlinedButton(
+                        onClick = onExpandOutput,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("ai_expand_output_button")
+                    ) {
+                        Icon(Icons.Rounded.Fullscreen, contentDescription = null, tint = AiAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.study_output_fullscreen), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
                 AiFormattedMarkdown(
                     markdown = uiState.text,
                     accentColor = AiAccent,
@@ -1113,7 +1325,9 @@ private fun AiTextContentView(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1147,6 +1361,22 @@ private fun AiTextContentView(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.tts_read_aloud), style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    OutlinedButton(
+                        onClick = onExpandOutput,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("ai_expand_output_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fullscreen,
+                            contentDescription = null,
+                            tint = AiAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.study_output_fullscreen), style = MaterialTheme.typography.labelMedium)
                     }
                 }
 
@@ -1248,6 +1478,7 @@ private fun AiQuizContentView(
     onResetQuiz: () -> Unit,
     onOpenInExamTool: () -> Unit,
     onOpenInCreatorTool: () -> Unit,
+    onExpandOutput: () -> Unit,
     onOpenApiSettings: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1337,6 +1568,17 @@ private fun AiQuizContentView(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = onExpandOutput,
+                                        modifier = Modifier.size(40.dp).testTag("ai_quiz_expand_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Fullscreen,
+                                            contentDescription = stringResource(R.string.study_output_fullscreen),
+                                            tint = AiAccent
                                         )
                                     }
                                 }
@@ -1671,4 +1913,252 @@ private fun AiPageRangeDialog(
         }
     )
 }
+
+@Composable
+private fun AiFullscreenOutputView(
+    state: AiStudyState,
+    onSpeakText: (String) -> Unit,
+    onSelectOption: (Int, Int) -> Unit,
+    onResetQuiz: () -> Unit,
+    onOpenInExamTool: () -> Unit,
+    onOpenInCreatorTool: () -> Unit,
+    onExitFullscreen: () -> Unit
+) {
+    val clipboardManager = LocalClipboardManager.current
+    val tabLabel = when (state.activeTab) {
+        AiStudyTab.SUMMARY -> stringResource(R.string.ai_summary_tab)
+        AiStudyTab.EXPLAIN_BN -> stringResource(R.string.ai_explain_tab)
+        AiStudyTab.MCQ_QUIZ -> stringResource(R.string.ai_quiz_tab)
+    }
+
+    val activeText = when (state.activeTab) {
+        AiStudyTab.SUMMARY -> when (val s = state.summaryState) {
+            is AiTextUiState.Streaming -> s.text
+            is AiTextUiState.Success -> s.text
+            else -> ""
+        }
+        AiStudyTab.EXPLAIN_BN -> when (val s = state.explainState) {
+            is AiTextUiState.Streaming -> s.text
+            is AiTextUiState.Success -> s.text
+            else -> ""
+        }
+        AiStudyTab.MCQ_QUIZ -> ""
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AiAccent.copy(alpha = 0.14f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = AiAccent,
+                        modifier = Modifier.padding(7.dp).size(18.dp)
+                    )
+                }
+                Text(
+                    text = tabLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = AiAccent.copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        text = state.pageLabel.ifBlank { "Page ${state.currentPage0 + 1}" },
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = AiAccent,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (state.activeTab != AiStudyTab.MCQ_QUIZ && activeText.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = { clipboardManager.setText(AnnotatedString(activeText)) },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("ai_fullscreen_copy_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            tint = AiAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.copy), style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    OutlinedButton(
+                        onClick = { onSpeakText(activeText) },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("ai_fullscreen_speak_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = null,
+                            tint = AiAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.tts_read_aloud), style = MaterialTheme.typography.labelMedium)
+                    }
+                } else if (state.activeTab == AiStudyTab.MCQ_QUIZ && state.quizState is AiQuizUiState.Success) {
+                    Button(
+                        onClick = onOpenInExamTool,
+                        colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("ai_fullscreen_start_exam_button")
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.ai_mcq_start_exam), style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenInCreatorTool,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("ai_fullscreen_edit_creator_button")
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = AiAccent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.ai_mcq_edit_in_creator), style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    if (state.selectedAnswers.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = onResetQuiz,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(stringResource(R.string.reset), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onExitFullscreen,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("ai_exit_fullscreen_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FullscreenExit,
+                        contentDescription = null,
+                        tint = AiAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.study_output_exit_fullscreen), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        )
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (state.activeTab) {
+                AiStudyTab.SUMMARY, AiStudyTab.EXPLAIN_BN -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 24.dp)
+                    ) {
+                        AiFormattedMarkdown(
+                            markdown = activeText,
+                            accentColor = AiAccent,
+                            isLargeDisplay = true,
+                            modifier = Modifier.testTag("ai_fullscreen_result_text")
+                        )
+                    }
+                }
+
+                AiStudyTab.MCQ_QUIZ -> {
+                    val quiz = state.quizState as? AiQuizUiState.Success
+                    if (quiz != null) {
+                        val total = quiz.questions.size
+                        val answered = state.selectedAnswers.size
+                        val correctCount = state.selectedAnswers.count { (qIdx, optIdx) ->
+                            quiz.questions.getOrNull(qIdx)?.correctIndex == optIdx
+                        }
+
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 24.dp)
+                        ) {
+                            if (answered > 0) {
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Quiz, contentDescription = null, tint = AiAccent, modifier = Modifier.size(18.dp))
+                                            Text(
+                                                text = "$correctCount / $total (${answered}/$total)",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = AiAccent
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            itemsIndexed(quiz.questions) { qIdx, item ->
+                                AiMcqCard(
+                                    index = qIdx,
+                                    item = item,
+                                    pickedIndex = state.selectedAnswers[qIdx],
+                                    onPick = { optIdx -> onSelectOption(qIdx, optIdx) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 

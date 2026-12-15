@@ -5,6 +5,7 @@ import android.util.Base64
 import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.data.local.AiStudyConfig
 import io.ktor.client.HttpClient
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -76,7 +77,7 @@ class AiStudyService(
                 AiProvider.BUILTIN -> throw IllegalStateException("Use built-in Firebase AI for BUILTIN provider.")
                 AiProvider.GEMINI -> callGemini(
                     apiKey = config.geminiApiKey,
-                    model = config.geminiModel.ifBlank { "gemini-2.0-flash" },
+                    model = config.geminiModel.ifBlank { "gemini-2.5-flash" },
                     prompt = prompt,
                     systemInstruction = systemInstruction,
                     expectJson = expectJson,
@@ -93,6 +94,127 @@ class AiStudyService(
         } catch (t: Throwable) {
             Result.failure(t)
         }
+    }
+
+    suspend fun fetchAvailableModels(
+        provider: AiProvider,
+        geminiApiKey: String,
+        customBaseUrl: String,
+        customApiKey: String
+    ): Result<List<String>> {
+        return try {
+            val models = when (provider) {
+                AiProvider.BUILTIN -> listOf(
+                    "gemini-4-hydrogen",
+                    "gemini-3.5-flash-lite",
+                    "gemini-3.8-flash"
+                )
+                AiProvider.GEMINI -> fetchGeminiModels(geminiApiKey)
+                AiProvider.CUSTOM -> fetchOpenAiModels(customBaseUrl, customApiKey)
+            }
+            Result.success(models)
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    private suspend fun fetchGeminiModels(apiKey: String): List<String> {
+        val trimmedKey = apiKey.trim()
+        require(trimmedKey.isNotBlank()) { "Enter your Gemini API key first to load models." }
+
+        val url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=$trimmedKey"
+        val response = client.get(url)
+        val raw = response.bodyAsText()
+        val parsed = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+
+        parsed?.get("error")?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull?.let { msg ->
+            throw IllegalStateException(msg.ifBlank { "Failed to load Gemini models (HTTP ${response.status.value})" })
+        }
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException("Failed to fetch Gemini models (HTTP ${response.status.value}). Check API key.")
+        }
+
+        val modelsArray = parsed?.get("models") as? JsonArray ?: emptyList<JsonObject>()
+        val extracted = modelsArray.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            val methods = (obj["supportedGenerationMethods"] as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                .orEmpty()
+            if ("generateContent" !in methods) return@mapNotNull null
+
+            val rawName = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val id = rawName.removePrefix("models/").trim()
+            if (id.isBlank()) return@mapNotNull null
+
+            val lower = id.lowercase()
+            val excluded = listOf("embedding", "aqa", "bison", "gecko", "imagen", "veo", "tts", "robotics", "computer-use", "pro-vision", "1.0")
+            if (excluded.any { it in lower }) return@mapNotNull null
+            id
+        }.distinct()
+
+        if (extracted.isEmpty()) {
+            throw IllegalStateException("No generative models returned for this key.")
+        }
+
+        return extracted.sortedWith(
+            compareByDescending<String> { modelSortScore(it) }
+                .thenBy { it }
+        )
+    }
+
+    private fun modelSortScore(modelId: String): Int {
+        val lower = modelId.lowercase()
+        var score = 0
+        when {
+            "4" in lower -> score += 400
+            "3.8" in lower -> score += 380
+            "3.5" in lower -> score += 350
+            "3" in lower -> score += 300
+            "2.5" in lower -> score += 250
+            "2.0" in lower -> score += 200
+            "1.5" in lower -> score += 100
+        }
+        if ("flash" in lower) score += 40
+        if ("pro" in lower) score += 30
+        if ("lite" in lower) score += 10
+        if ("latest" in lower) score += 5
+        if ("exp" in lower || "preview" in lower) score -= 5
+        return score
+    }
+
+    private suspend fun fetchOpenAiModels(baseUrl: String, apiKey: String): List<String> {
+        val base = baseUrl.trim().trimEnd('/').removeSuffix("/chat/completions")
+        val key = apiKey.trim()
+        require(base.isNotBlank()) { "Enter Custom API Base URL first." }
+        require(key.isNotBlank()) { "Enter Custom API Key first." }
+
+        val url = "$base/models"
+        val response = client.get(url) {
+            header("Authorization", "Bearer $key")
+        }
+        val raw = response.bodyAsText()
+        val parsed = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+
+        parsed?.get("error")?.let { err ->
+            val msg = (err as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull ?: err.toString()
+            throw IllegalStateException(msg.ifBlank { "Failed to load models (HTTP ${response.status.value})" })
+        }
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException("Failed to fetch models (HTTP ${response.status.value}). Verify Base URL and Key.")
+        }
+
+        val dataArray = (parsed?.get("data") as? JsonArray)
+            ?: (parsed?.get("models") as? JsonArray)
+            ?: emptyList<JsonObject>()
+
+        val models = dataArray.mapNotNull { el ->
+            (el as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
+        }.distinct().sorted()
+
+        if (models.isEmpty()) {
+            throw IllegalStateException("No models returned from endpoint.")
+        }
+        return models
     }
 
     private fun encodeBitmapToJpegBase64(bitmap: Bitmap): String? {
@@ -145,7 +267,7 @@ $clipped"""
         val trimmedKey = apiKey.trim()
         require(trimmedKey.isNotBlank()) { "Gemini API key is missing. Add your API key in Settings -> AI Study & API." }
 
-        val cleanModel = model.trim().ifEmpty { "gemini-2.0-flash" }
+        val cleanModel = model.trim().ifEmpty { "gemini-2.5-flash" }
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$trimmedKey"
 
         val body = buildJsonObject {

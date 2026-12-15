@@ -1869,7 +1869,7 @@
     <string name="click_to_view_note">নোট দেখতে ট্যাপ করুন</string>
 
     <!-- AI Study Assistant & TTS -->
-    <string name="ai_study_assistant">এআই স্টাডি অ্যাসিস্ট্যান্ট</string>
+    <string name="ai_study_assistant">স্টাডি অ্যাসিস্ট্যান্ট</string>
     <string name="ai_study_assistant_desc">সারসংক্ষেপ, সহজ বাংলায় ব্যাখ্যা এবং তাৎক্ষণিক MCQ কুইজ তৈরি</string>
     <string name="ai_summary_tab">সারসংক্ষেপ</string>
     <string name="ai_explain_tab">সহজ ভাষায় ব্যাখ্যা</string>
@@ -1878,7 +1878,7 @@
     <string name="ai_generating_quiz">MCQ প্রশ্ন তৈরি হচ্ছে…</string>
     <string name="ai_ask_placeholder">এই পেজ সম্পর্কে যেকোনো প্রশ্ন লিখুন…</string>
     <string name="ai_ask_send">জিজ্ঞাসা করুন</string>
-    <string name="ai_short_label">AI</string>
+    <string name="ai_short_label">স্টাডি</string>
     <string name="tts_read_aloud">অডিও রিডার (TTS)</string>
     <string name="tts_read_aloud_desc">এই পেজটি শুনে পড়ুন</string>
     <string name="tts_no_text_found">এই পেজে পড়ার মতো কোনো টেক্সট পাওয়া যায়নি</string>
@@ -1891,10 +1891,10 @@
     <string name="next_page">পরের পেজ</string>
 
     <!-- AI API Settings & Enhanced Study Assistant -->
-    <string name="ai_settings_section">এআই স্টাডি ও API</string>
-    <string name="ai_api_settings_title">AI প্রোভাইডার ও API কী</string>
-    <string name="ai_api_settings_subtitle">বিল্ট-ইন Gemini অথবা আপনার নিজস্ব Gemini / কাস্টম API কী সেট করুন</string>
-    <string name="ai_provider_builtin">বিল্ট-ইন AI (সুপারিশকৃত)</string>
+    <string name="ai_settings_section">স্টাডি অ্যাসিস্ট্যান্ট ও API</string>
+    <string name="ai_api_settings_title">স্টাডি প্রোভাইডার ও API কী</string>
+    <string name="ai_api_settings_subtitle">বিল্ট-ইন মডেল অথবা আপনার নিজস্ব Gemini / কাস্টম API কী সেট করুন</string>
+    <string name="ai_provider_builtin">বিল্ট-ইন মডেল (সুপারিশকৃত)</string>
     <string name="ai_provider_builtin_desc">আলাদা কোনো API কী ছাড়াই সরাসরি কাজ করবে</string>
     <string name="ai_provider_gemini">নিজস্ব Gemini API কী</string>
     <string name="ai_provider_gemini_desc">আপনার নিজস্ব Google AI Studio Gemini কী ও মডেল ব্যবহার করুন</string>
@@ -1950,5 +1950,12 @@
     <string name="timer_sound_dialog_title">অ্যালার্ট সাউন্ড বেছে নিন</string>
     <string name="timer_sound_preview">শুনে দেখুন</string>
     <string name="timer_sound_choose_phone">ফোন থেকে অডিও বেছে নিন</string>
+
+    <!-- Study Output Fullscreen & Live Model Fetching -->
+    <string name="study_output_fullscreen">ফুলস্ক্রিন</string>
+    <string name="study_output_exit_fullscreen">ফুলস্ক্রিন বন্ধ করুন</string>
+    <string name="ai_default_model_label">উপলব্ধ মডেল (ডিফল্ট সেট করতে ট্যাপ করুন)</string>
+    <string name="ai_fetch_models">রিফ্রেশ</string>
+    <string name="ai_fetching_models">লোড হচ্ছে…</string>
 </resources>
 

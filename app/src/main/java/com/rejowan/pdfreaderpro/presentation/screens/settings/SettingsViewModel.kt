@@ -372,7 +372,8 @@ class SettingsViewModel(
         geminiModel: String,
         customBaseUrl: String,
         customApiKey: String,
-        customModel: String
+        customModel: String,
+        builtinModel: String = "gemini-4-hydrogen"
     ) {
         viewModelScope.launch {
             aiPreferencesStore.saveFullConfig(
@@ -381,7 +382,8 @@ class SettingsViewModel(
                 geminiModel = geminiModel,
                 customBaseUrl = customBaseUrl,
                 customApiKey = customApiKey,
-                customModel = customModel
+                customModel = customModel,
+                builtinModel = builtinModel
             )
         }
     }

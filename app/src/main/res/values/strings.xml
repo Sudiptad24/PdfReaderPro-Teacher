@@ -2004,7 +2004,7 @@
     <string name="click_to_view_note">Tap note to view</string>
 
     <!-- AI Study Assistant & TTS -->
-    <string name="ai_study_assistant">AI Study Assistant</string>
+    <string name="ai_study_assistant">Study Assistant</string>
     <string name="ai_study_assistant_desc">Summarize, explain in simple Bengali, or generate instant MCQs</string>
     <string name="ai_summary_tab">Summary</string>
     <string name="ai_explain_tab">Easy Explanation</string>
@@ -2013,7 +2013,7 @@
     <string name="ai_generating_quiz">Generating interactive MCQs…</string>
     <string name="ai_ask_placeholder">Ask anything about this page…</string>
     <string name="ai_ask_send">Ask</string>
-    <string name="ai_short_label">AI</string>
+    <string name="ai_short_label">Study</string>
     <string name="tts_read_aloud">Audio Reader (TTS)</string>
     <string name="tts_read_aloud_desc">Listen to this page read aloud</string>
     <string name="tts_no_text_found">No readable text found on this page</string>
@@ -2026,10 +2026,10 @@
     <string name="next_page">Next page</string>
 
     <!-- AI API Settings & Enhanced Study Assistant -->
-    <string name="ai_settings_section">AI STUDY &amp; API</string>
-    <string name="ai_api_settings_title">AI Provider &amp; API Key</string>
-    <string name="ai_api_settings_subtitle">Built-in Gemini or your own Gemini / Custom API key</string>
-    <string name="ai_provider_builtin">Built-in AI (Recommended)</string>
+    <string name="ai_settings_section">STUDY ASSISTANT &amp; API</string>
+    <string name="ai_api_settings_title">Study Provider &amp; API Key</string>
+    <string name="ai_api_settings_subtitle">Built-in model or your own Gemini / Custom API key</string>
+    <string name="ai_provider_builtin">Built-in Model (Recommended)</string>
     <string name="ai_provider_builtin_desc">Works out of the box with no manual API key setup</string>
     <string name="ai_provider_gemini">Personal Gemini API Key</string>
     <string name="ai_provider_gemini_desc">Use your own Google AI Studio Gemini key and model</string>
@@ -2085,4 +2085,11 @@
     <string name="timer_sound_dialog_title">Choose Alert Sound</string>
     <string name="timer_sound_preview">Preview sound</string>
     <string name="timer_sound_choose_phone">Choose Audio from Phone</string>
+
+    <!-- Study Output Fullscreen & Live Model Fetching -->
+    <string name="study_output_fullscreen">Fullscreen</string>
+    <string name="study_output_exit_fullscreen">Exit Fullscreen</string>
+    <string name="ai_default_model_label">Available Models (Tap to set default)</string>
+    <string name="ai_fetch_models">Refresh</string>
+    <string name="ai_fetching_models">Loading…</string>
 </resources>

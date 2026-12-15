@@ -210,10 +210,10 @@ fun ReaderScreen(
     var pendingStickyCoords by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
 
-    LaunchedEffect(state.editingHighlightId, state.highlights) {
+    LaunchedEffect(state.editingHighlightId, state.highlights, state.documentHighlights) {
         val editingId = state.editingHighlightId
         if (editingId != null) {
-            val hl = state.highlights.firstOrNull { it.id == editingId }
+            val hl = state.allHighlights.firstOrNull { it.id == editingId }
             if (hl != null && !hl.note.isNullOrBlank()) {
                 activeRedPinHighlight = hl
             }
@@ -816,22 +816,24 @@ fun ReaderScreen(
 
                 // The app's own selection actions, anchored under the selection. The
                 // system menu keeps Copy and friends above it.
-                val isEditingHighlight = state.isHighlightPickerVisible && state.editingHighlightId != null
+                val isEditingRoomHighlight = state.isHighlightPickerVisible &&
+                    state.editingHighlightId != null &&
+                    state.editingHighlight != null
                 val isCreatingHighlight = state.isHighlightPickerVisible &&
                     state.editingHighlightId == null &&
                     state.capturedSelection != null
                 val activeAnchor = when {
-                    isEditingHighlight -> state.editingAnchor
+                    isEditingRoomHighlight -> state.editingAnchor
                     isCreatingHighlight -> state.capturedSelection?.anchor
                     else -> state.pendingSelection?.anchor
                 }
                 SelectionActionBar(
-                    isVisible = (isEditingHighlight && activeRedPinHighlight == null) || isCreatingHighlight || state.pendingSelection != null,
+                    isVisible = (isEditingRoomHighlight && activeRedPinHighlight == null) || isCreatingHighlight || state.pendingSelection != null,
                     anchor = activeAnchor,
                     viewerWidthDp = viewerWidthDp,
                     viewerHeightDp = viewerHeightDp,
                     onHighlight = { color ->
-                        if (isEditingHighlight || isCreatingHighlight) {
+                        if (isEditingRoomHighlight || isCreatingHighlight) {
                             viewModel.onAction(ReaderAction.ApplyHighlightColor(color))
                         } else {
                             viewModel.onAction(ReaderAction.HighlightSelection(color))
@@ -839,7 +841,7 @@ fun ReaderScreen(
                     },
                     selectedColor = state.editingHighlight?.color,
                     onNoteClick = {
-                        if (isEditingHighlight) {
+                        if (isEditingRoomHighlight) {
                             state.editingHighlight?.let { highlight ->
                                 noteEditingHighlight = highlight
                                 viewModel.onAction(ReaderAction.DismissHighlightPicker)

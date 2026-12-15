@@ -893,14 +893,15 @@ fun SettingsScreenContent(
     if (showAiApiSheet) {
         AiApiConfigSheet(
             currentConfig = aiConfig,
-            onSave = { provider, geminiKey, geminiModel, customBaseUrl, customKey, customModel ->
+            onSave = { provider, geminiKey, geminiModel, customBaseUrl, customKey, customModel, builtinModel ->
                 viewModel.saveAiConfig(
                     provider = provider,
                     geminiApiKey = geminiKey,
                     geminiModel = geminiModel,
                     customBaseUrl = customBaseUrl,
                     customApiKey = customKey,
-                    customModel = customModel
+                    customModel = customModel,
+                    builtinModel = builtinModel
                 )
             },
             onDismiss = { showAiApiSheet = false }

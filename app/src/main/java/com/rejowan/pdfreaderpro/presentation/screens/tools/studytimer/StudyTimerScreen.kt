@@ -256,7 +256,8 @@ fun StudyTimerScreen(
                 val isLandscapeWide = maxWidth >= 600.dp && maxWidth > maxHeight
 
                 if (isLandscapeWide) {
-                    val dialSize = minOf(maxHeight * 0.58f, 256.dp).coerceAtLeast(180.dp)
+                    val isShortLandscape = maxHeight < 440.dp
+                    val dialSize = minOf(maxHeight * 0.48f, maxWidth * 0.34f, 248.dp).coerceAtLeast(140.dp)
                     Column(modifier = Modifier.fillMaxSize()) {
                         StudyTimerTopBar(
                             completedSessions = state.completedSessionsCount,
@@ -271,18 +272,18 @@ fun StudyTimerScreen(
                             onToggleAwake = { viewModel.toggleKeepScreenAwake() }
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(if (isShortLandscape) 4.dp else 8.dp))
 
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (isShortLandscape) 16.dp else 24.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Left Pane: Dial + Transport Controls inside subtle studio frame
                             Surface(
-                                shape = RoundedCornerShape(28.dp),
+                                shape = RoundedCornerShape(if (isShortLandscape) 22.dp else 28.dp),
                                 color = StudioChassis.copy(alpha = 0.85f),
                                 border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.22f)),
                                 modifier = Modifier
@@ -292,7 +293,7 @@ fun StudyTimerScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(14.dp),
+                                        .padding(if (isShortLandscape) 8.dp else 14.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -307,12 +308,13 @@ fun StudyTimerScreen(
                                         }
                                     )
 
-                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Spacer(modifier = Modifier.height(if (isShortLandscape) 8.dp else 14.dp))
 
                                     TimerControlButtons(
                                         mode = state.mode,
                                         isRunning = state.isRunning,
                                         accentColor = activeAccent,
+                                        isCompact = isShortLandscape,
                                         onTogglePlayPause = { viewModel.togglePlayPause() },
                                         onReset = { viewModel.reset() },
                                         onLap = { viewModel.recordLap() },
@@ -645,17 +647,20 @@ private fun FullscreenStudioDeskClock(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
+        val isShortDesk = maxHeight < 380.dp
         val digitFontSize = when {
-            maxWidth >= 820.dp -> 108.sp
-            maxWidth >= 650.dp -> 86.sp
-            else -> 66.sp
+            maxHeight < 320.dp -> 52.sp
+            isShortDesk -> 66.sp
+            maxWidth >= 820.dp && maxHeight >= 460.dp -> 108.sp
+            maxWidth >= 650.dp -> 84.sp
+            else -> 64.sp
         }
 
         // Physical Desk Study Clock Chassis
         Surface(
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(if (isShortDesk) 24.dp else 32.dp),
             color = StudioChassis,
             border = BorderStroke(2.dp, accentColor.copy(alpha = 0.32f)),
             shadowElevation = 20.dp,
@@ -664,7 +669,10 @@ private fun FullscreenStudioDeskClock(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .padding(
+                        horizontal = if (isShortDesk) 16.dp else 24.dp,
+                        vertical = if (isShortDesk) 10.dp else 16.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -675,6 +683,7 @@ private fun FullscreenStudioDeskClock(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -694,8 +703,10 @@ private fun FullscreenStudioDeskClock(
                             color = accentColor,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.8.sp
-                            )
+                                letterSpacing = 1.6.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -735,7 +746,8 @@ private fun FullscreenStudioDeskClock(
                                     text = soundPresetDisplayName(state),
                                     color = Color.White.copy(alpha = 0.85f),
                                     style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -756,7 +768,7 @@ private fun FullscreenStudioDeskClock(
                 // Centerpiece Huge Digital Clock Display + Sleek Horizontal Hardware Progress Track
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isShortDesk) 8.dp else 14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     AnimatedClockDigits(
@@ -771,7 +783,7 @@ private fun FullscreenStudioDeskClock(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.74f)
-                            .height(8.dp)
+                            .height(if (isShortDesk) 6.dp else 8.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.08f))
                     ) {
@@ -795,24 +807,27 @@ private fun FullscreenStudioDeskClock(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Quick Mode + Phase pills
+                    // Quick Mode + Phase pills (single horizontalScroll avoids nested infinite width crash)
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ModeSelectorRow(
                             selectedMode = state.mode,
                             accentColor = accentColor,
-                            onSelectMode = onSelectMode
+                            onSelectMode = onSelectMode,
+                            enableHorizontalScroll = false
                         )
                         if (state.mode == TimerMode.POMODORO) {
                             PomodoroPhaseChips(
                                 selectedPhase = state.pomodoroPhase,
                                 accentColor = accentColor,
-                                onSelectPhase = onSelectPhase
+                                onSelectPhase = onSelectPhase,
+                                enableHorizontalScroll = false,
+                                fillMaxWidth = false
                             )
                         }
                     }
@@ -823,6 +838,7 @@ private fun FullscreenStudioDeskClock(
                         mode = state.mode,
                         isRunning = state.isRunning,
                         accentColor = accentColor,
+                        isCompact = isShortDesk,
                         onTogglePlayPause = onTogglePlayPause,
                         onReset = onReset,
                         onLap = onLap,
@@ -1051,17 +1067,21 @@ private fun soundPresetDisplayName(state: StudyTimerState): String = when (state
 private fun ModeSelectorRow(
     selectedMode: TimerMode,
     accentColor: Color,
-    onSelectMode: (TimerMode) -> Unit
+    onSelectMode: (TimerMode) -> Unit,
+    enableHorizontalScroll: Boolean = true
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = StudioSurface,
         border = BorderStroke(1.dp, StudioBorder)
     ) {
+        val scrollModifier = if (enableHorizontalScroll) {
+            Modifier.horizontalScroll(rememberScrollState())
+        } else {
+            Modifier
+        }
         Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(4.dp),
+            modifier = scrollModifier.padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val modes = listOf(
@@ -1099,12 +1119,15 @@ private fun ModeSelectorRow(
 private fun PomodoroPhaseChips(
     selectedPhase: PomodoroPhase,
     accentColor: Color,
-    onSelectPhase: (PomodoroPhase) -> Unit
+    onSelectPhase: (PomodoroPhase) -> Unit,
+    enableHorizontalScroll: Boolean = true,
+    fillMaxWidth: Boolean = true
 ) {
+    val rowModifier = Modifier
+        .let { if (fillMaxWidth) it.fillMaxWidth() else it }
+        .let { if (enableHorizontalScroll) it.horizontalScroll(rememberScrollState()) else it }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = rowModifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1296,10 +1319,13 @@ private fun TimerDialCanvas(
         else -> formatCountdownSeconds(state.remainingSeconds)
     }
 
+    val isUltraCompactDial = dialSize < 175.dp
     val isCompactDial = dialSize < 230.dp
     val timeFontSize = when {
+        state.mode == TimerMode.STOPWATCH && isUltraCompactDial -> 22.sp
         state.mode == TimerMode.STOPWATCH && isCompactDial -> 30.sp
         state.mode == TimerMode.STOPWATCH -> 38.sp
+        isUltraCompactDial -> 28.sp
         isCompactDial -> 38.sp
         else -> 48.sp
     }
@@ -1428,14 +1454,19 @@ private fun TimerControlButtons(
     mode: TimerMode,
     isRunning: Boolean,
     accentColor: Color,
+    isCompact: Boolean = false,
     onTogglePlayPause: () -> Unit,
     onReset: () -> Unit,
     onLap: () -> Unit,
     onEditCustom: () -> Unit
 ) {
+    val secondarySize = if (isCompact) 44.dp else 52.dp
+    val primarySize = if (isCompact) 54.dp else 68.dp
+    val spacing = if (isCompact) 14.dp else 22.dp
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(22.dp)
+        horizontalArrangement = Arrangement.spacedBy(spacing)
     ) {
         FilledTonalIconButton(
             onClick = onReset,
@@ -1443,12 +1474,12 @@ private fun TimerControlButtons(
                 containerColor = StudioSurface,
                 contentColor = Color.White
             ),
-            modifier = Modifier.size(52.dp).testTag("timer_reset_button")
+            modifier = Modifier.size(secondarySize).testTag("timer_reset_button")
         ) {
             Icon(
                 imageVector = Icons.Rounded.Refresh,
                 contentDescription = stringResource(R.string.reset),
-                modifier = Modifier.size(23.dp)
+                modifier = Modifier.size(if (isCompact) 20.dp else 23.dp)
             )
         }
 
@@ -1457,7 +1488,7 @@ private fun TimerControlButtons(
             color = accentColor,
             shadowElevation = 14.dp,
             modifier = Modifier
-                .size(68.dp)
+                .size(primarySize)
                 .clip(CircleShape)
                 .clickable(onClick = onTogglePlayPause)
                 .testTag("timer_play_pause_button")
@@ -1467,7 +1498,7 @@ private fun TimerControlButtons(
                     imageVector = if (isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (isRunning) stringResource(R.string.pause) else stringResource(R.string.start),
                     tint = Color.Black,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(if (isCompact) 28.dp else 34.dp)
                 )
             }
         }
@@ -1482,12 +1513,12 @@ private fun TimerControlButtons(
                     disabledContainerColor = StudioSurface.copy(alpha = 0.4f),
                     disabledContentColor = Color.White.copy(alpha = 0.25f)
                 ),
-                modifier = Modifier.size(52.dp).testTag("timer_lap_button")
+                modifier = Modifier.size(secondarySize).testTag("timer_lap_button")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Flag,
                     contentDescription = stringResource(R.string.lap),
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(if (isCompact) 19.dp else 22.dp)
                 )
             }
         } else if (mode == TimerMode.CUSTOM) {
@@ -1500,16 +1531,16 @@ private fun TimerControlButtons(
                     disabledContainerColor = StudioSurface.copy(alpha = 0.4f),
                     disabledContentColor = Color.White.copy(alpha = 0.25f)
                 ),
-                modifier = Modifier.size(52.dp).testTag("timer_edit_custom_button")
+                modifier = Modifier.size(secondarySize).testTag("timer_edit_custom_button")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Edit,
                     contentDescription = stringResource(R.string.custom_timer_dialog_title),
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(if (isCompact) 19.dp else 22.dp)
                 )
             }
         } else {
-            Spacer(modifier = Modifier.size(52.dp))
+            Spacer(modifier = Modifier.size(secondarySize))
         }
     }
 }

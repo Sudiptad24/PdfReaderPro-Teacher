@@ -16,8 +16,9 @@ enum class AiProvider { BUILTIN, GEMINI, CUSTOM }
 
 data class AiStudyConfig(
     val provider: AiProvider = AiProvider.BUILTIN,
+    val builtinModel: String = "gemini-4-hydrogen",
     val geminiApiKey: String = "",
-    val geminiModel: String = "gemini-2.0-flash",
+    val geminiModel: String = "gemini-2.5-flash",
     val customBaseUrl: String = "",
     val customApiKey: String = "",
     val customModel: String = "gpt-4o-mini"
@@ -31,6 +32,7 @@ data class StudyDayStats(
 class AiPreferencesStore(private val context: Context) {
     private object Keys {
         val PROVIDER = stringPreferencesKey("ai_provider")
+        val BUILTIN_MODEL = stringPreferencesKey("builtin_model")
         val GEMINI_KEY = stringPreferencesKey("gemini_api_key")
         val GEMINI_MODEL = stringPreferencesKey("gemini_model")
         val CUSTOM_BASE = stringPreferencesKey("custom_base_url")
@@ -50,8 +52,9 @@ class AiPreferencesStore(private val context: Context) {
 
         AiStudyConfig(
             provider = resolvedProvider,
+            builtinModel = p[Keys.BUILTIN_MODEL]?.takeIf { it.isNotBlank() } ?: "gemini-4-hydrogen",
             geminiApiKey = geminiKey,
-            geminiModel = p[Keys.GEMINI_MODEL]?.takeIf { it.isNotBlank() } ?: "gemini-2.0-flash",
+            geminiModel = p[Keys.GEMINI_MODEL]?.takeIf { it.isNotBlank() } ?: "gemini-2.5-flash",
             customBaseUrl = p[Keys.CUSTOM_BASE].orEmpty(),
             customApiKey = p[Keys.CUSTOM_KEY].orEmpty(),
             customModel = p[Keys.CUSTOM_MODEL]?.takeIf { it.isNotBlank() } ?: "gpt-4o-mini"
@@ -74,7 +77,7 @@ class AiPreferencesStore(private val context: Context) {
     }
 
     suspend fun setGeminiModel(model: String) {
-        context.aiDataStore.edit { it[Keys.GEMINI_MODEL] = model.trim().ifEmpty { "gemini-2.0-flash" } }
+        context.aiDataStore.edit { it[Keys.GEMINI_MODEL] = model.trim().ifEmpty { "gemini-2.5-flash" } }
     }
 
     suspend fun setCustomBaseUrl(url: String) {
@@ -95,12 +98,14 @@ class AiPreferencesStore(private val context: Context) {
         geminiModel: String,
         customBaseUrl: String,
         customApiKey: String,
-        customModel: String
+        customModel: String,
+        builtinModel: String = "gemini-4-hydrogen"
     ) {
         context.aiDataStore.edit { prefs ->
             prefs[Keys.PROVIDER] = provider.name
+            prefs[Keys.BUILTIN_MODEL] = builtinModel.trim().ifEmpty { "gemini-4-hydrogen" }
             prefs[Keys.GEMINI_KEY] = geminiApiKey.trim()
-            prefs[Keys.GEMINI_MODEL] = geminiModel.trim().ifEmpty { "gemini-2.0-flash" }
+            prefs[Keys.GEMINI_MODEL] = geminiModel.trim().ifEmpty { "gemini-2.5-flash" }
             prefs[Keys.CUSTOM_BASE] = customBaseUrl.trim()
             prefs[Keys.CUSTOM_KEY] = customApiKey.trim()
             prefs[Keys.CUSTOM_MODEL] = customModel.trim().ifEmpty { "gpt-4o-mini" }

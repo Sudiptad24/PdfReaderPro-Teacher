@@ -28,6 +28,12 @@ object PdfTextExtractorUtil {
         }.getOrDefault("")
     }
 
+    data class ExtractedRangeResult(
+        val text: String,
+        val hasSparsePage: Boolean,
+        val sparsePagesCount: Int
+    )
+
     /**
      * Extracts text from a 0-indexed [pageIndex] of the PDF at [pdfPath].
      */
@@ -45,16 +51,19 @@ object PdfTextExtractorUtil {
     )
 
     /**
-     * Extracts readable text across an inclusive 0-indexed page range [startPage0]..[endPage0].
+     * Extracts readable text across an inclusive 0-indexed page range [startPage0]..[endPage0],
+     * reporting whether any individual page in the range has sparse (< 40 chars) selectable text.
      */
-    suspend fun extractRangeText(
+    suspend fun extractRangeTextDetailed(
         pdfPath: String,
         startPage0: Int,
         endPage0: Int,
         password: String? = null,
         maxChars: Int = 18_000
-    ): String = withContext(Dispatchers.IO) {
-        if (pdfPath.isBlank() || startPage0 < 0 || endPage0 < startPage0) return@withContext ""
+    ): ExtractedRangeResult = withContext(Dispatchers.IO) {
+        if (pdfPath.isBlank() || startPage0 < 0 || endPage0 < startPage0) {
+            return@withContext ExtractedRangeResult("", hasSparsePage = true, sparsePagesCount = 0)
+        }
         runCatching {
             val props = ReaderProperties()
             if (!password.isNullOrEmpty()) {
@@ -63,27 +72,55 @@ object PdfTextExtractorUtil {
             PdfReader(pdfPath, props).use { reader ->
                 PdfDocument(reader).use { pdfDoc ->
                     val total = pdfDoc.numberOfPages
-                    if (total == 0) return@runCatching ""
+                    if (total == 0) {
+                        return@runCatching ExtractedRangeResult("", hasSparsePage = true, sparsePagesCount = 0)
+                    }
                     val start1 = (startPage0 + 1).coerceIn(1, total)
                     val end1 = (endPage0 + 1).coerceIn(start1, total)
                     val includeHeader = end1 > start1
 
                     val sb = StringBuilder()
+                    var sparseCount = 0
                     for (p in start1..end1) {
                         val pageText = extractPageSafe(pdfDoc.getPage(p))
-                        if (pageText.isNotEmpty()) {
+                        if (pageText.length < 40) {
+                            sparseCount++
+                        }
+                        if (pageText.isNotEmpty() && sb.length < maxChars) {
                             if (includeHeader) {
                                 sb.append("--- Page ").append(p).append(" ---\n")
                             }
                             sb.append(pageText).append("\n\n")
                         }
-                        if (sb.length >= maxChars) break
                     }
-                    sb.toString().take(maxChars).trim()
+                    ExtractedRangeResult(
+                        text = sb.toString().take(maxChars).trim(),
+                        hasSparsePage = sparseCount > 0,
+                        sparsePagesCount = sparseCount
+                    )
                 }
             }
-        }.getOrDefault("")
+        }.getOrElse {
+            ExtractedRangeResult("", hasSparsePage = true, sparsePagesCount = endPage0 - startPage0 + 1)
+        }
     }
+
+    /**
+     * Extracts readable text across an inclusive 0-indexed page range [startPage0]..[endPage0].
+     */
+    suspend fun extractRangeText(
+        pdfPath: String,
+        startPage0: Int,
+        endPage0: Int,
+        password: String? = null,
+        maxChars: Int = 18_000
+    ): String = extractRangeTextDetailed(
+        pdfPath = pdfPath,
+        startPage0 = startPage0,
+        endPage0 = endPage0,
+        password = password,
+        maxChars = maxChars
+    ).text
 
     /**
      * Extracts text around [centerPageIndex] (up to [maxPages] pages, capped at [maxChars])
@@ -105,53 +142,73 @@ object PdfTextExtractorUtil {
 
     /**
      * Renders up to [maxPages] PDF pages in [startPage0]..[endPage0] to white-backed RGB Bitmaps
-     * suitable for AI Vision analysis when pages are scanned or illustrated.
+     * mapped by 0-based page index, isolating any single-page render errors so other pages remain intact.
      */
-    suspend fun renderPageRangeBitmaps(
+    suspend fun renderPageRangeBitmapsMap(
         pdfPath: String,
         startPage0: Int,
         endPage0: Int,
-        maxPages: Int = 5,
-        maxWidthPx: Int = 1280
-    ): List<Bitmap> = withContext(Dispatchers.IO) {
-        if (pdfPath.isBlank()) return@withContext emptyList()
+        maxPages: Int = 10,
+        maxWidthPx: Int = 1100
+    ): Map<Int, Bitmap> = withContext(Dispatchers.IO) {
+        if (pdfPath.isBlank()) return@withContext emptyMap()
         val file = File(pdfPath)
-        if (!file.exists() || !file.canRead()) return@withContext emptyList()
+        if (!file.exists() || !file.canRead()) return@withContext emptyMap()
 
-        val result = mutableListOf<Bitmap>()
+        val result = linkedMapOf<Int, Bitmap>()
         var pfd: ParcelFileDescriptor? = null
         var renderer: PdfRenderer? = null
         try {
             pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             renderer = PdfRenderer(pfd)
             val total = renderer.pageCount
-            if (total <= 0) return@withContext emptyList()
+            if (total <= 0) return@withContext emptyMap()
 
-            val safeStart = startPage0.coerceIn(0, total - 1)
-            val safeEnd = endPage0.coerceIn(safeStart, total - 1).coerceAtMost(safeStart + maxPages - 1)
+            val safeStart = minOf(startPage0, endPage0).coerceIn(0, total - 1)
+            val safeEnd = maxOf(startPage0, endPage0).coerceIn(safeStart, total - 1)
+                .coerceAtMost(safeStart + maxPages - 1)
 
             for (pageIdx in safeStart..safeEnd) {
-                renderer.openPage(pageIdx).use { page ->
-                    val pw = page.width.coerceAtLeast(1)
-                    val ph = page.height.coerceAtLeast(1)
-                    val targetW = minOf(maxWidthPx, maxOf(pw, 1080))
-                    val scale = targetW.toFloat() / pw.toFloat()
-                    val outW = (pw * scale).toInt().coerceIn(320, maxWidthPx)
-                    val outH = (ph * scale).toInt().coerceIn(320, (maxWidthPx * 2.2f).toInt())
+                runCatching {
+                    renderer.openPage(pageIdx).use { page ->
+                        val pw = page.width.coerceAtLeast(1)
+                        val ph = page.height.coerceAtLeast(1)
+                        val targetW = minOf(maxWidthPx, maxOf(pw, 960))
+                        val scale = targetW.toFloat() / pw.toFloat()
+                        val outW = (pw * scale).toInt().coerceIn(320, maxWidthPx)
+                        val outH = (ph * scale).toInt().coerceIn(320, (maxWidthPx * 2.2f).toInt())
 
-                    val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-                    bitmap.eraseColor(Color.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    result.add(bitmap)
+                        val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                        bitmap.eraseColor(Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        result[pageIdx] = bitmap
+                    }
                 }
             }
         } catch (_: Throwable) {
-            result.forEach { if (!it.isRecycled) it.recycle() }
-            result.clear()
+            // Preserve any pages already rendered cleanly; per-page fallback handles the rest.
         } finally {
             runCatching { renderer?.close() }
             runCatching { pfd?.close() }
         }
         result
     }
+
+    /**
+     * Renders up to [maxPages] PDF pages in [startPage0]..[endPage0] to white-backed RGB Bitmaps
+     * suitable for AI Vision analysis when pages are scanned or illustrated.
+     */
+    suspend fun renderPageRangeBitmaps(
+        pdfPath: String,
+        startPage0: Int,
+        endPage0: Int,
+        maxPages: Int = 10,
+        maxWidthPx: Int = 1100
+    ): List<Bitmap> = renderPageRangeBitmapsMap(
+        pdfPath = pdfPath,
+        startPage0 = startPage0,
+        endPage0 = endPage0,
+        maxPages = maxPages,
+        maxWidthPx = maxWidthPx
+    ).values.toList()
 }

@@ -1,5 +1,6 @@
 package com.rejowan.pdfreaderpro.util
 
+import com.itextpdf.io.font.PdfEncodings
 import com.itextpdf.kernel.colors.DeviceRgb
 import com.itextpdf.kernel.geom.Rectangle
 import com.itextpdf.kernel.pdf.PdfArray
@@ -67,8 +68,8 @@ object AnnotationBaker {
                             quadPoints
                         ).apply {
                             setColor(highlight.color.toDeviceRgb())
-                            highlight.note?.takeIf { it.isNotBlank() }?.let { setContents(PdfString(it)) }
-                            highlight.label?.takeIf { it.isNotBlank() }?.let { setTitle(PdfString(it)) }
+                            highlight.note?.takeIf { it.isNotBlank() }?.let { setContents(PdfString(it, PdfEncodings.UNICODE_BIG)) }
+                            highlight.label?.takeIf { it.isNotBlank() }?.let { setTitle(PdfString(it, PdfEncodings.UNICODE_BIG)) }
                         }
                         page.addAnnotation(annotation)
                         written++
@@ -151,7 +152,7 @@ object AnnotationBaker {
                         val rect = Rectangle(left, bottom, 24f, 24f)
 
                         val textAnnot = PdfTextAnnotation(rect).apply {
-                            setContents(PdfString(note.text))
+                            setContents(PdfString(note.text, PdfEncodings.UNICODE_BIG))
                             setName(PdfString("Comment"))
                             setColor(DeviceRgb(255, 193, 7))
                             setOpen(false)
