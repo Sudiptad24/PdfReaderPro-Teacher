@@ -16,6 +16,9 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCategory(category: CategoryEntity): Long
 
+    @Query("UPDATE categories SET name = :newName WHERE id = :categoryId")
+    suspend fun renameCategory(categoryId: Long, newName: String)
+
     @Query("DELETE FROM categories WHERE id = :categoryId")
     suspend fun deleteCategory(categoryId: Long)
 

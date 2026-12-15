@@ -188,7 +188,13 @@ fun ReaderScreen(
             documentTitle = state.documentTitle?.takeIf { it.isNotBlank() } ?: viewModel.getDocumentFileName() ?: "Document",
             initialPage0 = state.currentPage,
             totalPages = state.totalPages.coerceAtLeast(1),
-            extractor = { targetPage0 -> viewModel.extractTextForAiPage(pageIndex0 = targetPage0, pageWindow = 1) }
+            extractor = { start0, end0, includeVision ->
+                viewModel.extractAiSourceForRange(
+                    startPage0 = start0,
+                    endPage0 = end0,
+                    includeVisionImages = includeVision
+                )
+            }
         )
         showAiStudySheet = true
     }

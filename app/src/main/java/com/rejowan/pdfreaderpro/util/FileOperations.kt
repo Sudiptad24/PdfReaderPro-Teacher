@@ -51,8 +51,14 @@ object FileOperations {
                 }
             }
 
-            // Different file or doesn't exist - overwrite
-            tempFile.renameTo(destFile)
+            // Copy safely over destination even when destFile already exists on Android Q+
+            if (destFile.exists()) {
+                destFile.delete()
+            }
+            if (!tempFile.renameTo(destFile)) {
+                tempFile.copyTo(destFile, overwrite = true)
+                tempFile.delete()
+            }
             Timber.d("Cached new file: ${destFile.absolutePath}")
             destFile.absolutePath
         } catch (e: Exception) {
@@ -150,6 +156,20 @@ object FileOperations {
      * offer a stream, which is when a copy is genuinely required.
      */
     private fun realFilePathFor(context: Context, uri: Uri): String? {
+        // Handle Android ExternalStorageDocuments URIs (e.g. primary:Download/book.pdf) when readable
+        if (uri.authority == "com.android.externalstorage.documents") {
+            val docId = runCatching { android.provider.DocumentsContract.getDocumentId(uri) }.getOrNull()
+            if (!docId.isNullOrBlank()) {
+                val parts = docId.split(":", limit = 2)
+                if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
+                    @Suppress("DEPRECATION")
+                    val candidate = File(android.os.Environment.getExternalStorageDirectory(), parts[1])
+                    if (candidate.isFile && candidate.canRead()) {
+                        return candidate.absolutePath
+                    }
+                }
+            }
+        }
         return try {
             context.contentResolver.query(
                 uri,
@@ -164,8 +184,6 @@ object FileOperations {
                 File(path).takeIf { it.isFile && it.canRead() }?.absolutePath
             }
         } catch (e: Exception) {
-            // Providers are free to reject this column; falling back to a copy is
-            // always correct, just less capable.
             Timber.d(e, "No direct path for %s, will cache instead", uri)
             null
         }

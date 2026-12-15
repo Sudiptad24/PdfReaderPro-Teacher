@@ -78,33 +78,67 @@ fun CategoryPdfPickerSheet(
     val selected = remember { mutableStateListOf<String>().apply { addAll(initiallySelected) } }
     val pickedExtras = remember { mutableStateListOf<PdfFile>() }
     var query by remember { mutableStateOf("") }
+    var isImporting by remember { mutableStateOf(false) }
 
     val browseLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
-            uris.forEach { uri ->
-                val resolvedPath = withContext(Dispatchers.IO) {
-                    FileOperations.resolveUriToPath(context, uri)
-                }
-                if (resolvedPath != null) {
-                    val registered = onRegisterPickedPath(resolvedPath)
-                    if (registered != null && pickedExtras.none { it.path == registered.path }) {
-                        pickedExtras.add(0, registered)
+            isImporting = true
+            try {
+                uris.forEach { uri ->
+                    val resolvedPath = withContext(Dispatchers.IO) {
+                        FileOperations.resolveUriToPath(context, uri)
                     }
-                    if (resolvedPath !in selected) {
-                        selected.add(resolvedPath)
+                    if (resolvedPath != null) {
+                        val registered = onRegisterPickedPath(resolvedPath)
+                        val entry = registered ?: java.io.File(resolvedPath).takeIf { it.exists() }?.let { f ->
+                            PdfFile(
+                                id = (f.absolutePath.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L),
+                                name = f.name,
+                                path = f.absolutePath,
+                                uri = Uri.fromFile(f),
+                                size = f.length(),
+                                dateModified = f.lastModified(),
+                                dateAdded = f.lastModified(),
+                                parentFolder = f.parent.orEmpty()
+                            )
+                        }
+                        if (entry != null && pickedExtras.none { it.path == entry.path }) {
+                            pickedExtras.add(0, entry)
+                        }
+                        if (resolvedPath !in selected) {
+                            selected.add(resolvedPath)
+                        }
                     }
                 }
+            } finally {
+                isImporting = false
             }
         }
     }
 
-    val combinedFiles = remember(allFiles, pickedExtras.size) {
+    val combinedFiles = remember(allFiles, pickedExtras.size, selected.size) {
         val byPath = LinkedHashMap<String, PdfFile>()
         pickedExtras.forEach { byPath[it.path] = it }
         allFiles.forEach { byPath.putIfAbsent(it.path, it) }
+        selected.forEach { selPath ->
+            if (!byPath.containsKey(selPath)) {
+                java.io.File(selPath).takeIf { it.exists() }?.let { f ->
+                    byPath[selPath] = PdfFile(
+                        id = (f.absolutePath.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L),
+                        name = f.name,
+                        path = f.absolutePath,
+                        uri = Uri.fromFile(f),
+                        size = f.length(),
+                        dateModified = f.lastModified(),
+                        dateAdded = f.lastModified(),
+                        parentFolder = f.parent.orEmpty()
+                    )
+                }
+            }
+        }
         byPath.values.toList()
     }
 
@@ -172,6 +206,14 @@ fun CategoryPdfPickerSheet(
             }
 
             Spacer(Modifier.height(10.dp))
+
+            if (isImporting) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                )
+            }
 
             OutlinedTextField(
                 value = query,

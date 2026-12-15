@@ -1,6 +1,7 @@
 package com.rejowan.pdfreaderpro.presentation.screens.reader
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -56,6 +57,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.File
+
+data class AiSourcePayload(
+    val text: String,
+    val images: List<Bitmap>,
+    val isVisionMode: Boolean,
+    val capturedPagesCount: Int
+)
 
 class ReaderViewModel(
     private val recentRepository: RecentRepository,
@@ -2695,6 +2703,73 @@ class ReaderViewModel(
             }
         }
         return sb.toString().take(12_000).trim()
+    }
+
+    suspend fun extractAiSourceForRange(
+        startPage0: Int,
+        endPage0: Int,
+        includeVisionImages: Boolean = false
+    ): AiSourcePayload {
+        val total = _state.value.totalPages.coerceAtLeast(1)
+        val safeStart = minOf(startPage0, endPage0).coerceIn(0, total - 1)
+        val safeEnd = maxOf(startPage0, endPage0).coerceIn(safeStart, total - 1)
+        val pageCount = safeEnd - safeStart + 1
+
+        var extractedText = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractRangeText(
+            pdfPath = pdfPath,
+            startPage0 = safeStart,
+            endPage0 = safeEnd,
+            password = documentPassword,
+            maxChars = 18_000
+        )
+
+        val viewer = pdfViewer
+        if (extractedText.isBlank() && viewer != null) {
+            val sb = StringBuilder()
+            for (page1 in (safeStart + 1)..(safeEnd + 1)) {
+                val engineText = viewer.extractPageTextFromEngine(page1).trim()
+                if (engineText.isNotEmpty()) {
+                    if (pageCount > 1) {
+                        sb.append("--- Page ").append(page1).append(" ---\n")
+                    }
+                    sb.append(engineText).append("\n\n")
+                }
+                if (sb.length >= 18_000) break
+            }
+            extractedText = sb.toString().take(18_000).trim()
+        }
+
+        val needsVision = includeVisionImages || extractedText.length < 40
+        val images: List<Bitmap> = if (needsVision) {
+            val fromRenderer = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.renderPageRangeBitmaps(
+                pdfPath = pdfPath,
+                startPage0 = safeStart,
+                endPage0 = safeEnd,
+                maxPages = 5,
+                maxWidthPx = 1280
+            )
+            if (fromRenderer.isNotEmpty()) {
+                fromRenderer
+            } else if (viewer != null) {
+                buildList {
+                    val cappedEnd = minOf(safeEnd, safeStart + 4)
+                    for (p0 in safeStart..cappedEnd) {
+                        viewer.renderPageBitmapFromEngine(p0 + 1, maxWidthPx = 1100)?.let { add(it) }
+                    }
+                }
+            } else {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+
+        return AiSourcePayload(
+            text = extractedText,
+            images = images,
+            isVisionMode = images.isNotEmpty(),
+            capturedPagesCount = images.size
+        )
     }
 
     private companion object {

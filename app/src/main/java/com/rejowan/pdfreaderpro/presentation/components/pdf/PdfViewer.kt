@@ -6,10 +6,13 @@ package com.rejowan.pdfreaderpro.presentation.components.pdf
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
+import android.util.Base64
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -2062,6 +2065,100 @@ class PdfViewer @JvmOverloads constructor(
         } ?: ""
 
         extracted
+    }
+
+    /**
+     * Renders a 1-based [pageNumber1Based] directly from the loaded PDF.js engine onto an offscreen
+     * canvas and returns a scaled [Bitmap], enabling AI Vision fallback for encrypted or scanned PDFs.
+     */
+    suspend fun renderPageBitmapFromEngine(
+        pageNumber1Based: Int,
+        maxWidthPx: Int = 1100
+    ): Bitmap? = withContext(Dispatchers.Main) {
+        if (!isInitialized || pageNumber1Based < 1) return@withContext null
+        val key = "img_${pageNumber1Based}_${System.nanoTime()}"
+        val startJs = """
+            (function() {
+                try {
+                    globalThis.__pdfImgExtract = globalThis.__pdfImgExtract || {};
+                    globalThis.__pdfImgExtract['$key'] = { done: false, data: '' };
+                    var app = globalThis.PDFViewerApplication;
+                    if (!app || !app.pdfDocument) {
+                        globalThis.__pdfImgExtract['$key'] = { done: true, data: '' };
+                        return 'no_doc';
+                    }
+                    app.pdfDocument.getPage($pageNumber1Based).then(function(page) {
+                        var baseVp = page.getViewport({ scale: 1.0 });
+                        var rawW = Math.max(1, baseVp.width);
+                        var scale = Math.min(2.5, Math.max(1.0, $maxWidthPx / rawW));
+                        var vp = page.getViewport({ scale: scale });
+                        var canvas = document.createElement('canvas');
+                        canvas.width = Math.round(vp.width);
+                        canvas.height = Math.round(vp.height);
+                        var ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function() {
+                            var url = canvas.toDataURL('image/jpeg', 0.84);
+                            canvas.width = 0;
+                            canvas.height = 0;
+                            globalThis.__pdfImgExtract['$key'] = { done: true, data: url };
+                        });
+                    }).catch(function() {
+                        globalThis.__pdfImgExtract['$key'] = { done: true, data: '' };
+                    });
+                    return 'started';
+                } catch (e) {
+                    return 'err';
+                }
+            })();
+        """.trimIndent()
+
+        suspendCancellableCoroutine<Unit> { cont ->
+            webView.evaluateJavascript(startJs) {
+                if (cont.isActive) cont.resume(Unit)
+            }
+        }
+
+        val dataUrl = withTimeoutOrNull(5500L) {
+            repeat(75) {
+                val raw = suspendCancellableCoroutine<String?> { cont ->
+                    val pollJs = """
+                        (function() {
+                            var entry = globalThis.__pdfImgExtract && globalThis.__pdfImgExtract['$key'];
+                            if (!entry || !entry.done) return null;
+                            delete globalThis.__pdfImgExtract['$key'];
+                            return entry.data || '';
+                        })();
+                    """.trimIndent()
+                    webView.evaluateJavascript(pollJs) { value ->
+                        if (cont.isActive) cont.resume(value)
+                    }
+                }
+                if (raw != null && raw != "null") {
+                    val decoded = try {
+                        Json.decodeFromString<String>(raw)
+                    } catch (_: Exception) {
+                        raw.trim('"')
+                    }
+                    return@withTimeoutOrNull decoded
+                }
+                delay(70L)
+            }
+            ""
+        }.orEmpty()
+
+        if (!dataUrl.startsWith("data:image")) return@withContext null
+        val commaIdx = dataUrl.indexOf(',')
+        if (commaIdx <= 0) return@withContext null
+        val base64Part = dataUrl.substring(commaIdx + 1)
+
+        withContext(Dispatchers.Default) {
+            runCatching {
+                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
+        }
     }
 
     /**

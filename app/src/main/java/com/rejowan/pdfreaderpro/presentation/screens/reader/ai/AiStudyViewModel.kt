@@ -1,5 +1,6 @@
 package com.rejowan.pdfreaderpro.presentation.screens.reader.ai
 
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,6 +22,7 @@ import com.rejowan.pdfreaderpro.data.local.AiStudyConfig
 import com.rejowan.pdfreaderpro.data.local.McqExamStore
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqQuestion
+import com.rejowan.pdfreaderpro.presentation.screens.reader.AiSourcePayload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -90,15 +92,23 @@ data class AiStudyState(
     val quizState: AiQuizUiState = AiQuizUiState.Idle,
     val selectedAnswers: Map<Int, Int> = emptyMap(),
     val currentPage0: Int = 0,
+    val rangeStartPage0: Int = 0,
+    val rangeEndPage0: Int = 0,
     val totalPages: Int = 1,
     val documentTitle: String = "",
     val pageLabel: String = "",
     val sourceText: String = "",
+    val sourceImages: List<Bitmap> = emptyList(),
+    val includeVisionImages: Boolean = false,
+    val isVisionActive: Boolean = false,
     val mcqCount: Int = 5,
     val isExtractingText: Boolean = false,
     val activeConfig: AiStudyConfig = AiStudyConfig(),
     val lastSavedExamId: String? = null
-)
+) {
+    val hasSourceMaterial: Boolean
+        get() = sourceText.isNotBlank() || sourceImages.isNotEmpty()
+}
 
 class AiStudyViewModel(
     private val aiPreferencesStore: AiPreferencesStore,
@@ -111,7 +121,7 @@ class AiStudyViewModel(
 
     private var activeJob: Job? = null
     private var extractJob: Job? = null
-    private var pageTextExtractor: (suspend (Int) -> String)? = null
+    private var rangeSourceExtractor: (suspend (Int, Int, Boolean) -> AiSourcePayload)? = null
 
     init {
         viewModelScope.launch {
@@ -123,8 +133,8 @@ class AiStudyViewModel(
 
     private val studySystemPrompt =
         "You are an expert, helpful academic tutor for students and teachers. " +
-            "Base your answers strictly on the provided PDF excerpt. Use clear structure, " +
-            "concise bullet points, and accurate academic terminology."
+            "Base your answers strictly on the provided PDF text and/or PDF page images. " +
+            "Use clean Markdown sections (## headings), concise bullet points (-), and **bold** for key concepts."
 
     private val studySystemInstruction = content {
         text(studySystemPrompt)
@@ -144,7 +154,7 @@ class AiStudyViewModel(
                         "explanation" to Schema.string(description = "Short explanation why this answer is correct")
                     )
                 ),
-                description = "List of high-quality MCQs from the PDF text"
+                description = "List of high-quality MCQs from the PDF content"
             )
         )
     )
@@ -190,20 +200,25 @@ class AiStudyViewModel(
         createQuizModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
     }
 
+    /**
+     * Prepares the AI Study workspace for the given document & initial page.
+     * Extracts page text / renders Vision preview locally ONLY — never triggers an API call automatically.
+     */
     fun prepareDocument(
         documentTitle: String,
         initialPage0: Int,
         totalPages: Int,
-        extractor: suspend (Int) -> String
+        extractor: suspend (Int, Int, Boolean) -> AiSourcePayload
     ) {
-        pageTextExtractor = extractor
+        rangeSourceExtractor = extractor
         val safeTotal = totalPages.coerceAtLeast(1)
         val safePage0 = initialPage0.coerceIn(0, safeTotal - 1)
         val cur = _state.value
         val samePageAlreadyLoaded = cur.documentTitle == documentTitle &&
-            cur.currentPage0 == safePage0 &&
+            cur.rangeStartPage0 == safePage0 &&
+            cur.rangeEndPage0 == safePage0 &&
             cur.totalPages == safeTotal &&
-            cur.sourceText.isNotBlank()
+            cur.hasSourceMaterial
 
         _state.update {
             it.copy(
@@ -213,30 +228,58 @@ class AiStudyViewModel(
         }
 
         if (!samePageAlreadyLoaded) {
-            loadPage(safePage0)
+            loadPageRange(safePage0, safePage0, forceReload = true)
         }
     }
 
     fun loadPage(page0: Int, forceReload: Boolean = false) {
-        val extractor = pageTextExtractor ?: return
-        val safeTotal = _state.value.totalPages.coerceAtLeast(1)
-        val safePage0 = page0.coerceIn(0, safeTotal - 1)
+        loadPageRange(page0, page0, forceReload = forceReload)
+    }
 
-        if (!forceReload && _state.value.currentPage0 == safePage0 && _state.value.sourceText.isNotBlank() &&
-            (_state.value.summaryState !is AiTextUiState.Idle || _state.value.explainState !is AiTextUiState.Idle || _state.value.quizState !is AiQuizUiState.Idle)
+    /**
+     * Extracts text and/or Vision images for [startPage0]..[endPage0] locally and resets states to Idle.
+     * Intentionally does NOT make any API call until the user taps Generate or sends a question.
+     */
+    fun loadPageRange(
+        startPage0: Int,
+        endPage0: Int,
+        forceReload: Boolean = false,
+        includeVision: Boolean = _state.value.includeVisionImages
+    ) {
+        val extractor = rangeSourceExtractor ?: return
+        val safeTotal = _state.value.totalPages.coerceAtLeast(1)
+        val safeStart = minOf(startPage0, endPage0).coerceIn(0, safeTotal - 1)
+        val safeEnd = maxOf(startPage0, endPage0).coerceIn(safeStart, safeTotal - 1)
+
+        val cur = _state.value
+        if (!forceReload &&
+            cur.rangeStartPage0 == safeStart &&
+            cur.rangeEndPage0 == safeEnd &&
+            cur.includeVisionImages == includeVision &&
+            cur.hasSourceMaterial
         ) {
             return
         }
 
         activeJob?.cancel()
         extractJob?.cancel()
-        val label = "Page ${safePage0 + 1} / $safeTotal"
+
+        val label = if (safeStart == safeEnd) {
+            "Page ${safeStart + 1} / $safeTotal"
+        } else {
+            "Pages ${safeStart + 1}–${safeEnd + 1} / $safeTotal"
+        }
 
         _state.update {
             it.copy(
-                currentPage0 = safePage0,
+                currentPage0 = safeStart,
+                rangeStartPage0 = safeStart,
+                rangeEndPage0 = safeEnd,
                 pageLabel = label,
                 sourceText = "",
+                sourceImages = emptyList(),
+                includeVisionImages = includeVision,
+                isVisionActive = false,
                 isExtractingText = true,
                 summaryState = AiTextUiState.Idle,
                 explainState = AiTextUiState.Idle,
@@ -247,40 +290,28 @@ class AiStudyViewModel(
         }
 
         extractJob = viewModelScope.launch {
-            val extracted = runCatching { extractor(safePage0).trim() }.getOrDefault("")
+            val payload = runCatching { extractor(safeStart, safeEnd, includeVision) }
+                .getOrElse { AiSourcePayload(text = "", images = emptyList(), isVisionMode = false, capturedPagesCount = 0) }
             _state.update {
                 it.copy(
-                    sourceText = extracted,
+                    sourceText = payload.text.trim(),
+                    sourceImages = payload.images,
+                    isVisionActive = payload.isVisionMode,
                     isExtractingText = false
                 )
-            }
-            if (extracted.isNotBlank()) {
-                runActiveTabGeneration()
             }
         }
     }
 
-    fun prepareContext(pageLabel: String, extractedText: String) {
-        val trimmed = extractedText.trim()
-        val isNewContext = _state.value.sourceText != trimmed || _state.value.pageLabel != pageLabel
-        if (isNewContext) {
-            activeJob?.cancel()
-            _state.update {
-                it.copy(
-                    pageLabel = pageLabel,
-                    sourceText = trimmed,
-                    isExtractingText = false,
-                    summaryState = AiTextUiState.Idle,
-                    explainState = AiTextUiState.Idle,
-                    quizState = AiQuizUiState.Idle,
-                    selectedAnswers = emptyMap(),
-                    lastSavedExamId = null
-                )
-            }
-            if (trimmed.isNotEmpty()) {
-                runActiveTabGeneration()
-            }
-        }
+    fun toggleIncludeVision(enabled: Boolean) {
+        val cur = _state.value
+        if (cur.includeVisionImages == enabled) return
+        loadPageRange(
+            startPage0 = cur.rangeStartPage0,
+            endPage0 = cur.rangeEndPage0,
+            forceReload = true,
+            includeVision = enabled
+        )
     }
 
     fun useCustomSourceText(text: String) {
@@ -298,16 +329,13 @@ class AiStudyViewModel(
                 lastSavedExamId = null
             )
         }
-        runActiveTabGeneration()
+        generateActiveTab()
     }
 
     fun setMcqCount(count: Int) {
         val clean = count.coerceIn(3, 30)
         if (_state.value.mcqCount == clean) return
         _state.update { it.copy(mcqCount = clean, lastSavedExamId = null) }
-        if (_state.value.activeTab == AiStudyTab.MCQ_QUIZ && _state.value.sourceText.isNotBlank()) {
-            generateMcqQuiz(_state.value.sourceText, clean)
-        }
     }
 
     fun saveAiConfig(
@@ -327,60 +355,66 @@ class AiStudyViewModel(
                 customApiKey = customApiKey,
                 customModel = customModel
             )
-            if (_state.value.sourceText.isNotBlank()) {
-                runActiveTabGeneration()
-            }
         }
     }
 
     fun selectTab(tab: AiStudyTab) {
         _state.update { it.copy(activeTab = tab) }
+    }
+
+    /**
+     * Explicit user action to generate content for the currently selected tab.
+     */
+    fun generateActiveTab() {
         val s = _state.value
-        val needsGeneration = when (tab) {
-            AiStudyTab.SUMMARY -> s.summaryState is AiTextUiState.Idle || s.summaryState is AiTextUiState.Error
-            AiStudyTab.EXPLAIN_BN -> s.explainState is AiTextUiState.Idle || s.explainState is AiTextUiState.Error
-            AiStudyTab.MCQ_QUIZ -> s.quizState is AiQuizUiState.Idle || s.quizState is AiQuizUiState.Error
+        if (!s.hasSourceMaterial) {
+            loadPageRange(s.rangeStartPage0, s.rangeEndPage0, forceReload = true)
+            return
         }
-        if (needsGeneration && s.sourceText.isNotBlank() && !s.isExtractingText) {
-            runActiveTabGeneration()
-        }
+        runActiveTabGeneration()
     }
 
     fun regenerateCurrentTab() {
-        val s = _state.value
-        if (s.sourceText.isBlank()) {
-            loadPage(s.currentPage0, forceReload = true)
-        } else {
-            runActiveTabGeneration()
-        }
+        generateActiveTab()
     }
 
     fun askFollowUp(question: String) {
         val q = question.trim()
-        val source = _state.value.sourceText
+        val s = _state.value
         if (q.isEmpty()) return
 
-        val tab = if (_state.value.activeTab == AiStudyTab.MCQ_QUIZ) {
+        val tab = if (s.activeTab == AiStudyTab.MCQ_QUIZ) {
             AiStudyTab.EXPLAIN_BN
         } else {
-            _state.value.activeTab
+            s.activeTab
         }
         _state.update { it.copy(activeTab = tab) }
 
         val langNote = if (tab == AiStudyTab.EXPLAIN_BN) {
-            "Answer in simple, natural Bengali with clear bullet points."
+            "Answer in simple, natural Bengali with structured Markdown headings (##), bullet points, and bold highlights."
         } else {
-            "Answer clearly and concisely in the same language as the question (Bengali or English)."
+            "Answer clearly and concisely with structured Markdown headings (##) and bullet points in the same language as the question (Bengali or English)."
         }
-        val contextSection = if (source.isNotBlank()) "PDF Excerpt:\n$source" else "Topic/Question context only."
+
+        val rangeNote = "Selected Scope: ${s.pageLabel}"
+        val visionNote = if (s.sourceImages.isNotEmpty()) {
+            "\nNote: Read all visible text, speech bubbles, diagrams, and captions in the attached PDF page image(s)."
+        } else {
+            ""
+        }
+        val contextSection = when {
+            s.sourceText.isNotBlank() -> "PDF Excerpt ($rangeNote):\n${s.sourceText}"
+            s.sourceImages.isNotEmpty() -> "Analyze the attached PDF page image(s) ($rangeNote)."
+            else -> "Topic/Question context only."
+        }
         val prompt = """
             Student/Teacher Question: $q
-            $langNote
+            $langNote$visionNote
 
             $contextSection
         """.trimIndent()
 
-        generateTextToTab(tab, prompt)
+        generateTextToTab(tab, prompt, s.sourceImages)
     }
 
     fun selectQuizOption(questionIndex: Int, optionIndex: Int) {
@@ -403,9 +437,11 @@ class AiStudyViewModel(
             mcqExamStore.getById(existingId)?.let { return it }
         }
 
-        val pageNum = current.currentPage0 + 1
+        val start1 = current.rangeStartPage0 + 1
+        val end1 = current.rangeEndPage0 + 1
         val docName = current.documentTitle.removeSuffix(".pdf").removeSuffix(".PDF").ifBlank { "PDF Study" }
-        val chapterLabel = "Page $pageNum"
+        val chapterLabel = if (start1 == end1) "Page $start1" else "Pages $start1–$end1"
+
         val questions = quizSuccess.questions.mapIndexed { idx, item ->
             val paddedOpts = if (item.options.size >= 4) {
                 item.options.take(4)
@@ -424,7 +460,7 @@ class AiStudyViewModel(
         val durationMins = (questions.size).coerceIn(5, 60)
         val paper = McqExamPaper(
             id = "ai_${UUID.randomUUID().toString().take(10)}",
-            title = "$docName — Page $pageNum Quiz",
+            title = "$docName — $chapterLabel Quiz",
             subject = docName,
             chapter = chapterLabel,
             description = "Generated by AI Study Assistant from $docName ($chapterLabel).",
@@ -440,45 +476,58 @@ class AiStudyViewModel(
     private fun runActiveTabGeneration() {
         val current = _state.value
         val source = current.sourceText
-        if (source.isBlank()) return
+        val images = current.sourceImages
+        if (source.isBlank() && images.isEmpty()) return
+
+        val visionHint = if (images.isNotEmpty()) {
+            "\nAlso inspect the attached PDF page image(s) carefully—read any story text, speech bubbles, labels, charts, or handwritten notes visible in the pages."
+        } else {
+            ""
+        }
+        val sourceBlock = if (source.isNotBlank()) "\n\nExtracted Text (${current.pageLabel}):\n$source" else "\n\nScope: ${current.pageLabel} (see attached page images)."
 
         when (current.activeTab) {
             AiStudyTab.SUMMARY -> {
                 val prompt = """
-                    Summarize the following PDF study material into concise, well-organized key points, definitions, and takeaways for quick revision.
-                    Match the language of the material (if Bengali or mixed Bangla textbook, explain clearly in Bengali/English appropriately):
-
-                    $source
+                    Summarize the provided PDF study material (${current.pageLabel}) into well-structured sections using Markdown headings (##), bullet points (-), and **bold** key terms for quick revision.
+                    Match the language of the material (use Bengali if the page is Bengali or mixed Bangla textbook; otherwise English).$visionHint$sourceBlock
                 """.trimIndent()
-                generateTextToTab(AiStudyTab.SUMMARY, prompt)
+                generateTextToTab(AiStudyTab.SUMMARY, prompt, images)
             }
             AiStudyTab.EXPLAIN_BN -> {
                 val prompt = """
-                    Explain the following PDF study material in simple, easy-to-understand Bengali (সহজ বাংলায়) as if a great teacher is explaining it to a student. Include key concepts and practical examples if helpful:
-
-                    $source
+                    Explain the provided PDF study material (${current.pageLabel}) in simple, easy-to-understand Bengali (সহজ বাংলায়) like an engaging teacher.
+                    Organize cleanly with Markdown headings (##), bullet points (-), key vocabulary in **bold**, and clear examples where helpful.$visionHint$sourceBlock
                 """.trimIndent()
-                generateTextToTab(AiStudyTab.EXPLAIN_BN, prompt)
+                generateTextToTab(AiStudyTab.EXPLAIN_BN, prompt, images)
             }
             AiStudyTab.MCQ_QUIZ -> {
-                generateMcqQuiz(source, current.mcqCount)
+                generateMcqQuiz(source, images, current.pageLabel, current.mcqCount)
             }
         }
     }
 
-    private fun generateTextToTab(tab: AiStudyTab, prompt: String) {
+    private fun generateTextToTab(
+        tab: AiStudyTab,
+        prompt: String,
+        images: List<Bitmap>
+    ) {
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
             updateTextState(tab, AiTextUiState.Loading)
             try {
                 val config = aiPreferencesStore.config.first()
                 if (config.provider == AiProvider.BUILTIN) {
+                    val requestContent = content {
+                        images.forEach { bmp -> image(bmp) }
+                        text(prompt)
+                    }
                     val fullText = runWithFallback(
                         primary = primaryTextModel,
                         fallback = fallbackTextModel
                     ) { model ->
                         val accumulated = StringBuilder()
-                        model.generateContentStream(prompt).collect { chunk ->
+                        model.generateContentStream(requestContent).collect { chunk ->
                             val delta = chunk.text
                             if (!delta.isNullOrEmpty()) {
                                 accumulated.append(delta)
@@ -497,7 +546,8 @@ class AiStudyViewModel(
                         config = config,
                         prompt = prompt,
                         systemInstruction = studySystemPrompt,
-                        expectJson = false
+                        expectJson = false,
+                        images = images
                     )
                     result.fold(
                         onSuccess = { text ->
@@ -524,7 +574,12 @@ class AiStudyViewModel(
         }
     }
 
-    private fun generateMcqQuiz(source: String, count: Int) {
+    private fun generateMcqQuiz(
+        source: String,
+        images: List<Bitmap>,
+        pageLabel: String,
+        count: Int
+    ) {
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
             _state.update {
@@ -535,25 +590,34 @@ class AiStudyViewModel(
                 )
             }
 
+            val visionHint = if (images.isNotEmpty()) {
+                "\nRead all text, dialogue bubbles, illustrations, and diagrams from the attached PDF page image(s)."
+            } else {
+                ""
+            }
+            val textSection = if (source.isNotBlank()) "\n\nPDF Text ($pageLabel):\n$source" else "\n\nScope: $pageLabel (from attached images)."
+
             val prompt = """
-                Create $count high-quality Multiple Choice Questions (MCQs) based strictly on the PDF text below.
-                Match the language of the PDF text (if Bengali, write questions, options, and explanations in Bengali; if English, write in English).
+                Create $count high-quality Multiple Choice Questions (MCQs) based strictly on the provided PDF study material ($pageLabel).$visionHint
+                Match the language of the PDF material (if Bengali, write questions, options, and explanations in Bengali; if English, write in English).
                 Ensure each question has exactly 4 distinct options and a valid zero-based correctIndex (0..3).
                 Return valid JSON: {"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}]}
-
-                PDF Text:
-                $source
+                $textSection
             """.trimIndent()
 
             try {
                 val config = aiPreferencesStore.config.first()
                 val rawResponse = if (config.provider == AiProvider.BUILTIN) {
+                    val requestContent = content {
+                        images.forEach { bmp -> image(bmp) }
+                        text(prompt)
+                    }
                     runWithFallback(
                         primary = primaryQuizModel,
                         fallback = fallbackQuizModel
                     ) { model ->
                         val buffer = StringBuilder()
-                        model.generateContentStream(prompt).collect { chunk ->
+                        model.generateContentStream(requestContent).collect { chunk ->
                             buffer.append(chunk.text.orEmpty())
                         }
                         buffer.toString()
@@ -563,14 +627,15 @@ class AiStudyViewModel(
                         config = config,
                         prompt = prompt,
                         systemInstruction = studySystemPrompt,
-                        expectJson = true
+                        expectJson = true,
+                        images = images
                     ).getOrThrow()
                 }
 
                 val parsed = parseMcqList(rawResponse)
                 if (parsed.isEmpty()) {
                     _state.update {
-                        it.copy(quizState = AiQuizUiState.Error("Could not build valid MCQs from this text. Try another page or retry."))
+                        it.copy(quizState = AiQuizUiState.Error("Could not build valid MCQs from this content. Try another page range or retry."))
                     }
                 } else {
                     _state.update { it.copy(quizState = AiQuizUiState.Success(parsed)) }

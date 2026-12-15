@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 interface CategoryRepository {
     fun getAllCategories(): Flow<List<CategoryEntity>>
     suspend fun createCategory(name: String, colorHex: Long): Long
+    suspend fun renameCategory(categoryId: Long, newName: String)
     suspend fun deleteCategory(categoryId: Long)
     suspend fun assignDocumentToCategory(documentPath: String, categoryId: Long)
     suspend fun removeDocumentFromCategory(documentPath: String, categoryId: Long)

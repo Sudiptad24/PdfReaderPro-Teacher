@@ -1,11 +1,8 @@
 package com.rejowan.pdfreaderpro.presentation.screens.tools.studytimer
 
 import android.app.Application
-import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
+import android.content.Context
 import android.net.Uri
-import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -47,19 +44,44 @@ data class StudyTimerState(
     val laps: List<LapRecord> = emptyList(),
     val alarmSoundEnabled: Boolean = true,
     val isAlarmTriggered: Boolean = false,
-    val keepScreenAwake: Boolean = true
+    val keepScreenAwake: Boolean = true,
+    val isFullscreenClock: Boolean = false,
+    val soundPreset: StudyTimerSoundPreset = StudyTimerSoundPreset.CRYSTAL_CHIME,
+    val customAudioUri: String? = null,
+    val customAudioName: String? = null
 )
 
 class StudyTimerViewModel(
     application: Application
 ) : AndroidViewModel(application) {
 
-    private val _state = MutableStateFlow(StudyTimerState())
+    private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val soundPlayer = StudyTimerSoundPlayer(application)
+
+    private val _state = MutableStateFlow(loadInitialState())
     val state: StateFlow<StudyTimerState> = _state.asStateFlow()
 
     private var countdownJob: Job? = null
     private var stopwatchJob: Job? = null
-    private var activeRingtone: Ringtone? = null
+
+    private fun loadInitialState(): StudyTimerState {
+        val savedPreset = prefs.getString(KEY_SOUND_PRESET, null)?.let {
+            runCatching { StudyTimerSoundPreset.valueOf(it) }.getOrNull()
+        } ?: StudyTimerSoundPreset.CRYSTAL_CHIME
+        val savedUri = prefs.getString(KEY_CUSTOM_URI, null)?.takeIf { it.isNotBlank() }
+        val savedName = prefs.getString(KEY_CUSTOM_NAME, null)?.takeIf { it.isNotBlank() }
+        val resolvedPreset = if (savedPreset == StudyTimerSoundPreset.CUSTOM_AUDIO && savedUri == null) {
+            StudyTimerSoundPreset.CRYSTAL_CHIME
+        } else {
+            savedPreset
+        }
+        return StudyTimerState(
+            soundPreset = resolvedPreset,
+            customAudioUri = savedUri,
+            customAudioName = savedName,
+            alarmSoundEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, true)
+        )
+    }
 
     fun setMode(mode: TimerMode) {
         if (_state.value.mode == mode) return
@@ -206,11 +228,57 @@ class StudyTimerViewModel(
     }
 
     fun toggleAlarmSound() {
-        _state.update { it.copy(alarmSoundEnabled = !it.alarmSoundEnabled) }
+        val next = !_state.value.alarmSoundEnabled
+        prefs.edit().putBoolean(KEY_ALARM_ENABLED, next).apply()
+        _state.update { it.copy(alarmSoundEnabled = next) }
+        if (!next) stopAlarmSound()
     }
 
     fun toggleKeepScreenAwake() {
         _state.update { it.copy(keepScreenAwake = !it.keepScreenAwake) }
+    }
+
+    fun setFullscreenClock(enabled: Boolean) {
+        _state.update { it.copy(isFullscreenClock = enabled) }
+    }
+
+    fun toggleFullscreenClock() {
+        _state.update { it.copy(isFullscreenClock = !it.isFullscreenClock) }
+    }
+
+    fun selectSoundPreset(preset: StudyTimerSoundPreset) {
+        prefs.edit().putString(KEY_SOUND_PRESET, preset.name).apply()
+        _state.update { it.copy(soundPreset = preset, alarmSoundEnabled = true) }
+        prefs.edit().putBoolean(KEY_ALARM_ENABLED, true).apply()
+    }
+
+    fun setCustomAudioUri(uri: Uri) {
+        val displayName = StudyTimerSoundPlayer.resolveAudioDisplayName(getApplication(), uri)
+            ?.takeIf { it.isNotBlank() } ?: "Custom Audio"
+        val uriString = uri.toString()
+        prefs.edit()
+            .putString(KEY_SOUND_PRESET, StudyTimerSoundPreset.CUSTOM_AUDIO.name)
+            .putString(KEY_CUSTOM_URI, uriString)
+            .putString(KEY_CUSTOM_NAME, displayName)
+            .putBoolean(KEY_ALARM_ENABLED, true)
+            .apply()
+        _state.update {
+            it.copy(
+                soundPreset = StudyTimerSoundPreset.CUSTOM_AUDIO,
+                customAudioUri = uriString,
+                customAudioName = displayName,
+                alarmSoundEnabled = true
+            )
+        }
+        soundPlayer.play(StudyTimerSoundPreset.CUSTOM_AUDIO, uriString, isPreview = true)
+    }
+
+    fun previewSound(preset: StudyTimerSoundPreset) {
+        soundPlayer.play(preset, _state.value.customAudioUri, isPreview = true)
+    }
+
+    fun stopSoundPreview() {
+        soundPlayer.stop()
     }
 
     fun dismissAlarm() {
@@ -250,7 +318,7 @@ class StudyTimerViewModel(
         stopwatchJob = viewModelScope.launch {
             val startTime = System.currentTimeMillis() - _state.value.stopwatchMillis
             while (isActive) {
-                delay(33L) // ~30 fps tick for hundredths of second
+                delay(33L)
                 val elapsed = System.currentTimeMillis() - startTime
                 _state.update { it.copy(stopwatchMillis = elapsed) }
             }
@@ -265,35 +333,25 @@ class StudyTimerViewModel(
     }
 
     private fun playAlarmSound() {
-        try {
-            stopAlarmSound()
-            val context = getApplication<Application>()
-            val notificationUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            val ringtone = RingtoneManager.getRingtone(context, notificationUri)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                ringtone.audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            }
-            ringtone.play()
-            activeRingtone = ringtone
-        } catch (_: Exception) {
-            // Ignore sound errors gracefully
-        }
+        val current = _state.value
+        soundPlayer.play(current.soundPreset, current.customAudioUri, isPreview = false)
     }
 
     private fun stopAlarmSound() {
-        try {
-            activeRingtone?.stop()
-            activeRingtone = null
-        } catch (_: Exception) {}
+        soundPlayer.stop()
     }
 
     override fun onCleared() {
         super.onCleared()
         stopTimers()
         stopAlarmSound()
+    }
+
+    private companion object {
+        const val PREFS_NAME = "study_timer_prefs"
+        const val KEY_SOUND_PRESET = "sound_preset"
+        const val KEY_CUSTOM_URI = "custom_audio_uri"
+        const val KEY_CUSTOM_NAME = "custom_audio_name"
+        const val KEY_ALARM_ENABLED = "alarm_sound_enabled"
     }
 }

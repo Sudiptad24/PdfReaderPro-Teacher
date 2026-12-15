@@ -1916,5 +1916,39 @@
     <string name="ai_select_page_title">নির্দিষ্ট পেজে যান</string>
     <string name="ai_select_page_hint">পেজ নাম্বার লিখুন (১ – %1$d)</string>
     <string name="ai_page_number_label">পেজ নাম্বার</string>
+    <string name="copy">কপি</string>
+    <string name="ai_generate_action">তৈরি করুন</string>
+    <string name="ai_range_button">রেঞ্জ</string>
+    <string name="ai_vision_ready_count">%1$dটি পেজের ছবি ভিশনের জন্য প্রস্তুত</string>
+    <string name="ai_text_ready_chars">%1$d অক্ষর সংগৃহীত</string>
+    <string name="ai_no_source_yet">এখনো কোনো কনটেন্ট লোড হয়নি</string>
+    <string name="ai_vision_toggle_label">ভিশন ইমেজ হিসেবে পেজ পড়ুন</string>
+    <string name="ai_vision_badge_count">ভিশন (%1$d)</string>
+    <string name="ai_vision_chip">ভিশন</string>
+    <string name="ai_ready_summary_title">সারসংক্ষেপ তৈরির জন্য প্রস্তুত</string>
+    <string name="ai_ready_explain_title">সহজ বাংলায় ব্যাখ্যার জন্য প্রস্তুত</string>
+    <string name="ai_ready_quiz_title">%1$dটি MCQ তৈরির জন্য প্রস্তুত</string>
+    <string name="ai_ready_on_demand_desc">আপনি তৈরি করুন বাটনে চাপ না দেওয়া পর্যন্ত বা প্রশ্ন না করলে কোনো API কল হবে না।</string>
+    <string name="ai_range_dialog_title">পেজ বা রেঞ্জ নির্বাচন করুন</string>
+    <string name="ai_range_dialog_hint">শুরু থেকে শেষ পেজ দিন (১ – %1$d, একসাথে সর্বোচ্চ ১৫ পেজ)</string>
+    <string name="ai_range_from_label">শুরু পেজ</string>
+    <string name="ai_range_to_label">শেষ পেজ</string>
+    <string name="ai_range_single">একক পেজ</string>
+    <string name="ai_range_span_pages">পরবর্তী %1$d পেজ</string>
+
+    <!-- Study Timer Fullscreen & Custom Alarm Sound -->
+    <string name="timer_exit_fullscreen">ফুলস্ক্রিন বন্ধ করুন</string>
+    <string name="timer_fullscreen_mode">ফুলস্ক্রিন ডেস্ক ক্লক</string>
+    <string name="timer_sound_title">সেশন শেষের অ্যালার্ম সাউন্ড</string>
+    <string name="timer_sound_muted">মিউট করা আছে</string>
+    <string name="timer_sound_change">বদলান</string>
+    <string name="timer_sound_crystal">ক্রিস্টাল চাইম</string>
+    <string name="timer_sound_bell">টেম্পল বেল</string>
+    <string name="timer_sound_harmonic">সফট হারমোনিক</string>
+    <string name="timer_sound_classic">ক্ল্যাসিক ডিজিটাল অ্যালার্ম</string>
+    <string name="timer_sound_custom_file">ফোনের নিজস্ব অডিও</string>
+    <string name="timer_sound_dialog_title">অ্যালার্ট সাউন্ড বেছে নিন</string>
+    <string name="timer_sound_preview">শুনে দেখুন</string>
+    <string name="timer_sound_choose_phone">ফোন থেকে অডিও বেছে নিন</string>
 </resources>
 

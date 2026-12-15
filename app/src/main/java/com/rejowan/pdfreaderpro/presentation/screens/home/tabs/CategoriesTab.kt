@@ -47,7 +47,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,57 +65,62 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rejowan.pdfreaderpro.R
-import com.rejowan.pdfreaderpro.data.local.CATEGORY_COLOR_COUNT
-import com.rejowan.pdfreaderpro.data.local.PdfCategory
-import com.rejowan.pdfreaderpro.data.local.PdfCategoryStore
+import com.rejowan.pdfreaderpro.data.local.database.entity.CategoryEntity
+import com.rejowan.pdfreaderpro.data.local.database.entity.DocumentCategoryCrossRef
 import com.rejowan.pdfreaderpro.domain.model.PdfFile
 import com.rejowan.pdfreaderpro.presentation.screens.home.components.CategoryPdfPickerSheet
 import com.rejowan.pdfreaderpro.util.FileOperations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
 import java.io.File
 
-private val CategoryPalette = listOf(
-    Color(0xFF7E57C2),
-    Color(0xFF26A69A),
-    Color(0xFFEF5350),
-    Color(0xFF42A5F5),
-    Color(0xFFFFA726),
-    Color(0xFF66BB6A),
-    Color(0xFFEC407A),
-    Color(0xFF8D6E63)
+private val CategoryPaletteHex = listOf(
+    0xFF7E57C2L,
+    0xFF26A69AL,
+    0xFFEF5350L,
+    0xFF42A5F5L,
+    0xFFFFA726L,
+    0xFF66BB6AL,
+    0xFFEC407AL,
+    0xFF8D6E63L
 )
 
-private fun categoryColor(index: Int): Color =
-    CategoryPalette[((index % CATEGORY_COLOR_COUNT) + CATEGORY_COLOR_COUNT) % CATEGORY_COLOR_COUNT]
-
 /**
- * Home tab where the user creates their own named categories (e.g. "Physics", "Exam notes")
- * and files PDFs into them via scanned library search OR browsing phone storage directly.
+ * Home tab where the user creates custom named categories (e.g. "Physics", "Exam notes")
+ * and organizes PDFs via library search or device storage browsing, backed by the same Room
+ * database used by Home's category filter chips.
  */
 @Composable
 fun CategoriesTab(
+    categories: List<CategoryEntity>,
+    documentMappings: List<DocumentCategoryCrossRef>,
     allFiles: List<PdfFile>,
     hasPermission: Boolean,
     onFileClick: (PdfFile) -> Unit,
     onGrantPermissionClick: () -> Unit,
-    onRegisterPickedPath: suspend (String) -> PdfFile? = { null },
-    modifier: Modifier = Modifier,
-    store: PdfCategoryStore = koinInject()
+    onRegisterPickedPath: suspend (String) -> PdfFile?,
+    onCreateCategory: suspend (String, Long) -> Long?,
+    onRenameCategory: (Long, String) -> Unit,
+    onDeleteCategory: (Long) -> Unit,
+    onAssignPdfsToCategory: (Long, Set<String>) -> Unit,
+    onAddPdfsToCategory: (Long, List<String>) -> Unit,
+    onRemovePdfFromCategory: (String, Long) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val categories by store.categories.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showCreate by remember { mutableStateOf(false) }
-    var renameTarget by remember { mutableStateOf<PdfCategory?>(null) }
-    var deleteTarget by remember { mutableStateOf<PdfCategory?>(null) }
+    var renameTarget by remember { mutableStateOf<CategoryEntity?>(null) }
+    var deleteTarget by remember { mutableStateOf<CategoryEntity?>(null) }
     var showPicker by remember { mutableStateOf(false) }
 
     val open = categories.firstOrNull { it.id == openId }
+    val pathsByCategory = remember(documentMappings) {
+        documentMappings.groupBy({ it.categoryId }, { it.documentPath })
+    }
 
     val browseLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -135,8 +139,7 @@ fun CategoriesTab(
                 }
             }
             if (resolvedPaths.isNotEmpty()) {
-                val merged = (currentOpen.paths + resolvedPaths).distinct()
-                store.setPaths(currentOpen.id, merged)
+                onAddPdfsToCategory(currentOpen.id, resolvedPaths)
             }
         }
     }
@@ -145,18 +148,21 @@ fun CategoriesTab(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (open != null) {
+            val categoryPaths = pathsByCategory[open.id].orEmpty()
             CategoryDetail(
                 category = open,
+                categoryPaths = categoryPaths,
                 allFiles = allFiles,
                 onBack = { openId = null },
                 onAddPdfs = { showPicker = true },
                 onBrowsePhone = { browseLauncher.launch(arrayOf("application/pdf")) },
                 onFileClick = onFileClick,
-                onRemoveFile = { path -> scope.launch { store.removePath(open.id, path) } }
+                onRemoveFile = { path -> onRemovePdfFromCategory(path, open.id) }
             )
         } else {
             CategoryList(
                 categories = categories,
+                pathsByCategory = pathsByCategory,
                 allFiles = allFiles,
                 hasPermission = hasPermission,
                 onGrantPermissionClick = onGrantPermissionClick,
@@ -176,9 +182,10 @@ fun CategoriesTab(
             onConfirm = { name ->
                 showCreate = false
                 scope.launch {
-                    val created = store.create(name)
-                    if (created != null && created.name.isNotBlank()) {
-                        openId = created.id
+                    val colorHex = CategoryPaletteHex[categories.size % CategoryPaletteHex.size]
+                    val newId = onCreateCategory(name, colorHex)
+                    if (newId != null) {
+                        openId = newId
                     }
                 }
             },
@@ -193,7 +200,7 @@ fun CategoriesTab(
             confirmLabel = stringResource(R.string.save),
             onConfirm = { name ->
                 renameTarget = null
-                scope.launch { store.rename(target.id, name) }
+                onRenameCategory(target.id, name)
             },
             onDismiss = { renameTarget = null }
         )
@@ -209,7 +216,7 @@ fun CategoriesTab(
                     onClick = {
                         deleteTarget = null
                         if (openId == target.id) openId = null
-                        scope.launch { store.delete(target.id) }
+                        onDeleteCategory(target.id)
                     }
                 ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -220,14 +227,15 @@ fun CategoriesTab(
     }
 
     if (showPicker && open != null) {
+        val initialPaths = pathsByCategory[open.id].orEmpty()
         CategoryPdfPickerSheet(
             categoryName = open.name,
             allFiles = allFiles,
-            initiallySelected = open.paths,
+            initiallySelected = initialPaths,
             onRegisterPickedPath = onRegisterPickedPath,
             onConfirm = { chosen ->
                 showPicker = false
-                scope.launch { store.setPaths(open.id, chosen) }
+                onAssignPdfsToCategory(open.id, chosen.toSet())
             },
             onDismiss = { showPicker = false }
         )
@@ -236,14 +244,15 @@ fun CategoriesTab(
 
 @Composable
 private fun CategoryList(
-    categories: List<PdfCategory>,
+    categories: List<CategoryEntity>,
+    pathsByCategory: Map<Long, List<String>>,
     allFiles: List<PdfFile>,
     hasPermission: Boolean,
     onGrantPermissionClick: () -> Unit,
     onCreate: () -> Unit,
-    onOpen: (PdfCategory) -> Unit,
-    onRename: (PdfCategory) -> Unit,
-    onDelete: (PdfCategory) -> Unit
+    onOpen: (CategoryEntity) -> Unit,
+    onRename: (CategoryEntity) -> Unit,
+    onDelete: (CategoryEntity) -> Unit
 ) {
     val existingPaths = remember(allFiles) { allFiles.mapTo(HashSet()) { it.path } }
 
@@ -353,7 +362,9 @@ private fun CategoryList(
             }
         } else {
             items(items = categories, key = { it.id }) { category ->
-                val count = category.paths.count { it in existingPaths || File(it).exists() }
+                val count = pathsByCategory[category.id].orEmpty().count {
+                    it in existingPaths || File(it).exists()
+                }
                 CategoryCard(
                     category = category,
                     count = count,
@@ -368,13 +379,13 @@ private fun CategoryList(
 
 @Composable
 private fun CategoryCard(
-    category: PdfCategory,
+    category: CategoryEntity,
     count: Int,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val color = categoryColor(category.colorIndex)
+    val color = Color(category.colorHex)
     var menuOpen by remember { mutableStateOf(false) }
 
     Surface(
@@ -448,7 +459,8 @@ private fun CategoryCard(
 
 @Composable
 private fun CategoryDetail(
-    category: PdfCategory,
+    category: CategoryEntity,
+    categoryPaths: List<String>,
     allFiles: List<PdfFile>,
     onBack: () -> Unit,
     onAddPdfs: () -> Unit,
@@ -456,13 +468,13 @@ private fun CategoryDetail(
     onFileClick: (PdfFile) -> Unit,
     onRemoveFile: (String) -> Unit
 ) {
-    val color = categoryColor(category.colorIndex)
+    val color = Color(category.colorHex)
     val filesByPath = remember(allFiles) { allFiles.associateBy { it.path } }
-    val files = remember(category.paths, filesByPath) {
-        category.paths.mapNotNull { path ->
+    val files = remember(categoryPaths, filesByPath) {
+        categoryPaths.mapNotNull { path ->
             filesByPath[path] ?: File(path).takeIf { it.exists() }?.let { file ->
                 PdfFile(
-                    id = path.hashCode().toLong(),
+                    id = (file.absolutePath.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L),
                     name = file.name,
                     path = file.absolutePath,
                     uri = Uri.fromFile(file),

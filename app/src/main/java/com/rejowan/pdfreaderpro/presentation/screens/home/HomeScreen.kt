@@ -247,6 +247,7 @@ fun HomeScreen(
     var selectedFileFavorite by remember { mutableStateOf(false) }
 
     var showCreateCategoryDialog by remember { mutableStateOf(false) }
+    var categoryToDelete by remember { mutableStateOf<com.rejowan.pdfreaderpro.data.local.database.entity.CategoryEntity?>(null) }
     var categoryIdForPdfPicker by remember { mutableStateOf<Long?>(null) }
     var showAssignCategoryDialog by remember { mutableStateOf(false) }
     var fileForAssignCategory by remember { mutableStateOf<PdfFile?>(null) }
@@ -408,7 +409,7 @@ fun HomeScreen(
                                 selectedCategoryId = selectedCategoryId,
                                 onSelectCategory = { id -> viewModel.selectCategory(id) },
                                 onAddCategoryClick = { showCreateCategoryDialog = true },
-                                onDeleteCategoryClick = { category -> viewModel.deleteCategory(category.id) },
+                                onDeleteCategoryClick = { category -> categoryToDelete = category },
                                 onAddPdfsToCategoryClick = { category -> categoryIdForPdfPicker = category.id }
                             )
 
@@ -488,13 +489,21 @@ fun HomeScreen(
                                     )
 
                                     HomeSubTab.CATEGORIES -> CategoriesTab(
+                                        categories = categories,
+                                        documentMappings = documentCategoryMappings,
                                         allFiles = unfilteredAllFiles,
                                         hasPermission = hasPermission,
                                         onFileClick = { pdf ->
                                             navController.navigateToReader(pdf.path)
                                         },
                                         onGrantPermissionClick = openPermissionSettings,
-                                        onRegisterPickedPath = { path -> viewModel.registerPickedPdf(path) }
+                                        onRegisterPickedPath = { path -> viewModel.registerPickedPdf(path) },
+                                        onCreateCategory = { name, colorHex -> viewModel.createCategoryAndReturnId(name, colorHex) },
+                                        onRenameCategory = { catId, newName -> viewModel.renameCategory(catId, newName) },
+                                        onDeleteCategory = { catId -> viewModel.deleteCategory(catId) },
+                                        onAssignPdfsToCategory = { catId, paths -> viewModel.assignPdfsToCategory(catId, paths) },
+                                        onAddPdfsToCategory = { catId, paths -> viewModel.addPdfsToCategory(catId, paths) },
+                                        onRemovePdfFromCategory = { path, catId -> viewModel.removePdfFromCategory(path, catId) }
                                     )
 
                                     HomeSubTab.ALL -> {
@@ -779,6 +788,33 @@ fun HomeScreen(
                 }
             )
         }
+    }
+
+    // Delete Category Confirmation Dialog
+    categoryToDelete?.let { target ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { categoryToDelete = null },
+            title = { Text(stringResource(R.string.category_delete)) },
+            text = { Text(stringResource(R.string.category_delete_message, target.name)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        viewModel.deleteCategory(target.id)
+                        categoryToDelete = null
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { categoryToDelete = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     // Add / Search / Browse PDFs into selected Category

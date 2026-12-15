@@ -1,5 +1,7 @@
 package com.rejowan.pdfreaderpro.data.ai
 
+import android.graphics.Bitmap
+import android.util.Base64
 import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.data.local.AiStudyConfig
 import io.ktor.client.HttpClient
@@ -10,6 +12,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -20,6 +24,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.ByteArrayOutputStream
 
 enum class AiStudyAction {
     SUMMARIZE_BN,
@@ -36,15 +41,19 @@ class AiStudyService(
         config: AiStudyConfig,
         action: AiStudyAction,
         sourceText: String,
-        mcqCount: Int = 5
+        mcqCount: Int = 5,
+        images: List<Bitmap> = emptyList()
     ): Result<String> {
         val text = sourceText.trim()
-        if (text.isEmpty()) return Result.failure(IllegalArgumentException("No readable text on this page."))
+        if (text.isEmpty() && images.isEmpty()) {
+            return Result.failure(IllegalArgumentException("No readable text or page image available."))
+        }
         val prompt = buildPrompt(action, text, mcqCount)
         return generateText(
             config = config,
             prompt = prompt,
-            expectJson = (action == AiStudyAction.GENERATE_MCQ)
+            expectJson = (action == AiStudyAction.GENERATE_MCQ),
+            images = images
         )
     }
 
@@ -52,9 +61,17 @@ class AiStudyService(
         config: AiStudyConfig,
         prompt: String,
         systemInstruction: String? = null,
-        expectJson: Boolean = false
+        expectJson: Boolean = false,
+        images: List<Bitmap> = emptyList()
     ): Result<String> {
         return try {
+            val encodedImages = if (images.isNotEmpty()) {
+                withContext(Dispatchers.Default) {
+                    images.mapNotNull { encodeBitmapToJpegBase64(it) }
+                }
+            } else {
+                emptyList()
+            }
             val out = when (config.provider) {
                 AiProvider.BUILTIN -> throw IllegalStateException("Use built-in Firebase AI for BUILTIN provider.")
                 AiProvider.GEMINI -> callGemini(
@@ -62,18 +79,30 @@ class AiStudyService(
                     model = config.geminiModel.ifBlank { "gemini-2.0-flash" },
                     prompt = prompt,
                     systemInstruction = systemInstruction,
-                    expectJson = expectJson
+                    expectJson = expectJson,
+                    base64Images = encodedImages
                 )
                 AiProvider.CUSTOM -> callOpenAiCompatible(
                     config = config,
                     prompt = prompt,
-                    systemInstruction = systemInstruction
+                    systemInstruction = systemInstruction,
+                    base64Images = encodedImages
                 )
             }
             Result.success(out.trim())
         } catch (t: Throwable) {
             Result.failure(t)
         }
+    }
+
+    private fun encodeBitmapToJpegBase64(bitmap: Bitmap): String? {
+        if (bitmap.isRecycled) return null
+        return runCatching {
+            val stream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+            val bytes = stream.toByteArray()
+            if (bytes.isEmpty()) null else Base64.encodeToString(bytes, Base64.NO_WRAP)
+        }.getOrNull()
     }
 
     private fun buildPrompt(action: AiStudyAction, text: String, mcqCount: Int): String {
@@ -86,7 +115,7 @@ class AiStudyService(
             AiStudyAction.EXPLAIN_BN ->
                 "নিচের অংশটি একজন স্কুল/কলেজ শিক্ষার্থীর জন্য সহজ বাংলায় বুঝিয়ে ব্যাখ্যা করো।\n\n$clipped"
             AiStudyAction.GENERATE_MCQ ->
-                """Create $mcqCount multiple-choice questions from the text below.
+                """Create $mcqCount multiple-choice questions from the material below.
 Return strictly a JSON object with this structure:
 {
   "questions": [
@@ -110,7 +139,8 @@ $clipped"""
         model: String,
         prompt: String,
         systemInstruction: String?,
-        expectJson: Boolean
+        expectJson: Boolean,
+        base64Images: List<String>
     ): String {
         val trimmedKey = apiKey.trim()
         require(trimmedKey.isNotBlank()) { "Gemini API key is missing. Add your API key in Settings -> AI Study & API." }
@@ -129,6 +159,14 @@ $clipped"""
             put("contents", buildJsonArray {
                 add(buildJsonObject {
                     put("parts", buildJsonArray {
+                        base64Images.forEach { b64 ->
+                            add(buildJsonObject {
+                                put("inlineData", buildJsonObject {
+                                    put("mimeType", JsonPrimitive("image/jpeg"))
+                                    put("data", JsonPrimitive(b64))
+                                })
+                            })
+                        }
                         add(buildJsonObject { put("text", JsonPrimitive(prompt)) })
                     })
                 })
@@ -168,7 +206,8 @@ $clipped"""
     private suspend fun callOpenAiCompatible(
         config: AiStudyConfig,
         prompt: String,
-        systemInstruction: String?
+        systemInstruction: String?,
+        base64Images: List<String>
     ): String {
         val base = config.customBaseUrl.trim().trimEnd('/')
         val key = config.customApiKey.trim()
@@ -187,7 +226,24 @@ $clipped"""
                 }
                 add(buildJsonObject {
                     put("role", JsonPrimitive("user"))
-                    put("content", JsonPrimitive(prompt))
+                    if (base64Images.isEmpty()) {
+                        put("content", JsonPrimitive(prompt))
+                    } else {
+                        put("content", buildJsonArray {
+                            add(buildJsonObject {
+                                put("type", JsonPrimitive("text"))
+                                put("text", JsonPrimitive(prompt))
+                            })
+                            base64Images.forEach { b64 ->
+                                add(buildJsonObject {
+                                    put("type", JsonPrimitive("image_url"))
+                                    put("image_url", buildJsonObject {
+                                        put("url", JsonPrimitive("data:image/jpeg;base64,$b64"))
+                                    })
+                                })
+                            }
+                        })
+                    }
                 })
             })
             put("temperature", JsonPrimitive(0.4))

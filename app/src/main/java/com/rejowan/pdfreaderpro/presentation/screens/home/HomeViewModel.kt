@@ -93,7 +93,12 @@ class HomeViewModel(
         _sortOption,
         categoryFilteredPaths
     ) { files, sort, paths ->
-        val list = if (paths == null) files else files.filter { it.path in paths }
+        val list = if (paths == null) {
+            files
+        } else {
+            val byPath = files.associateBy { it.path }
+            paths.mapNotNull { path -> byPath[path] ?: resolvePdfFileFromDisk(path) }
+        }
         sortFiles(list, sort)
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -381,8 +386,24 @@ class HomeViewModel(
 
     fun createCategory(name: String, colorHex: Long) {
         viewModelScope.launch {
-            val id = categoryRepository.createCategory(name.trim(), colorHex)
+            val clean = name.trim()
+            if (clean.isEmpty()) return@launch
+            val id = categoryRepository.createCategory(clean, colorHex)
             _selectedCategoryId.value = id
+        }
+    }
+
+    suspend fun createCategoryAndReturnId(name: String, colorHex: Long): Long? {
+        val clean = name.trim()
+        if (clean.isEmpty()) return null
+        return categoryRepository.createCategory(clean, colorHex)
+    }
+
+    fun renameCategory(categoryId: Long, newName: String) {
+        val clean = newName.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            categoryRepository.renameCategory(categoryId, clean)
         }
     }
 
@@ -433,8 +454,29 @@ class HomeViewModel(
         }
     }
 
+    fun removePdfFromCategory(documentPath: String, categoryId: Long) {
+        viewModelScope.launch {
+            categoryRepository.removeDocumentFromCategory(documentPath, categoryId)
+        }
+    }
+
     suspend fun registerPickedPdf(path: String): PdfFile? {
         return pdfFileRepository.registerPickedFile(path)
+    }
+
+    private fun resolvePdfFileFromDisk(path: String): PdfFile? {
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return null
+        return PdfFile(
+            id = (file.absolutePath.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L),
+            name = file.name,
+            path = file.absolutePath,
+            uri = android.net.Uri.fromFile(file),
+            size = file.length(),
+            dateModified = file.lastModified(),
+            dateAdded = file.lastModified(),
+            parentFolder = file.parent.orEmpty()
+        )
     }
 
     private fun sortFolders(folders: List<PdfFolder>, sortOption: FolderSortOption): List<PdfFolder> {

@@ -18,4 +18,5 @@
     <string name="category_empty_filtered_title">No PDFs in this category</string>
     <string name="category_empty_filtered_desc">Add PDFs from your library or browse files on your phone.</string>
     <string name="category_picker_empty_hint">No matching scanned PDFs found. Use Browse phone files above to add any PDF directly from storage.</string>
+    <string name="category_clear_filter">Clear category filter</string>
 </resources>

@@ -18,4 +18,5 @@
     <string name="category_empty_filtered_title">এই ক্যাটাগরিতে এখনো কোনো PDF নেই</string>
     <string name="category_empty_filtered_desc">আপনার লাইব্রেরি থেকে বেছে নিন অথবা ফোন স্টোরেজ ব্রাউজ করে PDF যোগ করুন।</string>
     <string name="category_picker_empty_hint">স্ক্যান করা তালিকা থেকে মিল পাওয়া যায়নি। উপরের "ফোন থেকে ফাইল যোগ করুন" বাটনে ট্যাপ করে স্টোরেজ থেকে সরাসরি PDF নিন।</string>
+    <string name="category_clear_filter">ক্যাটাগরি ফিল্টার সরান</string>
 </resources>

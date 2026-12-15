@@ -1,8 +1,10 @@
 package com.rejowan.pdfreaderpro.presentation.screens.home.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.data.local.database.entity.CategoryEntity
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CategoryChipRow(
     categories: List<CategoryEntity>,
@@ -80,7 +83,7 @@ fun CategoryChipRow(
             }
         }
 
-        // Custom Categories
+        // Custom Categories (Tap to toggle filter, X to clear filter, Long-press for delete confirmation)
         categories.forEach { category ->
             val isSelected = selectedCategoryId == category.id
             val chipColor = Color(category.colorHex)
@@ -91,7 +94,10 @@ fun CategoryChipRow(
                 border = if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, chipColor) else null,
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { onSelectCategory(category.id) }
+                    .combinedClickable(
+                        onClick = { onSelectCategory(if (isSelected) null else category.id) },
+                        onLongClick = { onDeleteCategoryClick(category) }
+                    )
                     .testTag("category_chip_${category.id}")
             ) {
                 Row(
@@ -121,15 +127,16 @@ fun CategoryChipRow(
                     if (isSelected) {
                         Box(
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(20.dp)
                                 .clip(CircleShape)
-                                .clickable { onDeleteCategoryClick(category) }
-                                .padding(2.dp),
+                                .clickable { onSelectCategory(null) }
+                                .padding(2.dp)
+                                .testTag("category_clear_filter_${category.id}"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.delete),
+                                contentDescription = stringResource(R.string.category_clear_filter),
                                 tint = chipColor,
                                 modifier = Modifier.size(14.dp)
                             )

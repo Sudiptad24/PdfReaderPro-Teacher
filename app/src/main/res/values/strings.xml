@@ -2051,4 +2051,38 @@
     <string name="ai_select_page_title">Jump to Page</string>
     <string name="ai_select_page_hint">Enter page number (1 – %1$d)</string>
     <string name="ai_page_number_label">Page number</string>
+    <string name="copy">Copy</string>
+    <string name="ai_generate_action">Generate</string>
+    <string name="ai_range_button">Range</string>
+    <string name="ai_vision_ready_count">%1$d page image(s) ready for Vision</string>
+    <string name="ai_text_ready_chars">%1$d chars extracted</string>
+    <string name="ai_no_source_yet">No content loaded yet</string>
+    <string name="ai_vision_toggle_label">Scan pages as Vision images</string>
+    <string name="ai_vision_badge_count">Vision (%1$d)</string>
+    <string name="ai_vision_chip">Vision</string>
+    <string name="ai_ready_summary_title">Ready to Summarize</string>
+    <string name="ai_ready_explain_title">Ready to Explain in Bengali</string>
+    <string name="ai_ready_quiz_title">Ready to Generate %1$d MCQs</string>
+    <string name="ai_ready_on_demand_desc">No API call is made until you tap Generate below, or ask a custom question.</string>
+    <string name="ai_range_dialog_title">Select Page or Range</string>
+    <string name="ai_range_dialog_hint">Choose From–To pages (1 – %1$d, max 15 pages per run)</string>
+    <string name="ai_range_from_label">From page</string>
+    <string name="ai_range_to_label">To page</string>
+    <string name="ai_range_single">Single page</string>
+    <string name="ai_range_span_pages">Next %1$d pages</string>
+
+    <!-- Study Timer Fullscreen & Custom Alarm Sound -->
+    <string name="timer_exit_fullscreen">Exit Fullscreen</string>
+    <string name="timer_fullscreen_mode">Fullscreen Desk Clock</string>
+    <string name="timer_sound_title">Session End Sound</string>
+    <string name="timer_sound_muted">Muted</string>
+    <string name="timer_sound_change">Change</string>
+    <string name="timer_sound_crystal">Crystal Chime</string>
+    <string name="timer_sound_bell">Warm Temple Bell</string>
+    <string name="timer_sound_harmonic">Soft Harmonic Pad</string>
+    <string name="timer_sound_classic">Classic Desk Pulse</string>
+    <string name="timer_sound_custom_file">Custom Phone Audio</string>
+    <string name="timer_sound_dialog_title">Choose Alert Sound</string>
+    <string name="timer_sound_preview">Preview sound</string>
+    <string name="timer_sound_choose_phone">Choose Audio from Phone</string>
 </resources>

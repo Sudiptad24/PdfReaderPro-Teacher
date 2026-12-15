@@ -23,6 +23,10 @@ class CategoryRepositoryImpl(
         )
     }
 
+    override suspend fun renameCategory(categoryId: Long, newName: String) {
+        categoryDao.renameCategory(categoryId, newName)
+    }
+
     override suspend fun deleteCategory(categoryId: Long) {
         categoryDao.deleteCategoryMappings(categoryId)
         categoryDao.deleteCategory(categoryId)
