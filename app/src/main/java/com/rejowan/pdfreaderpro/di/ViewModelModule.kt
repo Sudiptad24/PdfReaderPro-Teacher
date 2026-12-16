@@ -49,5 +49,6 @@ val viewModelModule = module {
     viewModel { McqCreatorViewModel(get(), androidApplication()) }
     viewModel { McqExamViewModel(get(), get(), androidApplication()) }
     viewModel { StudyTimerViewModel(androidApplication()) }
-    viewModel { AiStudyViewModel(get(), get(), get()) }
+    viewModel { AiStudyViewModel(get(), get(), get(), get(), get()) }
+    viewModel { com.rejowan.pdfreaderpro.presentation.screens.tools.studynotes.StudyNotesViewModel(get(), get(), androidApplication()) }
 }

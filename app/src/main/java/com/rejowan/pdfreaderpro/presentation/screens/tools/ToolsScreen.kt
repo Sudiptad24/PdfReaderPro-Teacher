@@ -80,6 +80,7 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSplitTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToImageToPdfTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyTimerTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyNotesTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqExamTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToPdfToImageTool
 import kotlinx.coroutines.delay
@@ -115,6 +116,14 @@ internal val pdfTools = listOf(
         R.string.tool_study_timer,
         R.string.tool_study_timer_desc,
         Icons.Default.Timer,
+        ToolCategory.STUDY,
+        isEnabled = true
+    ),
+    PdfTool(
+        "study_notes",
+        R.string.tool_study_notes,
+        R.string.tool_study_notes_desc,
+        Icons.Default.FormatListNumbered,
         ToolCategory.STUDY,
         isEnabled = true
     ),
@@ -289,6 +298,7 @@ fun ToolsScreen(
                         onClick = {
                             when (tool.id) {
                                 "study_timer" -> navController.navigateToStudyTimerTool()
+                                "study_notes" -> navController.navigateToStudyNotesTool()
                                 "mcq_exam" -> navController.navigateToMcqExamTool()
                                 "mcq_creator" -> navController.navigateToMcqCreatorTool()
                                 "merge" -> navController.navigateToMergeTool()

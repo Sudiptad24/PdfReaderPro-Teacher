@@ -2092,4 +2092,21 @@
     <string name="ai_default_model_label">Available Models (Tap to set default)</string>
     <string name="ai_fetch_models">Refresh</string>
     <string name="ai_fetching_models">Loading…</string>
+
+    <!-- Study Notes & PDF Export Actions -->
+    <string name="study_action_export_pdf">Export as PDF</string>
+    <string name="study_action_save_note">Save to Study Notes</string>
+    <string name="study_exported_pdf_toast">Exported to %1$s</string>
+    <string name="study_note_saved_toast">Saved to Study Notes</string>
+    <string name="tool_study_notes">Study Notes &amp; Summaries</string>
+    <string name="tool_study_notes_desc">Saved AI summaries, explanations, topic notes &amp; PDF exports</string>
+    <string name="study_notes_empty_title">No Study Notes Yet</string>
+    <string name="study_notes_empty_desc">Tap the Bookmark icon in Study Assistant to save any summary or explanation here.</string>
+    <string name="study_notes_add_custom">Add Note</string>
+    <string name="study_notes_filter_all">All Notes</string>
+    <string name="study_notes_filter_summary">Summaries</string>
+    <string name="study_notes_filter_explain">Explanations</string>
+    <string name="study_notes_filter_mcq">MCQ Quizzes</string>
+    <string name="study_notes_filter_custom">Custom</string>
+    <string name="study_note_delete_confirm">Delete this study note?</string>
 </resources>

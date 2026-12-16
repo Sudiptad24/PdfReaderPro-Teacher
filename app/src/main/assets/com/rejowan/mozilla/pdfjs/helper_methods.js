@@ -2090,8 +2090,8 @@ async function loadDocumentHighlights() {
                         page: pageNumber,
                         color: rgbArrayToArgb(annotation.color),
                         text: textUnderBoxes(textContent, boxes),
-                        note: (annotation.contentsObj && annotation.contentsObj.str) || "",
-                        label: (annotation.titleObj && annotation.titleObj.str) || "",
+                        note: ((annotation.contentsObj && annotation.contentsObj.str) || annotation.contents || "").trim(),
+                        label: ((annotation.titleObj && annotation.titleObj.str) || annotation.title || "").trim(),
                         quads: quads
                     };
                     results.push(docItem);

@@ -13,6 +13,7 @@ import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
 import com.rejowan.pdfreaderpro.domain.repository.RecentRepository
 import com.rejowan.pdfreaderpro.domain.repository.UpdateRepository
 import com.rejowan.pdfreaderpro.data.local.McqExamStore
+import com.rejowan.pdfreaderpro.data.local.StudyNoteStore
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
 import com.rejowan.pdfreaderpro.util.QuizSoundEngine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -37,5 +38,6 @@ val repositoryModule = module {
     }
     single { ApkDownloadManager(androidContext()) }
     single { McqExamStore(androidContext()) }
+    single { StudyNoteStore(androidContext()) }
     factory { QuizSoundEngine() }
 }

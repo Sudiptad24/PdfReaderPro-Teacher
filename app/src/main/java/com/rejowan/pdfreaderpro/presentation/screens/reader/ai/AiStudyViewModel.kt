@@ -15,14 +15,21 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
+import android.content.Context
 import com.rejowan.pdfreaderpro.data.ai.AiStudyService
 import com.rejowan.pdfreaderpro.data.local.AiPreferencesStore
 import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.data.local.AiStudyConfig
 import com.rejowan.pdfreaderpro.data.local.McqExamStore
+import com.rejowan.pdfreaderpro.data.local.StudyNoteStore
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqQuestion
+import com.rejowan.pdfreaderpro.domain.model.StudyNote
+import com.rejowan.pdfreaderpro.domain.model.StudyNoteType
+import com.rejowan.pdfreaderpro.domain.repository.RecentRepository
 import com.rejowan.pdfreaderpro.presentation.screens.reader.AiSourcePayload
+import com.rejowan.pdfreaderpro.util.StudyPdfExporter
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -113,7 +120,9 @@ data class AiStudyState(
 class AiStudyViewModel(
     private val aiPreferencesStore: AiPreferencesStore,
     private val aiStudyService: AiStudyService,
-    private val mcqExamStore: McqExamStore
+    private val mcqExamStore: McqExamStore,
+    private val studyNoteStore: StudyNoteStore,
+    private val recentRepository: RecentRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AiStudyState())
@@ -480,6 +489,115 @@ class AiStudyViewModel(
         val saved = mcqExamStore.save(paper)
         _state.update { it.copy(lastSavedExamId = saved.id) }
         return saved
+    }
+
+    suspend fun saveCurrentOutputToStudyNotes(): Result<StudyNote> {
+        val current = _state.value
+        val docName = current.documentTitle.removeSuffix(".pdf").removeSuffix(".PDF").ifBlank { "Study" }
+        val pageLabel = current.pageLabel.ifBlank { "Page ${current.currentPage0 + 1}" }
+
+        val (type, typeTitle, textContent) = when (current.activeTab) {
+            AiStudyTab.SUMMARY -> {
+                val txt = when (val s = current.summaryState) {
+                    is AiTextUiState.Streaming -> s.text
+                    is AiTextUiState.Success -> s.text
+                    else -> ""
+                }
+                if (txt.isBlank()) return Result.failure(IllegalStateException("No summary available to save"))
+                Triple(StudyNoteType.SUMMARY, "Summary — $docName ($pageLabel)", txt)
+            }
+            AiStudyTab.EXPLAIN_BN -> {
+                val txt = when (val s = current.explainState) {
+                    is AiTextUiState.Streaming -> s.text
+                    is AiTextUiState.Success -> s.text
+                    else -> ""
+                }
+                if (txt.isBlank()) return Result.failure(IllegalStateException("No explanation available to save"))
+                Triple(StudyNoteType.EXPLANATION, "Explanation — $docName ($pageLabel)", txt)
+            }
+            AiStudyTab.MCQ_QUIZ -> {
+                val quiz = current.quizState as? AiQuizUiState.Success
+                    ?: return Result.failure(IllegalStateException("No quiz questions available to save"))
+                val formatted = buildString {
+                    quiz.questions.forEachIndexed { idx, q ->
+                        append("${idx + 1}. ${q.question}\n")
+                        q.options.forEachIndexed { optIdx, opt ->
+                            val letter = ('A' + optIdx).toString()
+                            val mark = if (optIdx == q.correctIndex) " (✓)" else ""
+                            append("   ($letter) $opt$mark\n")
+                        }
+                        if (q.explanation.isNotBlank()) {
+                            append("   Explanation: ${q.explanation}\n")
+                        }
+                        append("\n")
+                    }
+                }
+                Triple(StudyNoteType.MCQ, "Quiz (${quiz.questions.size} MCQs) — $docName ($pageLabel)", formatted)
+            }
+        }
+
+        val note = StudyNote(
+            id = "note_${UUID.randomUUID().toString().take(10)}",
+            title = typeTitle,
+            sourceDocName = docName,
+            pageRangeLabel = pageLabel,
+            type = type,
+            content = textContent
+        )
+        val saved = studyNoteStore.save(note)
+        return Result.success(saved)
+    }
+
+    suspend fun exportCurrentOutputToPdf(context: Context): Result<File> {
+        val current = _state.value
+        val docName = current.documentTitle.removeSuffix(".pdf").removeSuffix(".PDF").ifBlank { "Study" }
+        val pageLabel = current.pageLabel.ifBlank { "Page ${current.currentPage0 + 1}" }
+
+        val (typeLabel, textContent, questions) = when (current.activeTab) {
+            AiStudyTab.SUMMARY -> {
+                val txt = when (val s = current.summaryState) {
+                    is AiTextUiState.Streaming -> s.text
+                    is AiTextUiState.Success -> s.text
+                    else -> ""
+                }
+                if (txt.isBlank()) return Result.failure(IllegalStateException("No content available to export"))
+                Triple("Summary", txt, emptyList<AiMcqItem>())
+            }
+            AiStudyTab.EXPLAIN_BN -> {
+                val txt = when (val s = current.explainState) {
+                    is AiTextUiState.Streaming -> s.text
+                    is AiTextUiState.Success -> s.text
+                    else -> ""
+                }
+                if (txt.isBlank()) return Result.failure(IllegalStateException("No content available to export"))
+                Triple("Easy Explanation", txt, emptyList<AiMcqItem>())
+            }
+            AiStudyTab.MCQ_QUIZ -> {
+                val quiz = current.quizState as? AiQuizUiState.Success
+                    ?: return Result.failure(IllegalStateException("No quiz questions available to export"))
+                Triple("MCQ Quiz", "", quiz.questions)
+            }
+        }
+
+        val res = StudyPdfExporter.exportStudyOutputToPdf(
+            context = context,
+            title = "$typeLabel — $docName",
+            documentTitle = docName,
+            pageRangeLabel = pageLabel,
+            contentType = typeLabel,
+            contentMarkdown = textContent,
+            questions = questions
+        )
+        res.onSuccess { file ->
+            recentRepository.addOrUpdateRecent(
+                path = file.absolutePath,
+                name = file.name,
+                size = file.length(),
+                totalPages = 1,
+                currentPage = 0
+            )
+        }
+        return res
     }
 
     private fun runActiveTabGeneration() {

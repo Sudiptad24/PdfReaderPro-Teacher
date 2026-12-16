@@ -686,7 +686,7 @@ class ReaderViewModel(
                         id = doc.id,
                         pdfPath = pdfPath,
                         pageNumber = (doc.pageNumber - 1).coerceAtLeast(0),
-                        text = doc.text,
+                        text = com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil.repairBengaliMojibake(doc.text),
                         x = doc.x,
                         y = doc.y,
                         isEditable = false

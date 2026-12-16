@@ -236,6 +236,16 @@ fun PdfReaderNavHost(
             StudyTimerScreen(navController = navController)
         }
 
+        // Tool: Study Notes & Summaries
+        composable<ToolStudyNotes> {
+            val vm: com.rejowan.pdfreaderpro.presentation.screens.tools.studynotes.StudyNotesViewModel = koinViewModel()
+            com.rejowan.pdfreaderpro.presentation.screens.tools.studynotes.StudyNotesScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenPdfReader = { path -> navController.navigateToReader(path) }
+            )
+        }
+
         // Tool Result Screen
         composable<ToolResult> { backStackEntry ->
             val toolResult: ToolResult = backStackEntry.toRoute()
@@ -390,4 +400,8 @@ fun NavController.navigateToMcqCreatorTool(examId: String? = null) {
 
 fun NavController.navigateToStudyTimerTool() {
     navigate(ToolStudyTimer)
+}
+
+fun NavController.navigateToStudyNotesTool() {
+    navigate(ToolStudyNotes)
 }

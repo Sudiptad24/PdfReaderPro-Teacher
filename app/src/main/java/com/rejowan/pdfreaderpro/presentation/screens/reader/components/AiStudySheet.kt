@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -74,7 +75,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import android.widget.Toast
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -111,12 +116,45 @@ fun AiStudySheet(
 ) {
     val state by viewModel.state.collectAsState()
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var followUpInput by remember { mutableStateOf("") }
     var customTextInput by remember { mutableStateOf("") }
     var showPageRangeDialog by remember { mutableStateOf(false) }
     var showApiSettingsSheet by remember { mutableStateOf(false) }
     var isOutputFullscreen by remember { mutableStateOf(false) }
+    var isExportingPdf by remember { mutableStateOf(false) }
+
+    fun handleExportPdf() {
+        if (isExportingPdf) return
+        coroutineScope.launch {
+            isExportingPdf = true
+            val res = viewModel.exportCurrentOutputToPdf(context)
+            isExportingPdf = false
+            res.fold(
+                onSuccess = { file ->
+                    Toast.makeText(context, context.getString(R.string.study_exported_pdf_toast, file.name), Toast.LENGTH_LONG).show()
+                },
+                onFailure = { err ->
+                    Toast.makeText(context, err.localizedMessage ?: "Export failed", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+    }
+
+    fun handleSaveNote() {
+        coroutineScope.launch {
+            val res = viewModel.saveCurrentOutputToStudyNotes()
+            res.fold(
+                onSuccess = {
+                    Toast.makeText(context, context.getString(R.string.study_note_saved_toast), Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { err ->
+                    Toast.makeText(context, err.localizedMessage ?: "Failed to save note", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+    }
 
     val canExpandOutput = hasExpandableOutput(state)
     val effectiveFullscreen = isOutputFullscreen && canExpandOutput
@@ -162,6 +200,8 @@ fun AiStudySheet(
                             }
                         }
                     },
+                    onExportPdf = ::handleExportPdf,
+                    onSaveNote = ::handleSaveNote,
                     onExitFullscreen = { isOutputFullscreen = false }
                 )
             } else {
@@ -572,26 +612,26 @@ private fun AiWorkspaceHeader(
     onDismiss: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (isCompact) 36.dp else 46.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 8.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(if (isCompact) 8.dp else 12.dp),
             color = AiAccent.copy(alpha = 0.14f)
         ) {
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = null,
                 tint = AiAccent,
-                modifier = Modifier.padding(if (isCompact) 7.dp else 9.dp).size(if (isCompact) 18.dp else 20.dp)
+                modifier = Modifier.padding(if (isCompact) 5.dp else 9.dp).size(if (isCompact) 15.dp else 20.dp)
             )
         }
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.ai_study_assistant),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = if (isCompact) MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -610,7 +650,7 @@ private fun AiWorkspaceHeader(
         }
 
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(if (isCompact) 10.dp else 14.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         ) {
@@ -618,12 +658,12 @@ private fun AiWorkspaceHeader(
                 IconButton(
                     onClick = onPrevPage,
                     enabled = state.rangeStartPage0 > 0,
-                    modifier = Modifier.size(38.dp).testTag("ai_page_prev_button")
+                    modifier = Modifier.size(if (isCompact) 30.dp else 38.dp).testTag("ai_page_prev_button")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
                         contentDescription = stringResource(R.string.previous_page),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(if (isCompact) 15.dp else 18.dp)
                     )
                 }
 
@@ -635,25 +675,25 @@ private fun AiWorkspaceHeader(
 
                 Text(
                     text = pillText,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    style = (if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge).copy(fontWeight = FontWeight.Bold),
                     color = AiAccent,
                     maxLines = 1,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onOpenRangeDialog)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .padding(horizontal = if (isCompact) 5.dp else 8.dp, vertical = if (isCompact) 3.dp else 6.dp)
                         .testTag("ai_page_selector_pill")
                 )
 
                 IconButton(
                     onClick = onNextPage,
                     enabled = state.rangeEndPage0 < state.totalPages - 1,
-                    modifier = Modifier.size(38.dp).testTag("ai_page_next_button")
+                    modifier = Modifier.size(if (isCompact) 30.dp else 38.dp).testTag("ai_page_next_button")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = stringResource(R.string.next_page),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(if (isCompact) 15.dp else 18.dp)
                     )
                 }
             }
@@ -662,46 +702,50 @@ private fun AiWorkspaceHeader(
         if (showExpandButton) {
             IconButton(
                 onClick = onExpandOutput,
-                modifier = Modifier.size(40.dp).testTag("ai_header_fullscreen_button")
+                modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_header_fullscreen_button")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Fullscreen,
                     contentDescription = stringResource(R.string.study_output_fullscreen),
-                    tint = AiAccent
+                    tint = AiAccent,
+                    modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
                 )
             }
         }
 
         IconButton(
             onClick = onOpenApiSettings,
-            modifier = Modifier.size(40.dp).testTag("ai_api_settings_button")
+            modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_api_settings_button")
         ) {
             Icon(
                 imageVector = Icons.Rounded.Tune,
                 contentDescription = stringResource(R.string.ai_api_settings_title),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
             )
         }
 
         IconButton(
             onClick = onRefresh,
-            modifier = Modifier.size(40.dp).testTag("ai_regenerate_button")
+            modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_regenerate_button")
         ) {
             Icon(
                 imageVector = Icons.Rounded.Refresh,
                 contentDescription = stringResource(R.string.cd_refresh),
-                tint = AiAccent
+                tint = AiAccent,
+                modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
             )
         }
 
         IconButton(
             onClick = onDismiss,
-            modifier = Modifier.size(40.dp).testTag("ai_close_button")
+            modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_close_button")
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.close),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
             )
         }
     }
@@ -1861,7 +1905,7 @@ private fun AiPageRangeDialog(
                 // Quick range presets relative to From page
                 val baseFrom = (startParsed ?: currentStart1).coerceIn(1, totalPages)
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(1, 3, 5).forEach { span ->
@@ -1922,6 +1966,8 @@ private fun AiFullscreenOutputView(
     onResetQuiz: () -> Unit,
     onOpenInExamTool: () -> Unit,
     onOpenInCreatorTool: () -> Unit,
+    onExportPdf: () -> Unit,
+    onSaveNote: () -> Unit,
     onExitFullscreen: () -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
@@ -1949,45 +1995,47 @@ private fun AiFullscreenOutputView(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 36.dp, max = 42.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = AiAccent.copy(alpha = 0.14f)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
                         tint = AiAccent,
-                        modifier = Modifier.padding(7.dp).size(18.dp)
+                        modifier = Modifier.padding(5.dp).size(15.dp)
                     )
                 }
                 Text(
                     text = tabLabel,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(6.dp),
                     color = AiAccent.copy(alpha = 0.12f)
                 ) {
                     Text(
                         text = state.pageLabel.ifBlank { "Page ${state.currentPage0 + 1}" },
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = AiAccent,
                         maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -1995,100 +2043,100 @@ private fun AiFullscreenOutputView(
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                // PDF Export button
+                IconButton(
+                    onClick = onExportPdf,
+                    modifier = Modifier.size(34.dp).testTag("ai_fullscreen_export_pdf_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PictureAsPdf,
+                        contentDescription = stringResource(R.string.study_action_export_pdf),
+                        tint = AiAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                // Save to Study Notes button
+                IconButton(
+                    onClick = onSaveNote,
+                    modifier = Modifier.size(34.dp).testTag("ai_fullscreen_save_note_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BookmarkAdd,
+                        contentDescription = stringResource(R.string.study_action_save_note),
+                        tint = AiAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
                 if (state.activeTab != AiStudyTab.MCQ_QUIZ && activeText.isNotBlank()) {
-                    OutlinedButton(
+                    IconButton(
                         onClick = { clipboardManager.setText(AnnotatedString(activeText)) },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("ai_fullscreen_copy_button")
+                        modifier = Modifier.size(34.dp).testTag("ai_fullscreen_copy_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.copy),
                             tint = AiAccent,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(17.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.copy), style = MaterialTheme.typography.labelMedium)
                     }
 
-                    OutlinedButton(
+                    IconButton(
                         onClick = { onSpeakText(activeText) },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("ai_fullscreen_speak_button")
+                        modifier = Modifier.size(34.dp).testTag("ai_fullscreen_speak_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.tts_read_aloud),
                             tint = AiAccent,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(17.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.tts_read_aloud), style = MaterialTheme.typography.labelMedium)
                     }
                 } else if (state.activeTab == AiStudyTab.MCQ_QUIZ && state.quizState is AiQuizUiState.Success) {
-                    Button(
+                    IconButton(
                         onClick = onOpenInExamTool,
-                        colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("ai_fullscreen_start_exam_button")
+                        modifier = Modifier.size(34.dp).testTag("ai_fullscreen_start_exam_button")
                     ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.ai_mcq_start_exam), style = MaterialTheme.typography.labelMedium)
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.ai_mcq_start_exam), tint = AiAccent, modifier = Modifier.size(18.dp))
                     }
 
-                    OutlinedButton(
+                    IconButton(
                         onClick = onOpenInCreatorTool,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("ai_fullscreen_edit_creator_button")
+                        modifier = Modifier.size(34.dp).testTag("ai_fullscreen_edit_creator_button")
                     ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = AiAccent, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.ai_mcq_edit_in_creator), style = MaterialTheme.typography.labelMedium)
+                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.ai_mcq_edit_in_creator), tint = AiAccent, modifier = Modifier.size(16.dp))
                     }
 
                     if (state.selectedAnswers.isNotEmpty()) {
-                        OutlinedButton(
+                        IconButton(
                             onClick = onResetQuiz,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
-                            Text(stringResource(R.string.reset), style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.reset), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
 
-                Button(
+                IconButton(
                     onClick = onExitFullscreen,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("ai_exit_fullscreen_button")
+                    modifier = Modifier.size(34.dp).testTag("ai_exit_fullscreen_button")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.FullscreenExit,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.study_output_exit_fullscreen),
                         tint = AiAccent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(19.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.study_output_exit_fullscreen), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
 
         HorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            modifier = Modifier.padding(vertical = 4.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         )
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {

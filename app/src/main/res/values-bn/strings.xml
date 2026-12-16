@@ -1957,5 +1957,22 @@
     <string name="ai_default_model_label">উপলব্ধ মডেল (ডিফল্ট সেট করতে ট্যাপ করুন)</string>
     <string name="ai_fetch_models">রিফ্রেশ</string>
     <string name="ai_fetching_models">লোড হচ্ছে…</string>
+
+    <!-- Study Notes & PDF Export Actions -->
+    <string name="study_action_export_pdf">পিডিএফ হিসেবে সেভ করুন</string>
+    <string name="study_action_save_note">স্টাডি নোটে রাখুন</string>
+    <string name="study_exported_pdf_toast">%1$s হিসেবে সেভ করা হয়েছে</string>
+    <string name="study_note_saved_toast">স্টাডি নোটে সংরক্ষিত হয়েছে</string>
+    <string name="tool_study_notes">স্টাডি নোটস ও সারসংক্ষেপ</string>
+    <string name="tool_study_notes_desc">সংরক্ষিত সারসংক্ষেপ, ব্যাখ্যা, টপিক নোট ও পিডিএফ এক্সপোর্ট</string>
+    <string name="study_notes_empty_title">কোনো স্টাডি নোট নেই</string>
+    <string name="study_notes_empty_desc">স্টাডি অ্যাসিস্ট্যান্টের বুকমার্ক বাটনে চাপ দিয়ে যেকোনো সারসংক্ষেপ বা ব্যাখ্যা এখানে সংরক্ষণ করুন।</string>
+    <string name="study_notes_add_custom">নতুন নোট</string>
+    <string name="study_notes_filter_all">সকল নোট</string>
+    <string name="study_notes_filter_summary">সারসংক্ষেপ</string>
+    <string name="study_notes_filter_explain">সহজ ব্যাখ্যা</string>
+    <string name="study_notes_filter_mcq">MCQ কুইজ</string>
+    <string name="study_notes_filter_custom">কাস্টম</string>
+    <string name="study_note_delete_confirm">এই স্টাডি নোটটি মুছে ফেলতে চান?</string>
 </resources>
 

@@ -102,7 +102,7 @@ fun RedPinHighlightNotePopup(
     onSpeakNote: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val noteText = highlight.note.orEmpty().trim()
+    val noteText = com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil.repairBengaliMojibake(highlight.note.orEmpty().trim())
     if (noteText.isEmpty()) return
 
     var displayedCharCount by remember(highlight.id, noteText) { mutableIntStateOf(0) }

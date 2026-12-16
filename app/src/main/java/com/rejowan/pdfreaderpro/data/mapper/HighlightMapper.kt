@@ -7,6 +7,7 @@ import com.rejowan.pdfreaderpro.domain.model.HighlightQuad
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.PdfQuad
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.RenderedHighlight
+import com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -42,11 +43,11 @@ fun AnnotationEntity.toHighlight(): Highlight = Highlight(
     id = id,
     pdfPath = pdfPath,
     pageNumber = pageNumber,
-    text = selectedText.orEmpty(),
+    text = BengaliTextRepairUtil.repairBengaliMojibake(selectedText.orEmpty()),
     quads = decodeQuads(quads),
     color = color ?: DEFAULT_HIGHLIGHT_COLOR,
-    label = label,
-    note = content,
+    label = label?.let { BengaliTextRepairUtil.repairBengaliMojibake(it) },
+    note = content?.let { BengaliTextRepairUtil.repairBengaliMojibake(it) },
     sortIndex = sortIndex,
     createdAt = createdAt,
     updatedAt = updatedAt
@@ -81,8 +82,8 @@ fun DocumentHighlight.toHighlight(pdfPath: String): Highlight = Highlight(
     text = text,
     quads = quads.map { HighlightQuad(it.x, it.y, it.w, it.h) },
     color = if (color == -1) DEFAULT_HIGHLIGHT_COLOR else color,
-    label = label.takeIf { it.isNotBlank() },
-    note = note.takeIf { it.isNotBlank() },
+    label = label.takeIf { it.isNotBlank() }?.let { com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil.repairBengaliMojibake(it) },
+    note = note.takeIf { it.isNotBlank() }?.let { com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil.repairBengaliMojibake(it) },
     source = HighlightSource.DOCUMENT
 )
 
