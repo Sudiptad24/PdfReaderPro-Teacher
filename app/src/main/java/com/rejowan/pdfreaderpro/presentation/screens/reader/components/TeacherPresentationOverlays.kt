@@ -303,7 +303,7 @@ fun StealthCornerLockButton(
 }
 
 /**
- * Compact mirror-ready Teacher Class Mode bottom bar with navigation, Draw, Sticky Note, Notes, Fit, and Exit.
+ * Teacher Class Mode bottom bar. The design lives in [PremiumClassToolbar].
  */
 @Composable
 fun TeacherClassControlBar(
@@ -321,236 +321,21 @@ fun TeacherClassControlBar(
     onPageJumpClick: (() -> Unit)? = null,
     onOpenAiStudy: (() -> Unit)? = null
 ) {
-    var isCollapsed by remember { mutableStateOf(false) }
-
-    AnimatedVisibility(
-        visible = isVisible,
-        modifier = modifier
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-    ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xF2121724),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-            tonalElevation = 8.dp,
-            shadowElevation = 12.dp
-        ) {
-            if (isCollapsed) {
-                // Sleek micro-pill when collapsed: takes almost no space
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    TextButton(
-                        onClick = onPreviousPage,
-                        modifier = Modifier.heightIn(min = 36.dp).testTag("class_prev_mini")
-                    ) {
-                        Text("‹", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color.White.copy(alpha = 0.12f),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .then(if (onPageJumpClick != null) Modifier.clickable(onClick = onPageJumpClick) else Modifier)
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = "${currentPage + 1}/$totalPages",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-
-                    TextButton(
-                        onClick = onNextPage,
-                        modifier = Modifier.heightIn(min = 36.dp).testTag("class_next_mini")
-                    ) {
-                        Text("›", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    }
-
-                    BarDivider()
-
-                    IconButton(
-                        onClick = onOpenDraw,
-                        modifier = Modifier.size(34.dp).testTag("class_draw_mini")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Brush,
-                            contentDescription = stringResource(R.string.teacher_draw),
-                            tint = Color(0xFFFF8A80),
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { isCollapsed = false },
-                        modifier = Modifier.size(34.dp).testTag("class_expand_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowUp,
-                            contentDescription = "Expand",
-                            tint = Color(0xFF80DEEA),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    TextButton(
-                        onClick = onPreviousPage,
-                        modifier = Modifier.heightIn(min = 38.dp).testTag("class_prev_button")
-                    ) {
-                        Text("‹ ${stringResource(R.string.teacher_prev)}", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color.White.copy(alpha = 0.12f),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .then(if (onPageJumpClick != null) Modifier.clickable(onClick = onPageJumpClick) else Modifier)
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                            .testTag("class_page_jump_pill")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SwapVert,
-                                contentDescription = stringResource(R.string.jump_to_page),
-                                tint = Color(0xFF80DEEA),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "${currentPage + 1} / $totalPages",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    TextButton(
-                        onClick = onNextPage,
-                        modifier = Modifier.heightIn(min = 38.dp).testTag("class_next_button")
-                    ) {
-                        Text("${stringResource(R.string.teacher_next)} ›", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    BarDivider()
-
-                    // Drawing Mode
-                    TextButton(
-                        onClick = onOpenDraw,
-                        modifier = Modifier.heightIn(min = 38.dp).testTag("class_draw_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Brush,
-                            contentDescription = null,
-                            tint = Color(0xFFFF8A80),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.teacher_draw), color = Color(0xFFFF8A80), style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    // Place Sticky Note
-                    TextButton(
-                        onClick = onPlaceStickyNote,
-                        modifier = Modifier.heightIn(min = 38.dp).testTag("class_sticky_note_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NoteAdd,
-                            contentDescription = null,
-                            tint = Color(0xFFFFD54F),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.add_sticky_note), color = Color(0xFFFFD54F), style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    // Highlights & Notes Panel
-                    TextButton(
-                        onClick = onOpenNotesList,
-                        modifier = Modifier.heightIn(min = 38.dp).testTag("class_notes_list_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FormatListBulleted,
-                            contentDescription = null,
-                            tint = Color(0xFFB39DDB),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.teacher_notes), color = Color(0xFFB39DDB), style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    if (onOpenAiStudy != null) {
-                        TextButton(
-                            onClick = onOpenAiStudy,
-                            modifier = Modifier.heightIn(min = 38.dp).testTag("class_ai_study_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = stringResource(R.string.ai_study_assistant),
-                                tint = Color(0xFFCE93D8),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.ai_short_label), color = Color(0xFFCE93D8), style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-
-                    BarDivider()
-
-                    TextButton(
-                        onClick = onFitPage,
-                        modifier = Modifier.heightIn(min = 38.dp).testTag("class_fit_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FitScreen,
-                            contentDescription = null,
-                            tint = Color(0xFF80DEEA),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(stringResource(R.string.teacher_fit), color = Color(0xFF80DEEA), style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    TextButton(
-                        onClick = onExitClassMode,
-                        modifier = Modifier.heightIn(min = 38.dp).testTag("class_exit_button")
-                    ) {
-                        Text(stringResource(R.string.teacher_exit), color = Color(0xFFFFAB91), style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    // Collapse toggle button
-                    IconButton(
-                        onClick = { isCollapsed = true },
-                        modifier = Modifier.size(34.dp).testTag("class_collapse_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Collapse",
-                            tint = Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
+    PremiumClassToolbar(
+        isVisible = isVisible,
+        currentPage = currentPage,
+        totalPages = totalPages,
+        onPreviousPage = onPreviousPage,
+        onNextPage = onNextPage,
+        onOpenDraw = onOpenDraw,
+        onPlaceStickyNote = onPlaceStickyNote,
+        onOpenNotesList = onOpenNotesList,
+        onFitPage = onFitPage,
+        onExitClassMode = onExitClassMode,
+        modifier = modifier,
+        onPageJumpClick = onPageJumpClick,
+        onOpenAiStudy = onOpenAiStudy
+    )
 }
 
 @Composable

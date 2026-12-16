@@ -120,6 +120,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RemoveFav
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SelectionActionBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.ImeSafeNoteDialog
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RedPinHighlightNotePopup
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.HighlightNoteSidePanel
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SignatureSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StealthCornerLockButton
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNoteEditorDialog
@@ -970,7 +971,32 @@ fun ReaderScreen(
 
                 // Realistic Red-Pin White Paper Note Popup with typewriter reveal
                 activeRedPinHighlight?.let { highlight ->
-                    RedPinHighlightNotePopup(
+                    if (state.isClassMode) {
+                        // Teacher Class Mode: the saved note opens in a premium panel on the side.
+                        HighlightNoteSidePanel(
+                            highlight = highlight,
+                            onSpeakNote = { text ->
+                                ttsManager.speakText(
+                                    rawText = text,
+                                    label = context.getString(R.string.note_pin_title)
+                                )
+                            },
+                            onEditNote = { hl ->
+                                activeRedPinHighlight = null
+                                noteEditingHighlight = hl
+                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                            },
+                            onDeleteNote = { hl ->
+                                viewModel.onAction(ReaderAction.SetHighlightNote(hl.id, null))
+                                activeRedPinHighlight = null
+                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                            },
+                            onDismiss = {
+                                activeRedPinHighlight = null
+                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                            }
+                        )
+                    } else RedPinHighlightNotePopup(
                         highlight = highlight,
                         anchor = state.editingAnchor,
                         viewerWidthDp = viewerWidthDp,

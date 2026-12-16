@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="toolbar_collapse">টুলবার ছোট করুন</string>
+    <string name="toolbar_expand">টুলবার বড় করুন</string>
+    <string name="note_panel_title">সংরক্ষিত নোট</string>
+    <string name="note_panel_highlighted">হাইলাইট করা টেক্সট</string>
+</resources>

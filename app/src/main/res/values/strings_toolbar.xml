@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="toolbar_collapse">Minimise toolbar</string>
+    <string name="toolbar_expand">Expand toolbar</string>
+    <string name="note_panel_title">Saved note</string>
+    <string name="note_panel_highlighted">HIGHLIGHTED TEXT</string>
+</resources>
