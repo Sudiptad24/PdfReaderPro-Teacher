@@ -2113,8 +2113,6 @@
     <string name="study_notes_filter_mcq">MCQ Quizzes</string>
     <string name="study_notes_filter_custom">Custom</string>
     <string name="study_note_delete_confirm">Delete this study note?</string>
-    <string name="study_note_edit">Edit note</string>
-    <string name="study_note_edit_title">Edit Study Note</string>
     <string name="study_note_title_label">Title</string>
     <string name="study_note_content_label">PDF Text / Note Content</string>
     <string name="study_note_credit_label">Credit</string>
