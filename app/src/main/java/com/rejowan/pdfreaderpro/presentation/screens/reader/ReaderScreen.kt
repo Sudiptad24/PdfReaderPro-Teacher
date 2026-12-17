@@ -74,6 +74,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotePaperViewerDialog
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotesListDialog
 import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.presentation.components.pdf.PdfViewer

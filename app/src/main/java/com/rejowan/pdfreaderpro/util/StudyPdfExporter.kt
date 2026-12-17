@@ -566,7 +566,7 @@ object StudyPdfExporter {
                 out.setSpan(StyleSpan(style), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             if (code) {
-                out.setSpan(ForegroundColorSpan(Accent.deep()), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                out.setSpan(ForegroundColorSpan(AccentDeep), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 out.setSpan(BackgroundColorSpan(AccentSoft), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
@@ -617,7 +617,10 @@ object StudyPdfExporter {
                     val intraword = ch == '_' && prev.isLetterOrDigit() && next.isLetterOrDigit()
                     if (intraword) { emit(ch.toString()); i++; continue }
                     val canOpen = next != ' ' && next != '\n'
-                    val close = if (canOpen) text.indexOf(ch, i + 1).takeIf { it > i + 1 } else -1
+                    val close = if (canOpen) {
+                        val found = text.indexOf(ch, i + 1)
+                        if (found > i + 1) found else -1
+                    } else -1
                     if (close > i + 1) {
                         appendStyled(out, text.substring(i + 1, close), bold, true, code); i = close + 1
                     } else if (ch == '*' && prev == ' ' && next == ' ') {
@@ -628,8 +631,6 @@ object StudyPdfExporter {
             }
         }
     }
-
-    private fun Accent.deep(): Int = AccentDeep
 
     private fun getStudyExportDir(context: Context): File {
         val publicDocs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)

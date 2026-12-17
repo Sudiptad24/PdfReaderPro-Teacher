@@ -314,7 +314,8 @@ class ReaderViewModel(
                                 pdfPath = pdfPath,
                                 pageNumber = 0,
                                 type = ANNOTATION_TYPE_POINTER_SHAPE,
-                                content = json
+                                content = json,
+                                color = null
                             )
                         )
                     } else {

@@ -214,7 +214,7 @@ object AnnotationBaker {
                 PdfString(shape.text, PdfEncodings.UNICODE_BIG)
             ).apply {
                 setColor(DeviceRgb(255, 255, 255))
-                setDefaultStyleString("font: Helvetica; fontsize: $fontSize")
+                setDefaultStyleString(PdfString("font: Helvetica; fontsize: $fontSize"))
                 setFlags(PdfAnnotation.PRINT)
             }
             page.addAnnotation(annot)
