@@ -1719,6 +1719,10 @@
         <item quantity="one">%d টি নোট</item>
         <item quantity="other">%d টি নোট</item>
     </plurals>
+    <plurals name="bake_shapes_count">
+        <item quantity="one">%d টি শেপ</item>
+        <item quantity="other">%d টি শেপ</item>
+    </plurals>
     <plurals name="export_annotations_done">
         <item quantity="one">%d টি অ্যানোটেশন PDF-এ সেভ হয়েছে</item>
         <item quantity="other">%d টি অ্যানোটেশন PDF-এ সেভ হয়েছে</item>
@@ -1989,5 +1993,8 @@
     <string name="teacher_underline">লাইন / আন্ডারলাইন</string>
     <string name="open_sample_study_pdf">নমুনা স্টাডি PDF খুলুন</string>
     <string name="pick_pdf_from_device">ডিভাইস থেকে খুলুন</string>
+    <string name="study_timer_channel_name">স্টাডি টাইমার</string>
+    <string name="study_timer_notification_title">স্টাডি টাইমার চলছে</string>
+    <string name="study_timer_notification_finished">সময় শেষ!</string>
 </resources>
 

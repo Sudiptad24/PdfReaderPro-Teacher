@@ -648,12 +648,14 @@ private fun isActiveTabLoading(state: AiStudyState): Boolean = when (state.activ
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Loading || state.summaryState is AiTextUiState.Streaming
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Loading || state.explainState is AiTextUiState.Streaming
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Loading
+    AiStudyTab.CUSTOM -> state.customState is AiTextUiState.Loading || state.customState is AiTextUiState.Streaming
 }
 
 private fun hasExpandableOutput(state: AiStudyState): Boolean = when (state.activeTab) {
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Streaming || state.summaryState is AiTextUiState.Success
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Streaming || state.explainState is AiTextUiState.Success
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Success
+    AiStudyTab.CUSTOM -> state.customState is AiTextUiState.Streaming || state.customState is AiTextUiState.Success
 }
 
 @Composable
@@ -1260,6 +1262,15 @@ private fun AiMainStageContent(
                 onOpenInCreatorTool = onOpenInCreatorTool,
                 onExpandOutput = onExpandOutput,
                 onOpenApiSettings = onOpenApiSettings
+            )
+            AiStudyTab.CUSTOM -> AiTextContentView(
+                uiState = state.customState,
+                state = state,
+                isLargeDisplay = isLargeDisplay,
+                onGenerateNow = onGenerateNow,
+                onOpenApiSettings = onOpenApiSettings,
+                onSpeakText = onSpeakText,
+                onExpandOutput = onExpandOutput
             )
         }
     }
@@ -2356,6 +2367,7 @@ private fun AiFullscreenOutputView(
         AiStudyTab.SUMMARY -> stringResource(R.string.ai_summary_tab)
         AiStudyTab.EXPLAIN_BN -> stringResource(R.string.ai_explain_tab)
         AiStudyTab.MCQ_QUIZ -> stringResource(R.string.ai_quiz_tab)
+        AiStudyTab.CUSTOM -> stringResource(R.string.ai_ask_chip)
     }
 
     val activeText = when (state.activeTab) {
@@ -2365,6 +2377,11 @@ private fun AiFullscreenOutputView(
             else -> ""
         }
         AiStudyTab.EXPLAIN_BN -> when (val s = state.explainState) {
+            is AiTextUiState.Streaming -> s.text
+            is AiTextUiState.Success -> s.text
+            else -> ""
+        }
+        AiStudyTab.CUSTOM -> when (val s = state.customState) {
             is AiTextUiState.Streaming -> s.text
             is AiTextUiState.Success -> s.text
             else -> ""
@@ -2522,7 +2539,7 @@ private fun AiFullscreenOutputView(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (state.activeTab) {
-                AiStudyTab.SUMMARY, AiStudyTab.EXPLAIN_BN -> {
+                AiStudyTab.SUMMARY, AiStudyTab.EXPLAIN_BN, AiStudyTab.CUSTOM -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()

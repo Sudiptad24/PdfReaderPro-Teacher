@@ -6,9 +6,6 @@
     <string name="study_note_field_text_hint">Supports **bold**, *italic*, # headings, - lists and tables</string>
     <string name="study_note_field_credit">Footer credit</string>
     <string name="study_note_field_credit_hint">Printed at the bottom of every PDF page</string>
-    <string name="ai_ask_chip">Ask AI</string>
-    <string name="ai_ask_dialog_title">Ask about this material</string>
-    <string name="ai_ask_custom_hint">Type your own question or instruction</string>
     <string name="ai_ask_send_action">Ask</string>
     <string name="ai_preset_key_points">Key points</string>
     <string name="ai_preset_important_qa">Important Q&amp;A</string>

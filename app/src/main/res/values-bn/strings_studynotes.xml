@@ -6,9 +6,6 @@
     <string name="study_note_field_text_hint">**বোল্ড**, *ইটালিক*, # হেডিং, - তালিকা ও টেবিল চলবে</string>
     <string name="study_note_field_credit">ফুটার ক্রেডিট</string>
     <string name="study_note_field_credit_hint">PDF-এর প্রতিটি পৃষ্ঠার নিচে ছাপা হবে</string>
-    <string name="ai_ask_chip">AI-কে জিজ্ঞাসা</string>
-    <string name="ai_ask_dialog_title">এই বিষয়ে প্রশ্ন করুন</string>
-    <string name="ai_ask_custom_hint">নিজের প্রশ্ন বা নির্দেশ লিখুন</string>
     <string name="ai_ask_send_action">জিজ্ঞাসা করুন</string>
     <string name="ai_preset_key_points">মূল পয়েন্ট</string>
     <string name="ai_preset_important_qa">গুরুত্বপূর্ণ প্রশ্নোত্তর</string>

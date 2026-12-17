@@ -1854,6 +1854,10 @@
         <item quantity="one">%d note</item>
         <item quantity="other">%d notes</item>
     </plurals>
+    <plurals name="bake_shapes_count">
+        <item quantity="one">%d shape</item>
+        <item quantity="other">%d shapes</item>
+    </plurals>
     <plurals name="export_annotations_done">
         <item quantity="one">Saved %d annotation to PDF</item>
         <item quantity="other">Saved %d annotations to PDF</item>
@@ -2124,4 +2128,7 @@
     <string name="teacher_underline">Line / Underline</string>
     <string name="open_sample_study_pdf">Try Sample Study PDF</string>
     <string name="pick_pdf_from_device">Open from Device</string>
+    <string name="study_timer_channel_name">Study Timer</string>
+    <string name="study_timer_notification_title">Study Timer running</string>
+    <string name="study_timer_notification_finished">Time is up!</string>
 </resources>
