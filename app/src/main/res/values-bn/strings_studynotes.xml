@@ -20,4 +20,8 @@
     <string name="ai_preset_translate_bn_prompt">এই বিষয়বস্তুর মূল অংশ সহজ বাংলায় অনুবাদ করো।</string>
     <string name="ai_preset_short_note_prompt">এই বিষয়বস্তুর এক পৃষ্ঠার মধ্যে একটি খুব সংক্ষিপ্ত রিভিশন নোট লেখো।</string>
     <string name="ai_preset_example_prompt">এই বিষয়বস্তু ধাপে ধাপে সহজ বাস্তব উদাহরণসহ ব্যাখ্যা করো।</string>
+
+    <string name="study_note_edit">সম্পাদনা</string>
+    <string name="study_note_edit_title">স্টাডি নোট সম্পাদনা</string>
+
 </resources>

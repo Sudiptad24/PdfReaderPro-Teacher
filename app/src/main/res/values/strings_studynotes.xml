@@ -20,4 +20,8 @@
     <string name="ai_preset_translate_bn_prompt">Translate the main content of this material into simple Bengali.</string>
     <string name="ai_preset_short_note_prompt">Write a very short revision note for this material that fits on one page.</string>
     <string name="ai_preset_example_prompt">Explain this material step by step with easy real-life examples.</string>
+
+    <string name="study_note_edit">Edit</string>
+    <string name="study_note_edit_title">Edit study note</string>
+
 </resources>

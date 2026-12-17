@@ -638,12 +638,14 @@ private fun isActiveTabLoading(state: AiStudyState): Boolean = when (state.activ
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Loading || state.summaryState is AiTextUiState.Streaming
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Loading || state.explainState is AiTextUiState.Streaming
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Loading
+    else -> false
 }
 
 private fun hasExpandableOutput(state: AiStudyState): Boolean = when (state.activeTab) {
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Streaming || state.summaryState is AiTextUiState.Success
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Streaming || state.explainState is AiTextUiState.Success
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Success
+    else -> false
 }
 
 @Composable
@@ -1178,6 +1180,15 @@ private fun AiMainStageContent(
                 onOpenInCreatorTool = onOpenInCreatorTool,
                 onExpandOutput = onExpandOutput,
                 onOpenApiSettings = onOpenApiSettings
+            )
+            else -> AiTextContentView(
+                uiState = state.summaryState,
+                state = state,
+                isLargeDisplay = isLargeDisplay,
+                onGenerateNow = onGenerateNow,
+                onOpenApiSettings = onOpenApiSettings,
+                onSpeakText = onSpeakText,
+                onExpandOutput = onExpandOutput
             )
         }
     }
@@ -2023,6 +2034,7 @@ private fun AiFullscreenOutputView(
         AiStudyTab.SUMMARY -> stringResource(R.string.ai_summary_tab)
         AiStudyTab.EXPLAIN_BN -> stringResource(R.string.ai_explain_tab)
         AiStudyTab.MCQ_QUIZ -> stringResource(R.string.ai_quiz_tab)
+        else -> stringResource(R.string.ai_summary_tab)
     }
 
     val activeText = when (state.activeTab) {
@@ -2037,6 +2049,7 @@ private fun AiFullscreenOutputView(
             else -> ""
         }
         AiStudyTab.MCQ_QUIZ -> ""
+        else -> ""
     }
 
     Column(
@@ -2252,6 +2265,7 @@ private fun AiFullscreenOutputView(
                         }
                     }
                 }
+                else -> Unit
             }
         }
     }
