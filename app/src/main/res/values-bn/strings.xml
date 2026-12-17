@@ -1974,5 +1974,20 @@
     <string name="study_notes_filter_mcq">MCQ কুইজ</string>
     <string name="study_notes_filter_custom">কাস্টম</string>
     <string name="study_note_delete_confirm">এই স্টাডি নোটটি মুছে ফেলতে চান?</string>
+
+    <!-- Study Assistant Custom Prompt & Drawing Dock Polish -->
+    <string name="ai_ask_chip">জিজ্ঞাসা</string>
+    <string name="ai_ask_dialog_title">এই বিষয় সম্পর্কে জিজ্ঞাসা করুন</string>
+    <string name="ai_ask_custom_hint">আপনার নিজের প্রশ্ন বা নির্দেশনা লিখুন…</string>
+    <string name="ai_chip_key_points">মূল পয়েন্ট</string>
+    <string name="ai_chip_important_qa">গুরুত্বপূর্ণ প্রশ্নোত্তর</string>
+    <string name="ai_chip_translate_bn">বাংলায় অনুবাদ</string>
+    <string name="ai_chip_short_note">সংক্ষিপ্ত টীকা</string>
+    <string name="ai_chip_explain_example">উদাহরণসহ ব্যাখ্যা</string>
+    <string name="draw_color_and_size">রং ও পুরুত্ব</string>
+    <string name="draw_back_to_hud">প্রেজেন্টেশন কন্ট্রোলস</string>
+    <string name="teacher_underline">লাইন / আন্ডারলাইন</string>
+    <string name="open_sample_study_pdf">নমুনা স্টাডি PDF খুলুন</string>
+    <string name="pick_pdf_from_device">ডিভাইস থেকে খুলুন</string>
 </resources>
 

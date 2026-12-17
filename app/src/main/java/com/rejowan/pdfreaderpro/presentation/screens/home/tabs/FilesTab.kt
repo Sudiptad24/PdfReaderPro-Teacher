@@ -41,7 +41,9 @@ fun FilesTab(
     onLongClick: (PdfFile) -> Unit = onFileOptionsClick,
     selectedCategoryName: String? = null,
     onAddPdfsToCategory: (() -> Unit)? = null,
-    onBrowsePhoneForCategory: (() -> Unit)? = null
+    onBrowsePhoneForCategory: (() -> Unit)? = null,
+    onOpenSampleClick: (() -> Unit)? = null,
+    onPickFileClick: (() -> Unit)? = null
 ) {
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -50,7 +52,11 @@ fun FilesTab(
     ) {
         when {
             !hasPermission && selectedCategoryName == null -> {
-                PermissionRequiredState(onGrantClick = onGrantPermissionClick)
+                PermissionRequiredState(
+                    onGrantClick = onGrantPermissionClick,
+                    onOpenSampleClick = onOpenSampleClick,
+                    onPickFileClick = onPickFileClick
+                )
             }
             isLoading && files.isEmpty() && selectedCategoryName == null -> {
                 LoadingState()
@@ -63,7 +69,11 @@ fun FilesTab(
                 )
             }
             files.isEmpty() -> {
-                EmptyFilesState(onScanClick = onRefresh)
+                EmptyFilesState(
+                    onScanClick = onRefresh,
+                    onOpenSampleClick = onOpenSampleClick,
+                    onPickFileClick = onPickFileClick
+                )
             }
             viewMode == ViewMode.LIST -> {
                 val bottomPadding = if (isSelectionMode) 160.dp else 80.dp

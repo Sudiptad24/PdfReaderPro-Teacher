@@ -412,6 +412,7 @@ sealed class ReaderAction {
     data object ToggleControlBarExpanded : ReaderAction()
     data object ToggleFullScreen : ReaderAction()
     data object ToggleClassMode : ReaderAction()
+    data object HideClassControls : ReaderAction()
     data object LockScreen : ReaderAction()
     data object UnlockScreen : ReaderAction()
     data object RevealUnlockHint : ReaderAction()

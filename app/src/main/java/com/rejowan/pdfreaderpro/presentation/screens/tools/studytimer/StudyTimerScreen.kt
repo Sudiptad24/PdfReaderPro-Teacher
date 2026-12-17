@@ -123,6 +123,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
+import com.rejowan.pdfreaderpro.util.findActivity
 import org.koin.androidx.compose.koinViewModel
 import java.util.Locale
 import kotlin.math.PI
@@ -148,7 +149,7 @@ fun StudyTimerScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
 
     var showCustomDialog by remember { mutableStateOf(false) }
     var showSoundDialog by remember { mutableStateOf(false) }
@@ -189,7 +190,7 @@ fun StudyTimerScreen(
         if (window != null && activity != null) {
             val controller = WindowCompat.getInsetsController(window, view)
             if (state.isFullscreenClock) {
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
                 controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {

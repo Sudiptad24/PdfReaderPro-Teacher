@@ -1,5 +1,6 @@
 package com.rejowan.pdfreaderpro.presentation.screens.reader.components
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -17,16 +18,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,7 +38,9 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -45,11 +51,11 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,6 +70,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,25 +82,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import android.widget.Toast
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material.icons.rounded.QuestionAnswer
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -125,10 +124,9 @@ fun AiStudySheet(
     val context = LocalContext.current
 
     var followUpInput by remember { mutableStateOf("") }
-
-    var showAskDialog by remember { mutableStateOf(false) }
     var customTextInput by remember { mutableStateOf("") }
     var showPageRangeDialog by remember { mutableStateOf(false) }
+    var showAskPromptDialog by remember { mutableStateOf(false) }
     var showApiSettingsSheet by remember { mutableStateOf(false) }
     var isOutputFullscreen by remember { mutableStateOf(false) }
     var isExportingPdf by remember { mutableStateOf(false) }
@@ -217,7 +215,8 @@ fun AiStudySheet(
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .imePadding()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     val isWideSplitLayout = maxWidth >= 840.dp && maxHeight >= 520.dp
                     val isCompactLandscape = !isWideSplitLayout && maxWidth > maxHeight
@@ -246,9 +245,9 @@ fun AiStudySheet(
                             onDismiss = onDismiss
                         )
 
-                        Spacer(modifier = Modifier.height(if (isCompactLandscape) 6.dp else 10.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                        Spacer(modifier = Modifier.height(if (isCompactLandscape) 6.dp else 10.dp))
+                        Spacer(modifier = Modifier.height(if (isCompactLandscape) 3.dp else 6.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                        Spacer(modifier = Modifier.height(if (isCompactLandscape) 4.dp else 8.dp))
 
                         if (isWideSplitLayout) {
                             // Two-column TV & Tablet Landscape Workspace
@@ -372,16 +371,17 @@ fun AiStudySheet(
                                 }
                             }
                         } else if (isCompactLandscape) {
-                            // Phone Compact Landscape: 1 slim horizontal control bar + maximum vertical height for output
+                            // Phone Compact Landscape: 1 ultra-slim horizontal control bar + maximum vertical height for output
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 AiSourceScopeChipsOnly(
                                     state = state,
+                                    isCompact = true,
                                     onOpenRangeDialog = { showPageRangeDialog = true },
                                     onToggleVision = { viewModel.toggleIncludeVision(it) }
                                 )
@@ -389,65 +389,75 @@ fun AiStudySheet(
                                 AiModePillRow(
                                     activeTab = state.activeTab,
                                     onSelectTab = { viewModel.selectTab(it) },
-                                    enableScroll = false
+                                    enableScroll = false,
+                                    isCompact = true
                                 )
 
                                 if (state.hasSourceMaterial && !state.isExtractingText) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = AiAccent.copy(alpha = 0.14f),
-                                        border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.55f)),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.4f)),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { showAskDialog = true }
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { showAskPromptDialog = true }
                                             .testTag("ai_compact_ask_button")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.QuestionAnswer,
+                                                imageVector = Icons.Rounded.ChatBubbleOutline,
                                                 contentDescription = null,
                                                 tint = AiAccent,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(13.dp)
                                             )
                                             Text(
                                                 text = stringResource(R.string.ai_ask_chip),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                 color = AiAccent,
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                                maxLines = 1
                                             )
                                         }
                                     }
-                                }
 
-                                if (state.hasSourceMaterial && !state.isExtractingText && !isActiveTabLoading(state)) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = AiAccent,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { viewModel.generateActiveTab() }
-                                            .testTag("ai_compact_generate_button")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    if (!isActiveTabLoading(state)) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = AiAccent,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable { viewModel.generateActiveTab() }
+                                                .testTag("ai_compact_generate_button")
                                         ) {
-                                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                            Text(
-                                                text = stringResource(R.string.ai_generate_action),
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = Color.White
-                                            )
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.AutoAwesome,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.ai_generate_action),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = Color.White,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
@@ -592,13 +602,13 @@ fun AiStudySheet(
         }
     }
 
-    if (showAskDialog) {
+    if (showAskPromptDialog) {
         AiCustomPromptDialog(
-            onDismiss = { showAskDialog = false },
-            onSend = { prompt ->
-                showAskDialog = false
+            onAsk = { prompt ->
+                showAskPromptDialog = false
                 viewModel.askFollowUp(prompt)
-            }
+            },
+            onDismiss = { showAskPromptDialog = false }
         )
     }
 
@@ -638,14 +648,12 @@ private fun isActiveTabLoading(state: AiStudyState): Boolean = when (state.activ
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Loading || state.summaryState is AiTextUiState.Streaming
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Loading || state.explainState is AiTextUiState.Streaming
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Loading
-    else -> false
 }
 
 private fun hasExpandableOutput(state: AiStudyState): Boolean = when (state.activeTab) {
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Streaming || state.summaryState is AiTextUiState.Success
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Streaming || state.explainState is AiTextUiState.Success
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Success
-    else -> false
 }
 
 @Composable
@@ -661,88 +669,128 @@ private fun AiWorkspaceHeader(
     onRefresh: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val modelLabel = when (state.activeConfig.provider) {
+        AiProvider.BUILTIN -> state.activeConfig.builtinModel.ifBlank { "gemini-4-hydrogen" }
+        AiProvider.GEMINI -> state.activeConfig.geminiModel.ifBlank { "gemini-2.5-flash" }
+        AiProvider.CUSTOM -> state.activeConfig.customModel.ifBlank { "gpt-4o-mini" }
+    }
+
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (isCompact) 36.dp else 46.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (isCompact) 32.dp else 42.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 6.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(if (isCompact) 8.dp else 12.dp),
+            shape = RoundedCornerShape(if (isCompact) 7.dp else 10.dp),
             color = AiAccent.copy(alpha = 0.14f)
         ) {
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = null,
                 tint = AiAccent,
-                modifier = Modifier.padding(if (isCompact) 5.dp else 9.dp).size(if (isCompact) 15.dp else 20.dp)
+                modifier = Modifier
+                    .padding(if (isCompact) 4.dp else 7.dp)
+                    .size(if (isCompact) 14.dp else 18.dp)
             )
         }
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.ai_study_assistant),
-                style = if (isCompact) MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val modelLabel = when (state.activeConfig.provider) {
-                AiProvider.BUILTIN -> state.activeConfig.builtinModel.ifBlank { "gemini-4-hydrogen" }
-                AiProvider.GEMINI -> state.activeConfig.geminiModel.ifBlank { "gemini-2.5-flash" }
-                AiProvider.CUSTOM -> state.activeConfig.customModel.ifBlank { "gpt-4o-mini" }
+        if (isCompact) {
+            // Single ultra-slim header line in landscape so maximum vertical room stays for content
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_study_assistant),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "• $modelLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
             }
-            Text(
-                text = "${state.documentTitle.ifBlank { "Document" }} • $modelLabel",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        } else {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.ai_study_assistant),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${state.documentTitle.ifBlank { "Document" }} • $modelLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         Surface(
-            shape = RoundedCornerShape(if (isCompact) 10.dp else 14.dp),
+            shape = RoundedCornerShape(if (isCompact) 9.dp else 12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onPrevPage,
-                    enabled = state.rangeStartPage0 > 0,
-                    modifier = Modifier.size(if (isCompact) 30.dp else 38.dp).testTag("ai_page_prev_button")
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(if (isCompact) 26.dp else 34.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = state.rangeStartPage0 > 0, onClick = onPrevPage)
+                        .testTag("ai_page_prev_button"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
                         contentDescription = stringResource(R.string.previous_page),
+                        tint = if (state.rangeStartPage0 > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                         modifier = Modifier.size(if (isCompact) 15.dp else 18.dp)
                     )
                 }
 
                 val pillText = if (state.rangeStartPage0 == state.rangeEndPage0) {
-                    "${state.rangeStartPage0 + 1} / ${state.totalPages}"
+                    "${state.rangeStartPage0 + 1}/${state.totalPages}"
                 } else {
-                    "${state.rangeStartPage0 + 1}–${state.rangeEndPage0 + 1} / ${state.totalPages}"
+                    "${state.rangeStartPage0 + 1}–${state.rangeEndPage0 + 1}/${state.totalPages}"
                 }
 
                 Text(
                     text = pillText,
-                    style = (if (isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge).copy(fontWeight = FontWeight.Bold),
+                    style = (if (isCompact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium).copy(fontWeight = FontWeight.Bold),
                     color = AiAccent,
                     maxLines = 1,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onOpenRangeDialog)
-                        .padding(horizontal = if (isCompact) 5.dp else 8.dp, vertical = if (isCompact) 3.dp else 6.dp)
+                        .padding(horizontal = if (isCompact) 4.dp else 7.dp, vertical = if (isCompact) 2.dp else 5.dp)
                         .testTag("ai_page_selector_pill")
                 )
 
-                IconButton(
-                    onClick = onNextPage,
-                    enabled = state.rangeEndPage0 < state.totalPages - 1,
-                    modifier = Modifier.size(if (isCompact) 30.dp else 38.dp).testTag("ai_page_next_button")
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(if (isCompact) 26.dp else 34.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = state.rangeEndPage0 < state.totalPages - 1, onClick = onNextPage)
+                        .testTag("ai_page_next_button"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = stringResource(R.string.next_page),
+                        tint = if (state.rangeEndPage0 < state.totalPages - 1) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                         modifier = Modifier.size(if (isCompact) 15.dp else 18.dp)
                     )
                 }
@@ -750,54 +798,69 @@ private fun AiWorkspaceHeader(
         }
 
         if (showExpandButton) {
-            IconButton(
-                onClick = onExpandOutput,
-                modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_header_fullscreen_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Fullscreen,
-                    contentDescription = stringResource(R.string.study_output_fullscreen),
-                    tint = AiAccent,
-                    modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
-                )
-            }
-        }
-
-        IconButton(
-            onClick = onOpenApiSettings,
-            modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_api_settings_button")
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Tune,
-                contentDescription = stringResource(R.string.ai_api_settings_title),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
-            )
-        }
-
-        IconButton(
-            onClick = onRefresh,
-            modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_regenerate_button")
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Refresh,
-                contentDescription = stringResource(R.string.cd_refresh),
+            HeaderCompactIconButton(
+                icon = Icons.Rounded.Fullscreen,
+                contentDescription = stringResource(R.string.study_output_fullscreen),
                 tint = AiAccent,
-                modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
+                isCompact = isCompact,
+                onClick = onExpandOutput,
+                testTag = "ai_header_fullscreen_button"
             )
         }
 
-        IconButton(
+        HeaderCompactIconButton(
+            icon = Icons.Rounded.Tune,
+            contentDescription = stringResource(R.string.ai_api_settings_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            isCompact = isCompact,
+            onClick = onOpenApiSettings,
+            testTag = "ai_api_settings_button"
+        )
+
+        HeaderCompactIconButton(
+            icon = Icons.Rounded.Refresh,
+            contentDescription = stringResource(R.string.cd_refresh),
+            tint = AiAccent,
+            isCompact = isCompact,
+            onClick = onRefresh,
+            testTag = "ai_regenerate_button"
+        )
+
+        HeaderCompactIconButton(
+            icon = Icons.Rounded.Close,
+            contentDescription = stringResource(R.string.close),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            isCompact = isCompact,
             onClick = onDismiss,
-            modifier = Modifier.size(if (isCompact) 32.dp else 40.dp).testTag("ai_close_button")
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.close),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(if (isCompact) 17.dp else 20.dp)
-            )
-        }
+            testTag = "ai_close_button"
+        )
+    }
+}
+
+@Composable
+private fun HeaderCompactIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    isCompact: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(if (isCompact) 28.dp else 36.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(if (isCompact) 16.dp else 19.dp)
+        )
     }
 }
 
@@ -905,50 +968,58 @@ private fun AiSourceScopeCompactBar(
 @Composable
 private fun AiSourceScopeChipsOnly(
     state: AiStudyState,
+    isCompact: Boolean = false,
     onOpenRangeDialog: () -> Unit,
     onToggleVision: (Boolean) -> Unit
 ) {
+    val hPad = if (isCompact) 9.dp else 12.dp
+    val vPad = if (isCompact) 5.dp else 7.dp
+    val textStyle = if (isCompact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+    val radius = if (isCompact) 10.dp else 12.dp
+
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(radius),
         color = AiAccent.copy(alpha = 0.12f),
         border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.35f)),
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(radius))
             .clickable(onClick = onOpenRangeDialog)
             .testTag("ai_range_compact_chip")
     ) {
         Text(
             text = "${state.pageLabel.ifBlank { "Page ${state.currentPage0 + 1}" }} • ${stringResource(R.string.ai_range_button)}",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = textStyle.copy(fontWeight = FontWeight.SemiBold),
             color = AiAccent,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            modifier = Modifier.padding(horizontal = hPad, vertical = vPad)
         )
     }
 
     val visionOn = state.includeVisionImages || state.isVisionActive
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(radius),
         color = if (visionOn) CorrectGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             1.dp,
             if (visionOn) CorrectGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         ),
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(radius))
             .clickable { onToggleVision(!state.includeVisionImages) }
             .testTag("ai_vision_compact_chip")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = hPad, vertical = vPad),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.ImageSearch,
                 contentDescription = null,
                 tint = if (visionOn) CorrectGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(if (isCompact) 13.dp else 15.dp)
             )
             Text(
                 text = if (state.isVisionActive) {
@@ -956,7 +1027,7 @@ private fun AiSourceScopeChipsOnly(
                 } else {
                     stringResource(R.string.ai_vision_chip)
                 },
-                style = MaterialTheme.typography.labelMedium.copy(
+                style = textStyle.copy(
                     fontWeight = if (visionOn) FontWeight.Bold else FontWeight.Medium
                 ),
                 maxLines = 1,
@@ -1009,7 +1080,8 @@ private fun AiModeVerticalSelector(
 private fun AiModePillRow(
     activeTab: AiStudyTab,
     onSelectTab: (AiStudyTab) -> Unit,
-    enableScroll: Boolean = true
+    enableScroll: Boolean = true,
+    isCompact: Boolean = false
 ) {
     val tabs = listOf(
         AiStudyTab.SUMMARY to R.string.ai_summary_tab,
@@ -1023,32 +1095,38 @@ private fun AiModePillRow(
     } else {
         Modifier
     }
+    val radius = if (isCompact) 10.dp else 14.dp
+    val hPad = if (isCompact) 10.dp else 14.dp
+    val vPad = if (isCompact) 5.dp else 9.dp
+    val textStyle = if (isCompact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge
+
     Row(
         modifier = rowModifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)
     ) {
         tabs.forEach { (tab, titleRes) ->
             val selected = activeTab == tab
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(radius),
                 color = if (selected) AiAccent else MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(
                     1.dp,
                     if (selected) AiAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 ),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(radius))
                     .clickable { onSelectTab(tab) }
                     .testTag("ai_tab_${tab.name.lowercase()}")
             ) {
                 Text(
                     text = stringResource(titleRes),
                     maxLines = 1,
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    style = textStyle.copy(
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                     ),
                     color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    modifier = Modifier.padding(horizontal = hPad, vertical = vPad)
                 )
             }
         }
@@ -1071,6 +1149,8 @@ private fun AiQuestionBar(
             onValueChange = onValueChange,
             placeholder = { Text(stringResource(R.string.ai_ask_placeholder)) },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { if (value.isNotBlank()) onSend() }),
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .weight(1f)
@@ -1180,15 +1260,6 @@ private fun AiMainStageContent(
                 onOpenInCreatorTool = onOpenInCreatorTool,
                 onExpandOutput = onExpandOutput,
                 onOpenApiSettings = onOpenApiSettings
-            )
-            else -> AiTextContentView(
-                uiState = state.summaryState,
-                state = state,
-                isLargeDisplay = isLargeDisplay,
-                onGenerateNow = onGenerateNow,
-                onOpenApiSettings = onOpenApiSettings,
-                onSpeakText = onSpeakText,
-                onExpandOutput = onExpandOutput
             )
         }
     }
@@ -1905,6 +1976,194 @@ private fun AiErrorCard(
 }
 
 @Composable
+private fun AiCustomPromptDialog(
+    onAsk: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var draft by remember { mutableStateOf("") }
+    val quickPrompts = listOf(
+        stringResource(R.string.ai_chip_key_points),
+        stringResource(R.string.ai_chip_important_qa),
+        stringResource(R.string.ai_chip_translate_bn),
+        stringResource(R.string.ai_chip_short_note),
+        stringResource(R.string.ai_chip_explain_example)
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 8.dp,
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 580.dp)
+                    .heightIn(max = 360.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Pinned Header with Ask button — always reachable even when landscape IME is open
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = AiAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.ai_ask_dialog_title),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val clean = draft.trim()
+                                if (clean.isNotEmpty()) onAsk(clean)
+                            },
+                            enabled = draft.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .testTag("ai_custom_prompt_header_send")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.ai_ask_send),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("ai_custom_prompt_close")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.close),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            quickPrompts.forEach { prompt ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = AiAccent.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onAsk(prompt) }
+                                ) {
+                                    Text(
+                                        text = prompt,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = AiAccent,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = draft,
+                                onValueChange = { draft = it },
+                                placeholder = { Text(stringResource(R.string.ai_ask_custom_hint)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(
+                                    onSend = {
+                                        val clean = draft.trim()
+                                        if (clean.isNotEmpty()) onAsk(clean)
+                                    }
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ai_custom_prompt_input")
+                            )
+
+                            Button(
+                                onClick = {
+                                    val clean = draft.trim()
+                                    if (clean.isNotEmpty()) onAsk(clean)
+                                },
+                                enabled = draft.isNotBlank(),
+                                colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("ai_custom_prompt_send")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = stringResource(R.string.ai_ask_send),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AiPageRangeDialog(
     currentStart1: Int,
     currentEnd1: Int,
@@ -1923,98 +2182,161 @@ private fun AiPageRangeDialog(
         endParsed in startParsed..totalPages &&
         (endParsed - startParsed + 1) <= 15
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.ai_range_dialog_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.ai_range_dialog_hint, totalPages),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = startInput,
-                        onValueChange = { value ->
-                            if (value.all { it.isDigit() } && value.length <= 5) {
-                                startInput = value
-                            }
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        label = { Text(stringResource(R.string.ai_range_from_label)) },
-                        modifier = Modifier.weight(1f).testTag("ai_range_from_input")
-                    )
-                    OutlinedTextField(
-                        value = endInput,
-                        onValueChange = { value ->
-                            if (value.all { it.isDigit() } && value.length <= 5) {
-                                endInput = value
-                            }
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        label = { Text(stringResource(R.string.ai_range_to_label)) },
-                        modifier = Modifier.weight(1f).testTag("ai_range_to_input")
-                    )
-                }
-
-                // Quick range presets relative to From page
-                val baseFrom = (startParsed ?: currentStart1).coerceIn(1, totalPages)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(1, 3, 5).forEach { span ->
-                        val targetEnd = (baseFrom + span - 1).coerceAtMost(totalPages)
-                        val label = if (span == 1) {
-                            stringResource(R.string.ai_range_single)
-                        } else {
-                            stringResource(R.string.ai_range_span_pages, span)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 8.dp,
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .heightIn(max = 380.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Pinned Header with Cancel & Go — always reachable above landscape IME
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_range_dialog_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onDismiss) {
+                            Text(stringResource(R.string.cancel))
                         }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    startInput = baseFrom.toString()
-                                    endInput = targetEnd.toString()
+                        Button(
+                            onClick = {
+                                if (startParsed != null && endParsed != null) {
+                                    onConfirm(startParsed, endParsed)
                                 }
+                            },
+                            enabled = isValid,
+                            colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .testTag("ai_range_confirm")
                         ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = AiAccent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            Text(stringResource(R.string.go))
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_range_dialog_hint, totalPages),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = startInput,
+                                onValueChange = { value ->
+                                    if (value.all { it.isDigit() } && value.length <= 5) {
+                                        startInput = value
+                                    }
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Next
+                                ),
+                                label = { Text(stringResource(R.string.ai_range_from_label)) },
+                                modifier = Modifier.weight(1f).testTag("ai_range_from_input")
+                            )
+                            OutlinedTextField(
+                                value = endInput,
+                                onValueChange = { value ->
+                                    if (value.all { it.isDigit() } && value.length <= 5) {
+                                        endInput = value
+                                    }
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        if (isValid && startParsed != null && endParsed != null) {
+                                            onConfirm(startParsed, endParsed)
+                                        }
+                                    }
+                                ),
+                                label = { Text(stringResource(R.string.ai_range_to_label)) },
+                                modifier = Modifier.weight(1f).testTag("ai_range_to_input")
                             )
                         }
+
+                        // Quick range presets relative to From page
+                        val baseFrom = (startParsed ?: currentStart1).coerceIn(1, totalPages)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(1, 3, 5).forEach { span ->
+                                val targetEnd = (baseFrom + span - 1).coerceAtMost(totalPages)
+                                val label = if (span == 1) {
+                                    stringResource(R.string.ai_range_single)
+                                } else {
+                                    stringResource(R.string.ai_range_span_pages, span)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            startInput = baseFrom.toString()
+                                            endInput = targetEnd.toString()
+                                        }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = AiAccent,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (startParsed != null && endParsed != null) {
-                        onConfirm(startParsed, endParsed)
-                    }
-                },
-                enabled = isValid,
-                colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
-                modifier = Modifier.testTag("ai_range_confirm")
-            ) {
-                Text(stringResource(R.string.go))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
         }
-    )
+    }
 }
 
 @Composable
@@ -2034,7 +2356,6 @@ private fun AiFullscreenOutputView(
         AiStudyTab.SUMMARY -> stringResource(R.string.ai_summary_tab)
         AiStudyTab.EXPLAIN_BN -> stringResource(R.string.ai_explain_tab)
         AiStudyTab.MCQ_QUIZ -> stringResource(R.string.ai_quiz_tab)
-        else -> stringResource(R.string.ai_summary_tab)
     }
 
     val activeText = when (state.activeTab) {
@@ -2049,7 +2370,6 @@ private fun AiFullscreenOutputView(
             else -> ""
         }
         AiStudyTab.MCQ_QUIZ -> ""
-        else -> ""
     }
 
     Column(
@@ -2265,136 +2585,9 @@ private fun AiFullscreenOutputView(
                         }
                     }
                 }
-                else -> Unit
             }
         }
     }
 }
 
-/**
- * Custom prompt composer: quick preset prompts plus a free-form question. The field sits beside
- * the Ask button and the whole card is pinned to the top of the space above the keyboard, so
- * nothing is hidden in landscape.
- */
-@Composable
-private fun AiCustomPromptDialog(
-    onDismiss: () -> Unit,
-    onSend: (String) -> Unit
-) {
-    var text by remember { mutableStateOf("") }
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    val presets = listOf(
-        stringResource(R.string.ai_preset_key_points) to stringResource(R.string.ai_preset_key_points_prompt),
-        stringResource(R.string.ai_preset_important_qa) to stringResource(R.string.ai_preset_important_qa_prompt),
-        stringResource(R.string.ai_preset_translate_bn) to stringResource(R.string.ai_preset_translate_bn_prompt),
-        stringResource(R.string.ai_preset_short_note) to stringResource(R.string.ai_preset_short_note_prompt),
-        stringResource(R.string.ai_preset_example) to stringResource(R.string.ai_preset_example_prompt)
-    )
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding()
-                .padding(12.dp),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                shadowElevation = 18.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 760.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = AiAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.ai_ask_dialog_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel))
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        presets.forEach { (label, prompt) ->
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = AiAccent.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable { onSend(prompt) }
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = AiAccent,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it.take(600) },
-                            placeholder = { Text(stringResource(R.string.ai_ask_custom_hint)) },
-                            minLines = 1,
-                            maxLines = 3,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(focusRequester)
-                                .testTag("ai_custom_prompt_input")
-                        )
-                        Button(
-                            onClick = { onSend(text.trim()) },
-                            enabled = text.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                            modifier = Modifier.testTag("ai_custom_prompt_send")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.ai_ask_send_action))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

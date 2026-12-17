@@ -26,6 +26,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.ReaderEvent
 import com.rejowan.pdfreaderpro.presentation.screens.reader.ReaderViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.reader.ReadingTheme
 import com.rejowan.pdfreaderpro.presentation.screens.reader.ScrollMode
+import com.rejowan.pdfreaderpro.presentation.screens.reader.TeacherDrawTool
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -3065,6 +3066,58 @@ class ReaderViewModelTest {
         assertTrue(vm.state.value.keepImageColors)
         verify { viewer.ui.setKeepImageColors(true) }
         coVerify { preferencesRepository.setReaderKeepImageColors(true) }
+    }
+    // endregion
+
+    // region Presentation & Drawing Controls
+    @Test
+    fun `hide class controls hides the floating HUD bar`() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.onAction(ReaderAction.ToggleClassMode)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.isClassControlsVisible)
+
+        vm.onAction(ReaderAction.HideClassControls)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.isClassControlsVisible)
+    }
+
+    @Test
+    fun `set draw color preserves color-capable tools and switches hand or laser to pen`() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.onAction(ReaderAction.SetDrawTool(TeacherDrawTool.ARROW))
+        vm.onAction(ReaderAction.SetDrawColor(0xFF00FF00.toInt()))
+        advanceUntilIdle()
+        assertEquals(TeacherDrawTool.ARROW, vm.state.value.activeDrawTool)
+        assertEquals(0xFF00FF00.toInt(), vm.state.value.drawColor)
+
+        vm.onAction(ReaderAction.SetDrawTool(TeacherDrawTool.LINE))
+        vm.onAction(ReaderAction.SetDrawColor(0xFFFF0000.toInt()))
+        advanceUntilIdle()
+        assertEquals(TeacherDrawTool.LINE, vm.state.value.activeDrawTool)
+
+        vm.onAction(ReaderAction.SetDrawTool(TeacherDrawTool.HAND))
+        vm.onAction(ReaderAction.SetDrawColor(0xFF0000FF.toInt()))
+        advanceUntilIdle()
+        assertEquals(TeacherDrawTool.PEN, vm.state.value.activeDrawTool)
+    }
+
+    @Test
+    fun `entering drawing from lock keeps screen locked and activates chosen tool`() = runTest {
+        val vm = createViewModel()
+        attachViewer(vm)
+
+        vm.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.LASER))
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.isScreenLocked)
+        assertTrue(vm.state.value.isDrawingMode)
+        assertEquals(TeacherDrawTool.LASER, vm.state.value.activeDrawTool)
+        assertFalse(vm.state.value.isClassControlsVisible)
     }
     // endregion
 }

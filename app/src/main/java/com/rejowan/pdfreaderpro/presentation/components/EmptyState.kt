@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material3.Button
@@ -53,6 +56,7 @@ private val SoftPink = Color(0xFFF06292)
 private val SoftTeal = Color(0xFF4DB6AC)
 private val SoftAmber = Color(0xFFFFB74D)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -61,6 +65,10 @@ fun EmptyState(
     accentColor: Color = SoftPurple,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
+    tertiaryActionLabel: String? = null,
+    onTertiaryAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     // Subtle floating animation for the icon
@@ -124,7 +132,7 @@ fun EmptyState(
         )
 
         if (actionLabel != null && onAction != null) {
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             Button(
                 onClick = onAction,
                 shape = RoundedCornerShape(14.dp),
@@ -139,12 +147,62 @@ fun EmptyState(
                 )
             }
         }
+
+        if ((secondaryActionLabel != null && onSecondaryAction != null) ||
+            (tertiaryActionLabel != null && onTertiaryAction != null)
+        ) {
+            Spacer(modifier = Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (secondaryActionLabel != null && onSecondaryAction != null) {
+                    OutlinedButton(
+                        onClick = onSecondaryAction,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoStories,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = accentColor
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = secondaryActionLabel,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                if (tertiaryActionLabel != null && onTertiaryAction != null) {
+                    OutlinedButton(
+                        onClick = onTertiaryAction,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tertiaryActionLabel,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 fun EmptyFilesState(
     onScanClick: () -> Unit,
+    onOpenSampleClick: (() -> Unit)? = null,
+    onPickFileClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     EmptyState(
@@ -154,6 +212,10 @@ fun EmptyFilesState(
         accentColor = SoftBlue,
         actionLabel = stringResource(R.string.scan_for_pdfs),
         onAction = onScanClick,
+        secondaryActionLabel = if (onOpenSampleClick != null) stringResource(R.string.open_sample_study_pdf) else null,
+        onSecondaryAction = onOpenSampleClick,
+        tertiaryActionLabel = if (onPickFileClick != null) stringResource(R.string.pick_pdf_from_device) else null,
+        onTertiaryAction = onPickFileClick,
         modifier = modifier
     )
 }
@@ -240,6 +302,7 @@ fun EmptyCategoryFilesState(
 @Composable
 fun EmptyRecentState(
     onBrowseClick: () -> Unit,
+    onOpenSampleClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     EmptyState(
@@ -249,6 +312,8 @@ fun EmptyRecentState(
         accentColor = SoftTeal,
         actionLabel = stringResource(R.string.browse_files),
         onAction = onBrowseClick,
+        secondaryActionLabel = if (onOpenSampleClick != null) stringResource(R.string.open_sample_study_pdf) else null,
+        onSecondaryAction = onOpenSampleClick,
         modifier = modifier
     )
 }
@@ -299,9 +364,12 @@ fun EmptyFoldersState(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PermissionRequiredState(
     onGrantClick: () -> Unit,
+    onOpenSampleClick: (() -> Unit)? = null,
+    onPickFileClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     // Subtle floating animation for the icon
@@ -364,7 +432,7 @@ fun PermissionRequiredState(
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Button(
             onClick = onGrantClick,
@@ -378,6 +446,52 @@ fun PermissionRequiredState(
                 text = stringResource(R.string.allow_access),
                 fontWeight = FontWeight.Medium
             )
+        }
+
+        if (onOpenSampleClick != null || onPickFileClick != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onOpenSampleClick != null) {
+                    OutlinedButton(
+                        onClick = onOpenSampleClick,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoStories,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = SoftPurple
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.open_sample_study_pdf),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                if (onPickFileClick != null) {
+                    OutlinedButton(
+                        onClick = onPickFileClick,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.pick_pdf_from_device),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
         }
     }
 }

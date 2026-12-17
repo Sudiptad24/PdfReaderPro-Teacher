@@ -1100,6 +1100,9 @@ class ReaderViewModel(
                 applyPresentationPageLock(false)
                 if (entering) pdfViewer?.zoomTo(PdfViewer.Zoom.PAGE_FIT)
             }
+            is ReaderAction.HideClassControls -> {
+                _state.update { it.copy(isClassControlsVisible = false) }
+            }
             is ReaderAction.LockScreen -> {
                 _state.update {
                     it.copy(
@@ -1178,10 +1181,19 @@ class ReaderViewModel(
                 _state.update { it.copy(activeDrawTool = action.tool) }
             }
             is ReaderAction.SetDrawColor -> {
-                _state.update {
-                    it.copy(
+                _state.update { current ->
+                    val nextTool = when (current.activeDrawTool) {
+                        TeacherDrawTool.PEN,
+                        TeacherDrawTool.ARROW,
+                        TeacherDrawTool.LINE,
+                        TeacherDrawTool.RECTANGLE,
+                        TeacherDrawTool.CIRCLE,
+                        TeacherDrawTool.TEXT -> current.activeDrawTool
+                        else -> TeacherDrawTool.PEN
+                    }
+                    current.copy(
                         drawColor = action.color,
-                        activeDrawTool = TeacherDrawTool.PEN
+                        activeDrawTool = nextTool
                     )
                 }
             }

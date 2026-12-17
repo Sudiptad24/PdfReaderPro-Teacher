@@ -275,6 +275,31 @@ fun HomeScreen(
         }
     }
 
+    val pickDevicePdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val path = withContext(Dispatchers.IO) {
+                FileOperations.resolveUriToPath(context, uri)
+            }
+            if (path != null) {
+                viewModel.registerPickedPdf(path)
+                navController.navigateToReader(path)
+            }
+        }
+    }
+
+    val openSampleStudyPdf: () -> Unit = {
+        scope.launch {
+            com.rejowan.pdfreaderpro.util.SampleStudyPdfGenerator.ensureSamplePdf(context)
+                .onSuccess { sampleFile ->
+                    viewModel.registerPickedPdf(sampleFile.absolutePath)
+                    navController.navigateToReader(sampleFile.absolutePath)
+                }
+        }
+    }
+
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
@@ -452,7 +477,9 @@ fun HomeScreen(
                                             if (!isSelectionMode) {
                                                 viewModel.enterSelectionMode(recent.path)
                                             }
-                                        }
+                                        },
+                                        onOpenSampleClick = openSampleStudyPdf,
+                                        onPickFileClick = { pickDevicePdfLauncher.launch(arrayOf("application/pdf")) }
                                     )
 
                                     HomeSubTab.FAVORITES -> FavoritesTab(
@@ -542,7 +569,9 @@ fun HomeScreen(
                                             },
                                             onBrowsePhoneForCategory = selectedCat?.let {
                                                 { browsePhoneForCategoryLauncher.launch(arrayOf("application/pdf")) }
-                                            }
+                                            },
+                                            onOpenSampleClick = openSampleStudyPdf,
+                                            onPickFileClick = { pickDevicePdfLauncher.launch(arrayOf("application/pdf")) }
                                         )
                                     }
                                 }

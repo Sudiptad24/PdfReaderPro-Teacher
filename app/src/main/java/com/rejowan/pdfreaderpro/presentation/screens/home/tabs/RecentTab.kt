@@ -37,7 +37,9 @@ fun RecentTab(
     isSelectionMode: Boolean = false,
     selectedPaths: Set<String> = emptySet(),
     onSelectionToggle: (RecentFile) -> Unit = {},
-    onLongClick: (RecentFile) -> Unit = onFileOptionsClick
+    onLongClick: (RecentFile) -> Unit = onFileOptionsClick,
+    onOpenSampleClick: (() -> Unit)? = null,
+    onPickFileClick: (() -> Unit)? = null
 ) {
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -46,13 +48,20 @@ fun RecentTab(
     ) {
         when {
             !hasPermission -> {
-                PermissionRequiredState(onGrantClick = onGrantPermissionClick)
+                PermissionRequiredState(
+                    onGrantClick = onGrantPermissionClick,
+                    onOpenSampleClick = onOpenSampleClick,
+                    onPickFileClick = onPickFileClick
+                )
             }
             isLoading && recentFiles.isEmpty() -> {
                 LoadingState()
             }
             recentFiles.isEmpty() -> {
-                EmptyRecentState(onBrowseClick = onBrowseClick)
+                EmptyRecentState(
+                    onBrowseClick = onBrowseClick,
+                    onOpenSampleClick = onOpenSampleClick
+                )
             }
             viewMode == ViewMode.LIST -> {
                 val bottomPadding = if (isSelectionMode) 160.dp else 80.dp

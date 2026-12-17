@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CastForEducation
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +60,8 @@ fun ReaderTopBar(
     isDarkMode: Boolean = true,
     currentPage: Int = 0,
     totalPages: Int = 0,
-    onPageJumpClick: (() -> Unit)? = null
+    onPageJumpClick: (() -> Unit)? = null,
+    onClassModeClick: (() -> Unit)? = null
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -103,7 +106,8 @@ fun ReaderTopBar(
                 isDarkMode = isDarkMode,
                 currentPage = currentPage,
                 totalPages = totalPages,
-                onPageJumpClick = onPageJumpClick
+                onPageJumpClick = onPageJumpClick,
+                onClassModeClick = onClassModeClick
             )
         }
     }
@@ -118,7 +122,8 @@ private fun TopBarContent(
     isDarkMode: Boolean,
     currentPage: Int,
     totalPages: Int,
-    onPageJumpClick: (() -> Unit)?
+    onPageJumpClick: (() -> Unit)?,
+    onClassModeClick: (() -> Unit)? = null
 ) {
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
     val contentColor = MaterialTheme.colorScheme.onSurface
@@ -197,6 +202,16 @@ private fun TopBarContent(
                 }
             }
 
+            if (onClassModeClick != null) {
+                TopBarIconButton(
+                    icon = Icons.Rounded.CastForEducation,
+                    contentDescription = stringResource(R.string.teacher_class_mode),
+                    onClick = onClassModeClick,
+                    contentColor = Color(0xFF4DB6AC),
+                    modifier = Modifier.testTag("topbar_teacher_mode_button")
+                )
+            }
+
             // Search button
             TopBarIconButton(
                 icon = Icons.Rounded.Search,
@@ -226,6 +241,7 @@ private fun TopBarIconButton(
 ) {
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(44.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),

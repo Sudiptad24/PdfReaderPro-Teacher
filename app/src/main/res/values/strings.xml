@@ -1854,10 +1854,6 @@
         <item quantity="one">%d note</item>
         <item quantity="other">%d notes</item>
     </plurals>
-    <plurals name="bake_shapes_count">
-        <item quantity="one">%d shape/text</item>
-        <item quantity="other">%d shapes/text</item>
-    </plurals>
     <plurals name="export_annotations_done">
         <item quantity="one">Saved %d annotation to PDF</item>
         <item quantity="other">Saved %d annotations to PDF</item>
@@ -2113,16 +2109,19 @@
     <string name="study_notes_filter_mcq">MCQ Quizzes</string>
     <string name="study_notes_filter_custom">Custom</string>
     <string name="study_note_delete_confirm">Delete this study note?</string>
-    <string name="study_note_title_label">Title</string>
-    <string name="study_note_content_label">PDF Text / Note Content</string>
-    <string name="study_note_credit_label">Credit</string>
-    <string name="study_note_credit_hint">Author, teacher, or source credit</string>
-    <string name="ai_custom_tab">Custom Prompt</string>
-    <string name="ai_custom_prompt_label">Ask anything about this PDF</string>
-    <string name="ai_custom_prompt_hint">e.g. Make 10 short questions, explain chapter 2, summarize in Bengali…</string>
-    <string name="ai_custom_ready_title">Custom Prompt</string>
-    <string name="ai_custom_ready_desc">Type your own instruction above, then tap Generate.</string>
-    <string name="study_timer_channel_name">Study Timer</string>
-    <string name="study_timer_notification_title">Study timer running</string>
-    <string name="study_timer_notification_finished">Study timer finished</string>
+
+    <!-- Study Assistant Custom Prompt & Drawing Dock Polish -->
+    <string name="ai_ask_chip">Ask</string>
+    <string name="ai_ask_dialog_title">Ask about this material</string>
+    <string name="ai_ask_custom_hint">Type your own question or instruction…</string>
+    <string name="ai_chip_key_points">Key points</string>
+    <string name="ai_chip_important_qa">Important Q&amp;A</string>
+    <string name="ai_chip_translate_bn">Translate to Bengali</string>
+    <string name="ai_chip_short_note">Short note</string>
+    <string name="ai_chip_explain_example">Explain with example</string>
+    <string name="draw_color_and_size">Color &amp; brush size</string>
+    <string name="draw_back_to_hud">Presentation controls</string>
+    <string name="teacher_underline">Line / Underline</string>
+    <string name="open_sample_study_pdf">Try Sample Study PDF</string>
+    <string name="pick_pdf_from_device">Open from Device</string>
 </resources>

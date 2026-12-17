@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CastForEducation
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.Info
@@ -105,7 +106,8 @@ fun MoreOptionsSheet(
     showTools: Boolean,
     onToolsClick: () -> Unit,
     onDocumentInfoClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onClassModeClick: (() -> Unit)? = null
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -128,7 +130,8 @@ fun MoreOptionsSheet(
             showTools = showTools,
             onToolsClick = onToolsClick,
             onDocumentInfoClick = onDocumentInfoClick,
-            onDismiss = onDismiss
+            onDismiss = onDismiss,
+            onClassModeClick = onClassModeClick
         )
     } else {
         MoreOptionsBottomSheet(
@@ -148,7 +151,8 @@ fun MoreOptionsSheet(
             showTools = showTools,
             onToolsClick = onToolsClick,
             onDocumentInfoClick = onDocumentInfoClick,
-            onDismiss = onDismiss
+            onDismiss = onDismiss,
+            onClassModeClick = onClassModeClick
         )
     }
 }
@@ -172,7 +176,8 @@ private fun MoreOptionsBottomSheet(
     showTools: Boolean,
     onToolsClick: () -> Unit,
     onDocumentInfoClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onClassModeClick: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState()
 
@@ -201,6 +206,7 @@ private fun MoreOptionsBottomSheet(
             onToolsClick = onToolsClick,
             onDocumentInfoClick = onDocumentInfoClick,
             onDismiss = onDismiss,
+            onClassModeClick = onClassModeClick,
             modifier = Modifier.padding(bottom = 24.dp)
         )
     }
@@ -224,7 +230,8 @@ private fun MoreOptionsSideSheet(
     showTools: Boolean,
     onToolsClick: () -> Unit,
     onDocumentInfoClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onClassModeClick: (() -> Unit)? = null
 ) {
     // Back closes the panel the same way tapping outside it does.
     BackHandler { onDismiss() }
@@ -292,6 +299,7 @@ private fun MoreOptionsSideSheet(
                     onToolsClick = onToolsClick,
                     onDocumentInfoClick = onDocumentInfoClick,
                     onDismiss = onDismiss,
+                    onClassModeClick = onClassModeClick,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -324,6 +332,7 @@ private fun MoreOptionsSheetContent(
     onToolsClick: () -> Unit,
     onDocumentInfoClick: () -> Unit,
     onDismiss: () -> Unit,
+    onClassModeClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -340,6 +349,23 @@ private fun MoreOptionsSheetContent(
         SectionLabel(text = stringResource(R.string.reading_tools))
 
         Spacer(modifier = Modifier.height(6.dp))
+
+        if (onClassModeClick != null) {
+            OptionItem(
+                icon = Icons.Rounded.CastForEducation,
+                title = stringResource(R.string.teacher_class_mode),
+                subtitle = stringResource(R.string.export_annotations_desc),
+                accentColor = AccentTeal,
+                onClick = {
+                    onDismiss()
+                    onClassModeClick()
+                },
+                animationDelay = 0,
+                modifier = Modifier.testTag("more_options_teacher_mode")
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+        }
 
         OptionItem(
             icon = Icons.Rounded.AutoAwesome,

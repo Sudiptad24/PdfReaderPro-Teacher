@@ -230,6 +230,42 @@ class PdfFileRepositoryImpl(
             Timber.e(e, "Error querying PDF files")
         }
 
+        // Also scan app-managed study/sample folders so generated workbooks & exported Study Notes
+        // remain visible in All Files even before MediaStore indexes them or on preview devices.
+        runCatching {
+            val existingPaths = pdfList.mapTo(HashSet()) { it.path }
+            val extraDirs = buildList {
+                context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)?.let { add(it) }
+                context.filesDir?.let { add(File(it, "samples")) }
+                add(File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "PdfReaderPro"))
+            }
+            extraDirs
+                .filter { it.exists() && it.isDirectory }
+                .forEach { root ->
+                    root.walkTopDown()
+                        .filter { it.isFile && it.extension.equals("pdf", ignoreCase = true) }
+                        .forEach { file ->
+                            if (file.absolutePath !in existingPaths) {
+                                existingPaths.add(file.absolutePath)
+                                val pageCount = PdfThumbnailManager.getPageCount(file.absolutePath)
+                                pdfList.add(
+                                    PdfFile(
+                                        id = (file.absolutePath.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L),
+                                        name = file.name,
+                                        path = file.absolutePath,
+                                        uri = Uri.fromFile(file),
+                                        size = file.length(),
+                                        dateModified = file.lastModified(),
+                                        dateAdded = file.lastModified(),
+                                        parentFolder = file.parent ?: "",
+                                        pageCount = pageCount
+                                    )
+                                )
+                            }
+                        }
+                }
+        }
+
         return pdfList
     }
 

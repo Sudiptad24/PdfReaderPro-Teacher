@@ -104,6 +104,7 @@ import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqJsonCodec
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
+import com.rejowan.pdfreaderpro.util.findActivity
 import org.koin.androidx.compose.koinViewModel
 
 private val ExamAccent = Color(0xFF26C6DA)
@@ -118,7 +119,7 @@ fun McqExamScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -136,7 +137,7 @@ fun McqExamScreen(
     val isLandscapeStudioPhase = state.phase == McqExamPhase.ACTIVE || state.phase == McqExamPhase.RESULT
     DisposableEffect(isLandscapeStudioPhase) {
         if (isLandscapeStudioPhase && activity != null) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                 activity.window.attributes = activity.window.attributes.apply {

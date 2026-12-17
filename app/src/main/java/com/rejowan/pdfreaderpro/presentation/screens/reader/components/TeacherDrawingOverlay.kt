@@ -5,24 +5,27 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Adjust
@@ -40,70 +45,60 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Dialog
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.ScreenInkPoint
 import com.rejowan.pdfreaderpro.presentation.screens.reader.PointerShapeType
@@ -117,6 +112,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private data class LaserTrailPoint(
@@ -150,8 +146,8 @@ private val DOCK_PEN_COLORS: List<Int> = TeacherDrawColors.ALL +
  * inside PDF.js on each page. While a stroke is actively being drawn under the finger
  * (and for a tiny handoff window after finger release), this canvas renders it smoothly at 60fps.
  *
- * Supports interactive movable pointer shapes (Arrow, Rectangle, Circle) that can be
- * drawn and pressed-and-dragged across the screen to highlight text.
+ * Supports interactive movable pointer shapes (Arrow, Line/Underline, Rectangle, Circle, Text)
+ * that can be drawn and pressed-and-dragged across the screen to highlight text.
  *
  * When [isDrawingMode] is false or [activeTool] is [TeacherDrawTool.HAND], zero pointer
  * interception happens so native 2-finger pinch-zoom, text selection, and sticky notes work.
@@ -174,6 +170,7 @@ fun TeacherDrawingOverlay(
     strokeWidthDp: Float,
     pointerShapes: List<TeacherPointerShape> = emptyList(),
     onUpdatePointerShapes: ((List<TeacherPointerShape>) -> Unit)? = null,
+    onDrawingActiveChanged: (Boolean) -> Unit = {},
     onScreenStrokeComplete: (points: List<ScreenInkPoint>, color: Int, strokeWidthDp: Float) -> Unit,
     onEraseAtScreen: (xFrac: Float, yFrac: Float, radiusCssPx: Float) -> Unit,
     modifier: Modifier = Modifier
@@ -183,6 +180,7 @@ fun TeacherDrawingOverlay(
     val latestOnStrokeComplete by rememberUpdatedState(onScreenStrokeComplete)
     val latestOnEraseAtScreen by rememberUpdatedState(onEraseAtScreen)
     val latestPointerShapes by rememberUpdatedState(pointerShapes)
+    val latestOnDrawingActiveChanged by rememberUpdatedState(onDrawingActiveChanged)
 
     val activePoints = remember(currentPage) { mutableStateListOf<ScreenInkPoint>() }
     var pendingHold by remember(currentPage) { mutableStateOf<PendingInkRender?>(null) }
@@ -217,113 +215,66 @@ fun TeacherDrawingOverlay(
 
     textDialog?.let { state ->
         var value by remember(state) { mutableStateOf(state.initialText) }
-        val focusRequester = remember { FocusRequester() }
-        LaunchedEffect(state) { focusRequester.requestFocus() }
-
-        val commit = {
-            val clean = value.trim()
-            if (clean.isNotEmpty()) {
-                val editingId = state.editingId
-                val updated = if (editingId != null) {
-                    latestPointerShapes.map { if (it.id == editingId) it.copy(text = clean) else it }
-                } else {
-                    latestPointerShapes + TeacherPointerShape(
-                        pageNumber = currentPage,
-                        type = PointerShapeType.TEXT,
-                        startX = state.xFrac,
-                        startY = state.yFrac,
-                        endX = state.xFrac,
-                        endY = state.yFrac,
-                        color = latestColor,
-                        strokeWidthDp = latestWidthDp,
-                        text = clean
+        AlertDialog(
+            onDismissRequest = { textDialog = null },
+            title = { Text(stringResource(R.string.teacher_text_dialog_title)) },
+            text = {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it.take(300) },
+                    placeholder = { Text(stringResource(R.string.teacher_text_hint)) },
+                    minLines = 1,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = value.isNotBlank(),
+                    onClick = {
+                        val clean = value.trim()
+                        val editingId = state.editingId
+                        val updated = if (editingId != null) {
+                            latestPointerShapes.map { if (it.id == editingId) it.copy(text = clean) else it }
+                        } else {
+                            latestPointerShapes + TeacherPointerShape(
+                                pageNumber = currentPage,
+                                type = PointerShapeType.TEXT,
+                                startX = state.xFrac,
+                                startY = state.yFrac,
+                                endX = state.xFrac,
+                                endY = state.yFrac,
+                                color = latestColor,
+                                strokeWidthDp = latestWidthDp,
+                                text = clean
+                            )
+                        }
+                        onUpdatePointerShapes?.invoke(updated)
+                        textDialog = null
+                    }
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.editingId != null) R.string.teacher_text_update else R.string.teacher_text_add
+                        )
                     )
                 }
-                onUpdatePointerShapes?.invoke(updated)
-                textDialog = null
-            }
-        }
-
-        // Keyboard-safe, landscape-friendly editor: the text field sits on the left and the action
-        // buttons on the right, pinned to the top of the area above the keyboard, so Save is never
-        // hidden behind it.
-        Dialog(
-            onDismissRequest = { textDialog = null },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .imePadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 18.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 720.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = value,
-                            onValueChange = { value = it.take(300) },
-                            label = { Text(stringResource(R.string.teacher_text_dialog_title)) },
-                            placeholder = { Text(stringResource(R.string.teacher_text_hint)) },
-                            minLines = 1,
-                            maxLines = 3,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(focusRequester)
-                        )
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Button(
-                                onClick = commit,
-                                enabled = value.isNotBlank(),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (state.editingId != null) R.string.teacher_text_update else R.string.teacher_text_add
-                                    )
-                                )
+            },
+            dismissButton = {
+                Row {
+                    val editingId = state.editingId
+                    if (editingId != null) {
+                        TextButton(
+                            onClick = {
+                                onUpdatePointerShapes?.invoke(latestPointerShapes.filterNot { it.id == editingId })
+                                textDialog = null
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                val editingId = state.editingId
-                                if (editingId != null) {
-                                    TextButton(
-                                        onClick = {
-                                            onUpdatePointerShapes?.invoke(
-                                                latestPointerShapes.filterNot { it.id == editingId }
-                                            )
-                                            textDialog = null
-                                        }
-                                    ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
-                                }
-                                TextButton(onClick = { textDialog = null }) {
-                                    Text(stringResource(R.string.cancel))
-                                }
-                            }
-                        }
+                        ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                     }
+                    TextButton(onClick = { textDialog = null }) { Text(stringResource(R.string.cancel)) }
                 }
             }
-        }
+        )
     }
 
     val density = LocalDensity.current
@@ -339,180 +290,274 @@ fun TeacherDrawingOverlay(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 down.consume()
-
-                when (activeTool) {
-                    TeacherDrawTool.PEN -> {
-                        activePoints.clear()
-                        activePoints.add(
-                            ScreenInkPoint(
-                                x = (down.position.x / w).coerceIn(0f, 1f),
-                                y = (down.position.y / h).coerceIn(0f, 1f)
-                            )
-                        )
-                        var pointerId = down.id
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                                ?: event.changes.firstOrNull()
-                                ?: break
-                            pointerId = change.id
-                            if (!change.pressed) {
-                                change.consume()
-                                break
-                            }
-                            if (change.position != change.previousPosition) {
-                                activePoints.add(
-                                    ScreenInkPoint(
-                                        x = (change.position.x / w).coerceIn(0f, 1f),
-                                        y = (change.position.y / h).coerceIn(0f, 1f)
-                                    )
-                                )
-                            }
-                            change.consume()
-                        }
-                        if (activePoints.isNotEmpty()) {
-                            val finalized = if (activePoints.size == 1) {
-                                listOf(activePoints.first(), activePoints.first())
-                            } else {
-                                activePoints.toList()
-                            }
-                            pendingHold = PendingInkRender(finalized, latestColor, latestWidthDp)
+                latestOnDrawingActiveChanged(true)
+                try {
+                    when (activeTool) {
+                        TeacherDrawTool.PEN -> {
                             activePoints.clear()
-                            latestOnStrokeComplete(finalized, latestColor, latestWidthDp)
+                            activePoints.add(
+                                ScreenInkPoint(
+                                    x = (down.position.x / w).coerceIn(0f, 1f),
+                                    y = (down.position.y / h).coerceIn(0f, 1f)
+                                )
+                            )
+                            var pointerId = down.id
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                pointerId = change.id
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                if (change.position != change.previousPosition) {
+                                    activePoints.add(
+                                        ScreenInkPoint(
+                                            x = (change.position.x / w).coerceIn(0f, 1f),
+                                            y = (change.position.y / h).coerceIn(0f, 1f)
+                                        )
+                                    )
+                                }
+                                change.consume()
+                            }
+                            if (activePoints.isNotEmpty()) {
+                                val finalized = if (activePoints.size == 1) {
+                                    listOf(activePoints.first(), activePoints.first())
+                                } else {
+                                    activePoints.toList()
+                                }
+                                pendingHold = PendingInkRender(finalized, latestColor, latestWidthDp)
+                                activePoints.clear()
+                                latestOnStrokeComplete(finalized, latestColor, latestWidthDp)
+                            }
                         }
-                    }
 
-                    TeacherDrawTool.ARROW, TeacherDrawTool.RECTANGLE, TeacherDrawTool.CIRCLE, TeacherDrawTool.LINE -> {
-                        val shapeType = when (activeTool) {
-                            TeacherDrawTool.LINE -> PointerShapeType.LINE
-                            TeacherDrawTool.ARROW -> PointerShapeType.ARROW
-                            TeacherDrawTool.RECTANGLE -> PointerShapeType.RECTANGLE
-                            TeacherDrawTool.CIRCLE -> PointerShapeType.CIRCLE
-                            else -> PointerShapeType.ARROW
+                        TeacherDrawTool.ARROW, TeacherDrawTool.RECTANGLE, TeacherDrawTool.CIRCLE, TeacherDrawTool.LINE -> {
+                            val shapeType = when (activeTool) {
+                                TeacherDrawTool.LINE -> PointerShapeType.LINE
+                                TeacherDrawTool.ARROW -> PointerShapeType.ARROW
+                                TeacherDrawTool.RECTANGLE -> PointerShapeType.RECTANGLE
+                                TeacherDrawTool.CIRCLE -> PointerShapeType.CIRCLE
+                                else -> PointerShapeType.ARROW
+                            }
+                            val downX = down.position.x
+                            val downY = down.position.y
+                            val downFracX = (downX / w).coerceIn(0f, 1f)
+                            val downFracY = (downY / h).coerceIn(0f, 1f)
+
+                            val pageShapes = latestPointerShapes.filter { it.pageNumber == currentPage }
+                            val hitIndex = pageShapes.indexOfLast { shape ->
+                                isPointNearShape(downX, downY, shape, w, h, 36f, density.density)
+                            }
+
+                            if (hitIndex >= 0) {
+                                // PRESS-AND-DRAG TO MOVE EXISTING SHAPE
+                                var targetShape = pageShapes[hitIndex]
+                                var pointerId = down.id
+                                var lastX = downX
+                                var lastY = downY
+
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == pointerId }
+                                        ?: event.changes.firstOrNull()
+                                        ?: break
+                                    pointerId = change.id
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        break
+                                    }
+                                    val dx = (change.position.x - lastX) / w
+                                    val dy = (change.position.y - lastY) / h
+                                    lastX = change.position.x
+                                    lastY = change.position.y
+
+                                    targetShape = targetShape.copy(
+                                        startX = (targetShape.startX + dx).coerceIn(0.01f, 0.99f),
+                                        startY = (targetShape.startY + dy).coerceIn(0.01f, 0.99f),
+                                        endX = (targetShape.endX + dx).coerceIn(0.01f, 0.99f),
+                                        endY = (targetShape.endY + dy).coerceIn(0.01f, 0.99f)
+                                    )
+                                    val nextList = latestPointerShapes.map { if (it.id == targetShape.id) targetShape else it }
+                                    onUpdatePointerShapes?.invoke(nextList)
+                                    change.consume()
+                                }
+                            } else {
+                                // CREATE / DRAG TO SIZE NEW SHAPE
+                                var liveShape = TeacherPointerShape(
+                                    pageNumber = currentPage,
+                                    type = shapeType,
+                                    startX = downFracX,
+                                    startY = downFracY,
+                                    endX = downFracX,
+                                    endY = downFracY,
+                                    color = latestColor,
+                                    strokeWidthDp = latestWidthDp
+                                )
+                                inProgressShape = liveShape
+                                var pointerId = down.id
+
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == pointerId }
+                                        ?: event.changes.firstOrNull()
+                                        ?: break
+                                    pointerId = change.id
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        break
+                                    }
+                                    val rawEndX = (change.position.x / w).coerceIn(0f, 1f)
+                                    val rawEndY = (change.position.y / h).coerceIn(0f, 1f)
+                                    val (endFx, endFy) = if (shapeType == PointerShapeType.LINE) {
+                                        snapLineEnd(liveShape.startX, liveShape.startY, rawEndX, rawEndY, w, h)
+                                    } else {
+                                        rawEndX to rawEndY
+                                    }
+                                    liveShape = liveShape.copy(endX = endFx, endY = endFy)
+                                    inProgressShape = liveShape
+                                    change.consume()
+                                }
+
+                                inProgressShape = null
+                                val dragDist = hypot(liveShape.endX - liveShape.startX, liveShape.endY - liveShape.startY)
+                                val finalShape = if (dragDist < 0.02f) {
+                                    when (shapeType) {
+                                        PointerShapeType.ARROW -> liveShape.copy(
+                                            endX = (liveShape.startX + 0.16f).coerceIn(0.02f, 0.98f),
+                                            endY = (liveShape.startY - 0.07f).coerceIn(0.02f, 0.98f)
+                                        )
+                                        PointerShapeType.LINE -> liveShape.copy(
+                                            endX = (liveShape.startX + 0.18f).coerceIn(0.02f, 0.98f),
+                                            endY = liveShape.startY
+                                        )
+                                        PointerShapeType.TEXT -> liveShape
+                                        PointerShapeType.RECTANGLE, PointerShapeType.CIRCLE -> liveShape.copy(
+                                            startX = (liveShape.startX - 0.08f).coerceIn(0.02f, 0.98f),
+                                            startY = (liveShape.startY - 0.06f).coerceIn(0.02f, 0.98f),
+                                            endX = (liveShape.startX + 0.08f).coerceIn(0.02f, 0.98f),
+                                            endY = (liveShape.startY + 0.06f).coerceIn(0.02f, 0.98f)
+                                        )
+                                    }
+                                } else {
+                                    liveShape
+                                }
+                                onUpdatePointerShapes?.invoke(latestPointerShapes + finalShape)
+                            }
                         }
-                        val downX = down.position.x
-                        val downY = down.position.y
-                        val downFracX = (downX / w).coerceIn(0f, 1f)
-                        val downFracY = (downY / h).coerceIn(0f, 1f)
 
-                        val pageShapes = latestPointerShapes.filter { it.pageNumber == currentPage }
-                        val hitIndex = pageShapes.indexOfLast { shape ->
-                            isPointNearShape(downX, downY, shape, w, h, 36f, density.density)
-                        }
-
-                        if (hitIndex >= 0) {
-                            // PRESS-AND-DRAG TO MOVE EXISTING SHAPE
-                            var targetShape = pageShapes[hitIndex]
+                        TeacherDrawTool.TEXT -> {
+                            val downX = down.position.x
+                            val downY = down.position.y
+                            val textShapes = latestPointerShapes.filter {
+                                it.pageNumber == currentPage && it.type == PointerShapeType.TEXT
+                            }
+                            val hitIndex = textShapes.indexOfLast { shape ->
+                                isPointNearShape(downX, downY, shape, w, h, 24f, density.density)
+                            }
                             var pointerId = down.id
                             var lastX = downX
                             var lastY = downY
+                            var moved = false
 
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == pointerId }
-                                    ?: event.changes.firstOrNull()
-                                    ?: break
-                                pointerId = change.id
-                                if (!change.pressed) {
+                            if (hitIndex >= 0) {
+                                // Drag to move an existing note; a plain tap edits it.
+                                var target = textShapes[hitIndex]
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == pointerId }
+                                        ?: event.changes.firstOrNull()
+                                        ?: break
+                                    pointerId = change.id
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        break
+                                    }
+                                    if (!moved && hypot(change.position.x - downX, change.position.y - downY) > 12f) {
+                                        moved = true
+                                    }
+                                    if (moved) {
+                                        val dx = (change.position.x - lastX) / w
+                                        val dy = (change.position.y - lastY) / h
+                                        target = target.copy(
+                                            startX = (target.startX + dx).coerceIn(0.01f, 0.99f),
+                                            startY = (target.startY + dy).coerceIn(0.01f, 0.99f),
+                                            endX = (target.endX + dx).coerceIn(0.01f, 0.99f),
+                                            endY = (target.endY + dy).coerceIn(0.01f, 0.99f)
+                                        )
+                                        val moving = target
+                                        onUpdatePointerShapes?.invoke(
+                                            latestPointerShapes.map { if (it.id == moving.id) moving else it }
+                                        )
+                                    }
+                                    lastX = change.position.x
+                                    lastY = change.position.y
                                     change.consume()
-                                    break
                                 }
-                                val dx = (change.position.x - lastX) / w
-                                val dy = (change.position.y - lastY) / h
-                                lastX = change.position.x
-                                lastY = change.position.y
-
-                                targetShape = targetShape.copy(
-                                    startX = (targetShape.startX + dx).coerceIn(0.01f, 0.99f),
-                                    startY = (targetShape.startY + dy).coerceIn(0.01f, 0.99f),
-                                    endX = (targetShape.endX + dx).coerceIn(0.01f, 0.99f),
-                                    endY = (targetShape.endY + dy).coerceIn(0.01f, 0.99f)
-                                )
-                                val nextList = latestPointerShapes.map { if (it.id == targetShape.id) targetShape else it }
-                                onUpdatePointerShapes?.invoke(nextList)
-                                change.consume()
-                            }
-                        } else {
-                            // CREATE / DRAG TO SIZE NEW SHAPE
-                            var liveShape = TeacherPointerShape(
-                                pageNumber = currentPage,
-                                type = shapeType,
-                                startX = downFracX,
-                                startY = downFracY,
-                                endX = downFracX,
-                                endY = downFracY,
-                                color = latestColor,
-                                strokeWidthDp = latestWidthDp
-                            )
-                            inProgressShape = liveShape
-                            var pointerId = down.id
-
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == pointerId }
-                                    ?: event.changes.firstOrNull()
-                                    ?: break
-                                pointerId = change.id
-                                if (!change.pressed) {
-                                    change.consume()
-                                    break
-                                }
-                                val rawEndX = (change.position.x / w).coerceIn(0f, 1f)
-                                val rawEndY = (change.position.y / h).coerceIn(0f, 1f)
-                                val (endFx, endFy) = if (shapeType == PointerShapeType.LINE) {
-                                    snapLineEnd(liveShape.startX, liveShape.startY, rawEndX, rawEndY, w, h)
-                                } else {
-                                    rawEndX to rawEndY
-                                }
-                                liveShape = liveShape.copy(endX = endFx, endY = endFy)
-                                inProgressShape = liveShape
-                                change.consume()
-                            }
-
-                            inProgressShape = null
-                            val dragDist = hypot(liveShape.endX - liveShape.startX, liveShape.endY - liveShape.startY)
-                            val finalShape = if (dragDist < 0.02f) {
-                                when (shapeType) {
-                                    PointerShapeType.ARROW -> liveShape.copy(
-                                        endX = (liveShape.startX + 0.16f).coerceIn(0.02f, 0.98f),
-                                        endY = (liveShape.startY - 0.07f).coerceIn(0.02f, 0.98f)
-                                    )
-                                    PointerShapeType.LINE -> liveShape.copy(
-                                        endX = (liveShape.startX + 0.18f).coerceIn(0.02f, 0.98f),
-                                        endY = liveShape.startY
-                                    )
-                                    PointerShapeType.TEXT -> liveShape
-                                    PointerShapeType.RECTANGLE, PointerShapeType.CIRCLE -> liveShape.copy(
-                                        startX = (liveShape.startX - 0.08f).coerceIn(0.02f, 0.98f),
-                                        startY = (liveShape.startY - 0.06f).coerceIn(0.02f, 0.98f),
-                                        endX = (liveShape.startX + 0.08f).coerceIn(0.02f, 0.98f),
-                                        endY = (liveShape.startY + 0.06f).coerceIn(0.02f, 0.98f)
+                                if (!moved) {
+                                    textDialog = TextDialogState(
+                                        editingId = target.id,
+                                        xFrac = target.startX,
+                                        yFrac = target.startY,
+                                        initialText = target.text
                                     )
                                 }
                             } else {
-                                liveShape
+                                // Tap on empty space: place a new note there.
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == pointerId }
+                                        ?: event.changes.firstOrNull()
+                                        ?: break
+                                    pointerId = change.id
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        break
+                                    }
+                                    if (hypot(change.position.x - downX, change.position.y - downY) > 24f) {
+                                        moved = true
+                                    }
+                                    change.consume()
+                                }
+                                if (!moved) {
+                                    textDialog = TextDialogState(
+                                        editingId = null,
+                                        xFrac = (downX / w).coerceIn(0.01f, 0.95f),
+                                        yFrac = (downY / h).coerceIn(0.01f, 0.95f),
+                                        initialText = ""
+                                    )
+                                }
                             }
-                            onUpdatePointerShapes?.invoke(latestPointerShapes + finalShape)
                         }
-                    }
 
-                    TeacherDrawTool.TEXT -> {
-                        val downX = down.position.x
-                        val downY = down.position.y
-                        val textShapes = latestPointerShapes.filter {
-                            it.pageNumber == currentPage && it.type == PointerShapeType.TEXT
-                        }
-                        val hitIndex = textShapes.indexOfLast { shape ->
-                            isPointNearShape(downX, downY, shape, w, h, 24f, density.density)
-                        }
-                        var pointerId = down.id
-                        var lastX = downX
-                        var lastY = downY
-                        var moved = false
+                        TeacherDrawTool.ERASER -> {
+                            var lastHitCheckPos: Offset? = null
+                            fun eraseNear(pos: Offset, force: Boolean = false) {
+                                eraserPosition = pos
+                                val prev = lastHitCheckPos
+                                if (!force && prev != null && hypot(pos.x - prev.x, pos.y - prev.y) < 12f) {
+                                    return
+                                }
+                                lastHitCheckPos = pos
+                                latestOnEraseAtScreen(
+                                    (pos.x / w).coerceIn(0f, 1f),
+                                    (pos.y / h).coerceIn(0f, 1f),
+                                    eraserRadiusDp
+                                )
 
-                        if (hitIndex >= 0) {
-                            // Drag to move an existing note; a plain tap edits it.
-                            var target = textShapes[hitIndex]
+                                // Also erase pointer shapes if touched
+                                val remainingShapes = latestPointerShapes.filterNot { s ->
+                                    s.pageNumber == currentPage && isPointNearShape(pos.x, pos.y, s, w, h, eraserRadiusPx, density.density)
+                                }
+                                if (remainingShapes.size != latestPointerShapes.size) {
+                                    onUpdatePointerShapes?.invoke(remainingShapes)
+                                }
+                            }
+
+                            eraseNear(down.position, force = true)
+                            var pointerId = down.id
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == pointerId }
@@ -523,136 +568,46 @@ fun TeacherDrawingOverlay(
                                     change.consume()
                                     break
                                 }
-                                if (!moved && hypot(change.position.x - downX, change.position.y - downY) > 12f) {
-                                    moved = true
-                                }
-                                if (moved) {
-                                    val dx = (change.position.x - lastX) / w
-                                    val dy = (change.position.y - lastY) / h
-                                    target = target.copy(
-                                        startX = (target.startX + dx).coerceIn(0.01f, 0.99f),
-                                        startY = (target.startY + dy).coerceIn(0.01f, 0.99f),
-                                        endX = (target.endX + dx).coerceIn(0.01f, 0.99f),
-                                        endY = (target.endY + dy).coerceIn(0.01f, 0.99f)
-                                    )
-                                    val moving = target
-                                    onUpdatePointerShapes?.invoke(
-                                        latestPointerShapes.map { if (it.id == moving.id) moving else it }
-                                    )
-                                }
-                                lastX = change.position.x
-                                lastY = change.position.y
+                                eraseNear(change.position)
                                 change.consume()
                             }
-                            if (!moved) {
-                                textDialog = TextDialogState(
-                                    editingId = target.id,
-                                    xFrac = target.startX,
-                                    yFrac = target.startY,
-                                    initialText = target.text
-                                )
-                            }
-                        } else {
-                            // Tap on empty space: place a new note there.
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == pointerId }
-                                    ?: event.changes.firstOrNull()
-                                    ?: break
-                                pointerId = change.id
-                                if (!change.pressed) {
-                                    change.consume()
-                                    break
-                                }
-                                if (hypot(change.position.x - downX, change.position.y - downY) > 24f) {
-                                    moved = true
-                                }
-                                change.consume()
-                            }
-                            if (!moved) {
-                                textDialog = TextDialogState(
-                                    editingId = null,
-                                    xFrac = (downX / w).coerceIn(0.01f, 0.95f),
-                                    yFrac = (downY / h).coerceIn(0.01f, 0.95f),
-                                    initialText = ""
-                                )
-                            }
-                        }
-                    }
-
-                    TeacherDrawTool.ERASER -> {
-                        var lastHitCheckPos: Offset? = null
-                        fun eraseNear(pos: Offset, force: Boolean = false) {
-                            eraserPosition = pos
-                            val prev = lastHitCheckPos
-                            if (!force && prev != null && hypot(pos.x - prev.x, pos.y - prev.y) < 12f) {
-                                return
-                            }
-                            lastHitCheckPos = pos
-                            latestOnEraseAtScreen(
-                                (pos.x / w).coerceIn(0f, 1f),
-                                (pos.y / h).coerceIn(0f, 1f),
-                                eraserRadiusDp
-                            )
-
-                            // Also erase pointer shapes if touched
-                            val remainingShapes = latestPointerShapes.filterNot { s ->
-                                s.pageNumber == currentPage && isPointNearShape(pos.x, pos.y, s, w, h, eraserRadiusPx, density.density)
-                            }
-                            if (remainingShapes.size != latestPointerShapes.size) {
-                                onUpdatePointerShapes?.invoke(remainingShapes)
-                            }
+                            eraserPosition = null
                         }
 
-                        eraseNear(down.position, force = true)
-                        var pointerId = down.id
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                                ?: event.changes.firstOrNull()
-                                ?: break
-                            pointerId = change.id
-                            if (!change.pressed) {
-                                change.consume()
-                                break
-                            }
-                            eraseNear(change.position)
-                            change.consume()
-                        }
-                        eraserPosition = null
-                    }
-
-                    TeacherDrawTool.LASER -> {
-                        laserTrail.add(
-                            LaserTrailPoint(
-                                x = (down.position.x / w).coerceIn(0f, 1f),
-                                y = (down.position.y / h).coerceIn(0f, 1f),
-                                timestampMs = System.currentTimeMillis()
-                            )
-                        )
-                        var pointerId = down.id
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                                ?: event.changes.firstOrNull()
-                                ?: break
-                            pointerId = change.id
-                            if (!change.pressed) {
-                                change.consume()
-                                break
-                            }
+                        TeacherDrawTool.LASER -> {
                             laserTrail.add(
                                 LaserTrailPoint(
-                                    x = (change.position.x / w).coerceIn(0f, 1f),
-                                    y = (change.position.y / h).coerceIn(0f, 1f),
+                                    x = (down.position.x / w).coerceIn(0f, 1f),
+                                    y = (down.position.y / h).coerceIn(0f, 1f),
                                     timestampMs = System.currentTimeMillis()
                                 )
                             )
-                            change.consume()
+                            var pointerId = down.id
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                pointerId = change.id
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                laserTrail.add(
+                                    LaserTrailPoint(
+                                        x = (change.position.x / w).coerceIn(0f, 1f),
+                                        y = (change.position.y / h).coerceIn(0f, 1f),
+                                        timestampMs = System.currentTimeMillis()
+                                    )
+                                )
+                                change.consume()
+                            }
                         }
-                    }
 
-                    TeacherDrawTool.HAND -> Unit
+                        TeacherDrawTool.HAND -> Unit
+                    }
+                } finally {
+                    latestOnDrawingActiveChanged(false)
                 }
             }
         }
@@ -984,11 +939,13 @@ private fun DrawScope.drawSmoothScreenStroke(
 }
 
 /**
- * Mirror-friendly compact floating drawing dock for teachers.
+ * Mirror-friendly compact translucent floating drawing dock for teachers.
  */
 @Composable
 fun TeacherDrawingDock(
     isVisible: Boolean,
+    isActivelyDrawing: Boolean = false,
+    isScreenLocked: Boolean = false,
     activeTool: TeacherDrawTool,
     drawColor: Int,
     strokeWidthDp: Float,
@@ -1004,41 +961,73 @@ fun TeacherDrawingDock(
     onClearPage: () -> Unit,
     onSaveToPdf: () -> Unit,
     onDone: () -> Unit,
+    onBackToHud: (() -> Unit)? = null,
+    onUnlockScreen: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    // The dock can be minimised to a small pill and dragged anywhere on screen so it never
-    // covers the lesson content while the phone is mirrored to a TV.
+    // The dock can be minimized to a transparent floating pen icon ("no bg") and dragged anywhere,
+    // automatically hides while actively drawing ink, and auto-collapses after inactivity.
     var collapsed by rememberSaveable { mutableStateOf(false) }
+    var showColorPalette by remember { mutableStateOf(false) }
+    var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
+
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val maxDragX = with(density) { configuration.screenWidthDp.dp.toPx() / 2f }
     val maxDragUp = with(density) {
-        (configuration.screenHeightDp.dp.toPx() - 160.dp.toPx()).coerceAtLeast(0f)
+        (configuration.screenHeightDp.dp.toPx() - 140.dp.toPx()).coerceAtLeast(0f)
+    }
+
+    fun markInteracted() {
+        lastInteractionMs = System.currentTimeMillis()
     }
 
     LaunchedEffect(isVisible) {
-        if (isVisible) collapsed = false
+        if (isVisible) {
+            collapsed = false
+            showColorPalette = false
+            markInteracted()
+        }
+    }
+
+    LaunchedEffect(isActivelyDrawing) {
+        if (isActivelyDrawing) {
+            showColorPalette = false
+        } else if (isVisible) {
+            markInteracted()
+        }
+    }
+
+    LaunchedEffect(isVisible, collapsed, showColorPalette, isActivelyDrawing, lastInteractionMs) {
+        if (isVisible && !collapsed && !showColorPalette && !isActivelyDrawing) {
+            delay(4200L)
+            collapsed = true
+        }
     }
 
     AnimatedVisibility(
-        visible = isVisible,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        visible = isVisible && !isActivelyDrawing,
+        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
         modifier = modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
     ) {
         if (collapsed) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xEB1B1F2B),
-                tonalElevation = 8.dp,
-                shadowElevation = 12.dp,
+            // Transparent floating pen icon with zero background ("No bg")
+            val activePenColor = Color(drawColor)
+            val outlineColor = if (activePenColor.luminance() > 0.5f) {
+                Color.Black.copy(alpha = 0.55f)
+            } else {
+                Color.White.copy(alpha = 0.65f)
+            }
+            Box(
                 modifier = Modifier
                     .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
-                    .size(52.dp)
+                    .minimumInteractiveComponentSize()
+                    .size(44.dp)
                     .pointerInput(maxDragX, maxDragUp) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
@@ -1047,320 +1036,498 @@ fun TeacherDrawingDock(
                         }
                     }
                     .clip(CircleShape)
-                    .clickable { collapsed = false }
-                    .testTag("draw_dock_expand")
+                    .clickable {
+                        collapsed = false
+                        markInteracted()
+                    }
+                    .testTag("draw_dock_expand"),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Brush,
-                        contentDescription = stringResource(R.string.dock_expand),
-                        tint = Color(drawColor),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                // Soft contrast halo icon behind primary icon so no solid background pill is needed
+                Icon(
+                    imageVector = Icons.Rounded.Brush,
+                    contentDescription = null,
+                    tint = outlineColor,
+                    modifier = Modifier.size(27.dp)
+                )
+                Icon(
+                    imageVector = Icons.Rounded.Brush,
+                    contentDescription = stringResource(R.string.dock_expand),
+                    tint = activePenColor,
+                    modifier = Modifier.size(23.dp)
+                )
             }
             return@AnimatedVisibility
         }
 
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xEB1B1F2B),
-            tonalElevation = 8.dp,
-            shadowElevation = 12.dp,
-            modifier = Modifier.offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+        Column(
+            modifier = Modifier.offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // Floating consolidated Color + Brush Width Palette Pill
+            AnimatedVisibility(
+                visible = showColorPalette,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
             ) {
-                // Drag handle: move the dock out of the way.
-                Icon(
-                    imageVector = Icons.Rounded.DragIndicator,
-                    contentDescription = stringResource(R.string.dock_move),
-                    tint = Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .size(32.dp)
-                        .pointerInput(maxDragX, maxDragUp) {
-                            detectDragGestures { change, dragAmount ->
-                                change.consume()
-                                dragX = (dragX + dragAmount.x).coerceIn(-maxDragX, maxDragX)
-                                dragY = (dragY + dragAmount.y).coerceIn(-maxDragUp, 0f)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0x8A0E121C),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.24f)),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        DOCK_PEN_COLORS.forEach { color ->
+                            val isColorSelected = drawColor == color
+                            val desc = when (color) {
+                                TeacherDrawColors.RED -> stringResource(R.string.pen_color_red)
+                                TeacherDrawColors.BLUE -> stringResource(R.string.pen_color_blue)
+                                TeacherDrawColors.GREEN -> stringResource(R.string.pen_color_green)
+                                TeacherDrawColors.YELLOW -> stringResource(R.string.pen_color_yellow)
+                                DRAW_COLOR_WHITE -> stringResource(R.string.pen_color_white)
+                                DRAW_COLOR_BLACK -> stringResource(R.string.pen_color_black)
+                                DRAW_COLOR_ORANGE -> stringResource(R.string.pen_color_orange)
+                                DRAW_COLOR_PURPLE -> stringResource(R.string.pen_color_purple)
+                                else -> stringResource(R.string.teacher_pen)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onSelectColor(color)
+                                        markInteracted()
+                                    }
+                                    .semantics {
+                                        contentDescription = desc
+                                        selected = isColorSelected
+                                    }
+                                    .testTag("draw_color_$color"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (isColorSelected) 22.dp else 18.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(color))
+                                        .border(
+                                            width = if (isColorSelected) 2.2.dp else 1.dp,
+                                            color = if (isColorSelected) Color.White else Color.White.copy(alpha = 0.45f),
+                                            shape = CircleShape
+                                        )
+                                )
                             }
                         }
-                        .testTag("draw_dock_move")
-                )
 
-                // Minimise to a small floating pill.
-                DockActionIcon(
-                    icon = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.dock_minimize),
-                    enabled = true,
-                    onClick = { collapsed = true },
-                    testTag = "draw_dock_minimize"
-                )
+                        DockDivider()
 
-                DockDivider()
-
-                // Hand / Zoom & Text Selection pass-through
-                DockToolButton(
-                    icon = Icons.Rounded.PanTool,
-                    contentDescription = stringResource(R.string.teacher_hand),
-                    isSelected = activeTool == TeacherDrawTool.HAND,
-                    activeTint = Color(0xFF80DEEA),
-                    onClick = { onSelectTool(TeacherDrawTool.HAND) },
-                    testTag = "draw_tool_hand"
-                )
-
-                // Pen
-                DockToolButton(
-                    icon = Icons.Rounded.Brush,
-                    contentDescription = stringResource(R.string.teacher_pen),
-                    isSelected = activeTool == TeacherDrawTool.PEN,
-                    activeTint = Color(drawColor),
-                    onClick = { onSelectTool(TeacherDrawTool.PEN) },
-                    testTag = "draw_tool_pen"
-                )
-
-                // Pen colours: classic four plus white, black, orange, purple
-                DOCK_PEN_COLORS.forEach { color ->
-                    val isColorSelected = activeTool == TeacherDrawTool.PEN && drawColor == color
-                    val desc = when (color) {
-                        TeacherDrawColors.RED -> stringResource(R.string.pen_color_red)
-                        TeacherDrawColors.BLUE -> stringResource(R.string.pen_color_blue)
-                        TeacherDrawColors.GREEN -> stringResource(R.string.pen_color_green)
-                        TeacherDrawColors.YELLOW -> stringResource(R.string.pen_color_yellow)
-                        DRAW_COLOR_WHITE -> stringResource(R.string.pen_color_white)
-                        DRAW_COLOR_BLACK -> stringResource(R.string.pen_color_black)
-                        DRAW_COLOR_ORANGE -> stringResource(R.string.pen_color_orange)
-                        DRAW_COLOR_PURPLE -> stringResource(R.string.pen_color_purple)
-                        else -> stringResource(R.string.teacher_pen)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable { onSelectColor(color) }
-                            .semantics {
-                                contentDescription = desc
-                                selected = isColorSelected
+                        STROKE_WIDTH_PRESETS.forEachIndexed { index, width ->
+                            val isSelected = strokeWidthDp == width
+                            val dotSize = when (index) {
+                                0 -> 5.dp
+                                1 -> 9.dp
+                                else -> 13.dp
                             }
-                            .testTag("draw_color_$color"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(if (isColorSelected) 24.dp else 20.dp)
-                                .clip(CircleShape)
-                                .background(Color(color))
-                                .border(
-                                    width = if (isColorSelected) 2.5.dp else 1.dp,
-                                    color = if (isColorSelected) Color.White else Color.White.copy(alpha = 0.4f),
-                                    shape = CircleShape
+                            val desc = when (index) {
+                                0 -> stringResource(R.string.pen_thickness_fine)
+                                1 -> stringResource(R.string.pen_thickness_medium)
+                                else -> stringResource(R.string.pen_thickness_bold)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSelected) Color.White.copy(alpha = 0.2f) else Color.Transparent
+                                    )
+                                    .clickable {
+                                        onSelectStrokeWidth(width)
+                                        markInteracted()
+                                    }
+                                    .semantics {
+                                        contentDescription = desc
+                                        selected = isSelected
+                                    }
+                                    .testTag("draw_width_$index"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(dotSize)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected) Color.White else Color.White.copy(alpha = 0.65f)
+                                        )
                                 )
-                        )
+                            }
+                        }
                     }
                 }
+            }
 
-                DockDivider()
-
-                // Stroke widths: Fine, Medium, Bold
-                STROKE_WIDTH_PRESETS.forEachIndexed { index, width ->
-                    val isSelected = strokeWidthDp == width
-                    val dotSize = when (index) {
-                        0 -> 6.dp
-                        1 -> 10.dp
-                        else -> 14.dp
-                    }
-                    val desc = when (index) {
-                        0 -> stringResource(R.string.pen_thickness_fine)
-                        1 -> stringResource(R.string.pen_thickness_medium)
-                        else -> stringResource(R.string.pen_thickness_bold)
-                    }
+            // Ultra-compact translucent main drawing toolbar
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0x750E121C),
+                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.22f)),
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // Drag handle: move the dock out of the way.
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(30.dp)
+                            .pointerInput(maxDragX, maxDragUp) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    dragX = (dragX + dragAmount.x).coerceIn(-maxDragX, maxDragX)
+                                    dragY = (dragY + dragAmount.y).coerceIn(-maxDragUp, 0f)
+                                    markInteracted()
+                                }
+                            }
+                            .testTag("draw_dock_move"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DragIndicator,
+                            contentDescription = stringResource(R.string.dock_move),
+                            tint = Color.White.copy(alpha = 0.6f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    // Seamless back to presentation HUD bar when unlocked
+                    if (!isScreenLocked && onBackToHud != null) {
+                        DockActionIcon(
+                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.draw_back_to_hud),
+                            enabled = true,
+                            onClick = {
+                                showColorPalette = false
+                                onBackToHud()
+                            },
+                            testTag = "draw_back_to_hud"
+                        )
+                    }
+
+                    // Minimize to a transparent floating pen pill ("no bg").
+                    DockActionIcon(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.dock_minimize),
+                        enabled = true,
+                        onClick = {
+                            showColorPalette = false
+                            collapsed = true
+                        },
+                        testTag = "draw_dock_minimize"
+                    )
+
+                    DockDivider()
+
+                    // Hand / Zoom & Text Selection pass-through
+                    DockToolButton(
+                        icon = Icons.Rounded.PanTool,
+                        contentDescription = stringResource(R.string.teacher_hand),
+                        isSelected = activeTool == TeacherDrawTool.HAND,
+                        activeTint = Color(0xFF80DEEA),
+                        onClick = {
+                            showColorPalette = false
+                            onSelectTool(TeacherDrawTool.HAND)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_hand"
+                    )
+
+                    // Pen
+                    DockToolButton(
+                        icon = Icons.Rounded.Brush,
+                        contentDescription = stringResource(R.string.teacher_pen),
+                        isSelected = activeTool == TeacherDrawTool.PEN,
+                        activeTint = Color(drawColor),
+                        onClick = {
+                            onSelectTool(TeacherDrawTool.PEN)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_pen"
+                    )
+
+                    // Unified Color & Brush Size Picker button
+                    val colorDesc = stringResource(R.string.draw_color_and_size)
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent
+                                if (showColorPalette) Color.White.copy(alpha = 0.22f)
+                                else Color.White.copy(alpha = 0.08f)
                             )
-                            .clickable { onSelectStrokeWidth(width) }
-                            .semantics {
-                                contentDescription = desc
-                                selected = isSelected
+                            .border(
+                                width = if (showColorPalette) 1.5.dp else 1.dp,
+                                color = if (showColorPalette) Color.White else Color.White.copy(alpha = 0.35f),
+                                shape = CircleShape
+                            )
+                            .clickable {
+                                showColorPalette = !showColorPalette
+                                markInteracted()
                             }
-                            .testTag("draw_width_$index"),
+                            .semantics {
+                                contentDescription = colorDesc
+                                selected = showColorPalette
+                            }
+                            .testTag("draw_color_picker_button"),
                         contentAlignment = Alignment.Center
                     ) {
+                        val sizeIndicator = when (STROKE_WIDTH_PRESETS.indexOf(strokeWidthDp)) {
+                            0 -> 14.dp
+                            1 -> 18.dp
+                            else -> 21.dp
+                        }
                         Box(
                             modifier = Modifier
-                                .size(dotSize)
+                                .size(sizeIndicator)
                                 .clip(CircleShape)
-                                .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.65f))
+                                .background(Color(drawColor))
+                                .border(1.2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
                         )
                     }
-                }
 
-                DockDivider()
+                    DockDivider()
 
-                // Arrow Pointer Tool (তীর চিহ্ন)
-                DockToolButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = stringResource(R.string.teacher_arrow),
-                    isSelected = activeTool == TeacherDrawTool.ARROW,
-                    activeTint = Color(drawColor),
-                    onClick = { onSelectTool(TeacherDrawTool.ARROW) },
-                    testTag = "draw_tool_arrow"
-                )
+                    // Arrow Pointer Tool
+                    DockToolButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = stringResource(R.string.teacher_arrow),
+                        isSelected = activeTool == TeacherDrawTool.ARROW,
+                        activeTint = Color(drawColor),
+                        onClick = {
+                            onSelectTool(TeacherDrawTool.ARROW)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_arrow"
+                    )
 
-                // Straight Line Tool - snaps to horizontal / vertical / 45 degrees
-                DockToolButton(
-                    contentDescription = stringResource(R.string.teacher_line),
-                    isSelected = activeTool == TeacherDrawTool.LINE,
-                    activeTint = Color(drawColor),
-                    onClick = { onSelectTool(TeacherDrawTool.LINE) },
-                    testTag = "draw_tool_line",
-                    customIcon = {
-                        Canvas(modifier = Modifier.size(18.dp)) {
-                            drawLine(
-                                color = if (activeTool == TeacherDrawTool.LINE) Color(drawColor) else Color.White.copy(alpha = 0.8f),
-                                start = Offset(2.dp.toPx(), size.height - 2.dp.toPx()),
-                                end = Offset(size.width - 2.dp.toPx(), 2.dp.toPx()),
-                                strokeWidth = 2.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
+                    // Straight Line / Underline Tool
+                    DockToolButton(
+                        contentDescription = stringResource(R.string.teacher_underline),
+                        isSelected = activeTool == TeacherDrawTool.LINE,
+                        activeTint = Color(drawColor),
+                        onClick = {
+                            onSelectTool(TeacherDrawTool.LINE)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_line",
+                        customIcon = {
+                            Canvas(modifier = Modifier.size(17.dp)) {
+                                drawLine(
+                                    color = if (activeTool == TeacherDrawTool.LINE) Color(drawColor) else Color.White.copy(alpha = 0.85f),
+                                    start = Offset(2.dp.toPx(), size.height - 3.dp.toPx()),
+                                    end = Offset(size.width - 2.dp.toPx(), size.height - 3.dp.toPx()),
+                                    strokeWidth = 2.4.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = if (activeTool == TeacherDrawTool.LINE) Color(drawColor).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.45f),
+                                    start = Offset(3.dp.toPx(), 4.dp.toPx()),
+                                    end = Offset(size.width - 3.dp.toPx(), 4.dp.toPx()),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                            }
                         }
-                    }
-                )
+                    )
 
-                // Rectangle Pointer Tool (আয়তক্ষেত্র)
-                DockToolButton(
-                    contentDescription = stringResource(R.string.teacher_rectangle),
-                    isSelected = activeTool == TeacherDrawTool.RECTANGLE,
-                    activeTint = Color(drawColor),
-                    onClick = { onSelectTool(TeacherDrawTool.RECTANGLE) },
-                    testTag = "draw_tool_rectangle",
-                    customIcon = {
-                        Canvas(modifier = Modifier.size(18.dp)) {
-                            drawRoundRect(
-                                color = if (activeTool == TeacherDrawTool.RECTANGLE) Color(drawColor) else Color.White.copy(alpha = 0.8f),
-                                style = Stroke(width = 2.dp.toPx()),
-                                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                            )
+                    // Rectangle Pointer Tool
+                    DockToolButton(
+                        contentDescription = stringResource(R.string.teacher_rectangle),
+                        isSelected = activeTool == TeacherDrawTool.RECTANGLE,
+                        activeTint = Color(drawColor),
+                        onClick = {
+                            onSelectTool(TeacherDrawTool.RECTANGLE)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_rectangle",
+                        customIcon = {
+                            Canvas(modifier = Modifier.size(16.dp)) {
+                                drawRoundRect(
+                                    color = if (activeTool == TeacherDrawTool.RECTANGLE) Color(drawColor) else Color.White.copy(alpha = 0.85f),
+                                    style = Stroke(width = 2.dp.toPx()),
+                                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                )
+                            }
                         }
+                    )
+
+                    // Circle Pointer Tool
+                    DockToolButton(
+                        icon = Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = stringResource(R.string.teacher_circle),
+                        isSelected = activeTool == TeacherDrawTool.CIRCLE,
+                        activeTint = Color(drawColor),
+                        onClick = {
+                            onSelectTool(TeacherDrawTool.CIRCLE)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_circle"
+                    )
+
+                    // Text Tool
+                    DockToolButton(
+                        icon = Icons.Rounded.TextFields,
+                        contentDescription = stringResource(R.string.teacher_text),
+                        isSelected = activeTool == TeacherDrawTool.TEXT,
+                        activeTint = Color(drawColor),
+                        onClick = {
+                            showColorPalette = false
+                            onSelectTool(TeacherDrawTool.TEXT)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_text"
+                    )
+
+                    // Stroke Eraser
+                    DockToolButton(
+                        icon = Icons.Rounded.AutoFixNormal,
+                        contentDescription = stringResource(R.string.teacher_eraser),
+                        isSelected = activeTool == TeacherDrawTool.ERASER,
+                        activeTint = Color(0xFFFFCC80),
+                        onClick = {
+                            showColorPalette = false
+                            onSelectTool(TeacherDrawTool.ERASER)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_eraser"
+                    )
+
+                    // Laser Pointer
+                    DockToolButton(
+                        icon = Icons.Rounded.Adjust,
+                        contentDescription = stringResource(R.string.teacher_laser),
+                        isSelected = activeTool == TeacherDrawTool.LASER,
+                        activeTint = Color(0xFFFF5252),
+                        onClick = {
+                            showColorPalette = false
+                            onSelectTool(TeacherDrawTool.LASER)
+                            markInteracted()
+                        },
+                        testTag = "draw_tool_laser"
+                    )
+
+                    DockDivider()
+
+                    // Undo
+                    DockActionIcon(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = stringResource(R.string.teacher_undo),
+                        enabled = canUndo,
+                        onClick = {
+                            onUndo()
+                            markInteracted()
+                        },
+                        testTag = "draw_undo"
+                    )
+
+                    // Redo
+                    DockActionIcon(
+                        icon = Icons.AutoMirrored.Rounded.Redo,
+                        contentDescription = stringResource(R.string.teacher_redo),
+                        enabled = canRedo,
+                        onClick = {
+                            onRedo()
+                            markInteracted()
+                        },
+                        testTag = "draw_redo"
+                    )
+
+                    // Clear Page
+                    DockActionIcon(
+                        icon = Icons.Rounded.DeleteSweep,
+                        contentDescription = stringResource(R.string.teacher_clear_drawing),
+                        enabled = hasStrokes,
+                        tint = Color(0xFFFF8A80),
+                        onClick = {
+                            onClearPage()
+                            markInteracted()
+                        },
+                        testTag = "draw_clear"
+                    )
+
+                    // Save / Export to PDF
+                    DockActionIcon(
+                        icon = Icons.Rounded.SaveAlt,
+                        contentDescription = stringResource(R.string.save_to_pdf),
+                        enabled = hasAnyAnnotations,
+                        tint = Color(0xFF80CBC4),
+                        onClick = {
+                            onSaveToPdf()
+                            markInteracted()
+                        },
+                        testTag = "draw_save_pdf"
+                    )
+
+                    // Unlock Screen quick action when launched from Lock Mode
+                    if (isScreenLocked && onUnlockScreen != null) {
+                        DockActionIcon(
+                            icon = Icons.Rounded.LockOpen,
+                            contentDescription = stringResource(R.string.unlock_screen),
+                            enabled = true,
+                            tint = Color(0xFF80DEEA),
+                            onClick = {
+                                showColorPalette = false
+                                onUnlockScreen()
+                            },
+                            testTag = "draw_unlock_screen"
+                        )
                     }
-                )
 
-                // Circle Pointer Tool (বৃত্ত)
-                DockToolButton(
-                    icon = Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = stringResource(R.string.teacher_circle),
-                    isSelected = activeTool == TeacherDrawTool.CIRCLE,
-                    activeTint = Color(drawColor),
-                    onClick = { onSelectTool(TeacherDrawTool.CIRCLE) },
-                    testTag = "draw_tool_circle"
-                )
+                    Spacer(modifier = Modifier.width(2.dp))
 
-                // Text Tool
-                DockToolButton(
-                    icon = Icons.Rounded.TextFields,
-                    contentDescription = stringResource(R.string.teacher_text),
-                    isSelected = activeTool == TeacherDrawTool.TEXT,
-                    activeTint = Color(drawColor),
-                    onClick = { onSelectTool(TeacherDrawTool.TEXT) },
-                    testTag = "draw_tool_text"
-                )
-
-                // Stroke Eraser
-                DockToolButton(
-                    icon = Icons.Rounded.AutoFixNormal,
-                    contentDescription = stringResource(R.string.teacher_eraser),
-                    isSelected = activeTool == TeacherDrawTool.ERASER,
-                    activeTint = Color(0xFFFFCC80),
-                    onClick = { onSelectTool(TeacherDrawTool.ERASER) },
-                    testTag = "draw_tool_eraser"
-                )
-
-                // Laser Pointer (optional 4th pointer tool)
-                DockToolButton(
-                    icon = Icons.Rounded.Adjust,
-                    contentDescription = stringResource(R.string.teacher_laser),
-                    isSelected = activeTool == TeacherDrawTool.LASER,
-                    activeTint = Color(0xFFFF5252),
-                    onClick = { onSelectTool(TeacherDrawTool.LASER) },
-                    testTag = "draw_tool_laser"
-                )
-
-                DockDivider()
-
-                // Undo
-                DockActionIcon(
-                    icon = Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = stringResource(R.string.teacher_undo),
-                    enabled = canUndo,
-                    onClick = onUndo,
-                    testTag = "draw_undo"
-                )
-
-                // Redo
-                DockActionIcon(
-                    icon = Icons.AutoMirrored.Rounded.Redo,
-                    contentDescription = stringResource(R.string.teacher_redo),
-                    enabled = canRedo,
-                    onClick = onRedo,
-                    testTag = "draw_redo"
-                )
-
-                // Clear Page
-                DockActionIcon(
-                    icon = Icons.Rounded.DeleteSweep,
-                    contentDescription = stringResource(R.string.teacher_clear_drawing),
-                    enabled = hasStrokes,
-                    tint = Color(0xFFFF8A80),
-                    onClick = onClearPage,
-                    testTag = "draw_clear"
-                )
-
-                // Save / Export to PDF
-                DockActionIcon(
-                    icon = Icons.Rounded.SaveAlt,
-                    contentDescription = stringResource(R.string.save_to_pdf),
-                    enabled = hasAnyAnnotations,
-                    tint = Color(0xFF80CBC4),
-                    onClick = onSaveToPdf,
-                    testTag = "draw_save_pdf"
-                )
-
-                Spacer(modifier = Modifier.width(2.dp))
-
-                // Done
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF4DB6AC),
-                    modifier = Modifier
-                        .heightIn(min = 40.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onDone)
-                        .testTag("draw_done")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    // Compact Done Pill
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xE04DB6AC),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 32.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onDone)
+                            .testTag("draw_done")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = Color(0xFF0A1F1C),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.teacher_done),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color(0xFF0A1F1C)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = Color(0xFF0A1F1C),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.teacher_done),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF0A1F1C)
+                            )
+                        }
                     }
                 }
             }
@@ -1380,11 +1547,12 @@ private fun DockToolButton(
 ) {
     Box(
         modifier = Modifier
-            .size(42.dp)
+            .minimumInteractiveComponentSize()
+            .size(36.dp)
             .clip(CircleShape)
-            .background(if (isSelected) activeTint.copy(alpha = 0.22f) else Color.Transparent)
+            .background(if (isSelected) activeTint.copy(alpha = 0.24f) else Color.Transparent)
             .border(
-                width = if (isSelected) 1.5.dp else 0.dp,
+                width = if (isSelected) 1.4.dp else 0.dp,
                 color = if (isSelected) activeTint else Color.Transparent,
                 shape = CircleShape
             )
@@ -1398,8 +1566,8 @@ private fun DockToolButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (isSelected) activeTint else Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.size(20.dp)
+                tint = if (isSelected) activeTint else Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -1416,7 +1584,8 @@ private fun DockActionIcon(
 ) {
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .minimumInteractiveComponentSize()
+            .size(34.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
             .testTag(testTag),
@@ -1425,8 +1594,8 @@ private fun DockActionIcon(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (enabled) tint else Color.White.copy(alpha = 0.25f),
-            modifier = Modifier.size(20.dp)
+            tint = if (enabled) tint else Color.White.copy(alpha = 0.28f),
+            modifier = Modifier.size(18.dp)
         )
     }
 }
@@ -1436,7 +1605,7 @@ private fun DockDivider() {
     Box(
         modifier = Modifier
             .width(1.dp)
-            .height(22.dp)
-            .background(Color.White.copy(alpha = 0.18f))
+            .height(18.dp)
+            .background(Color.White.copy(alpha = 0.22f))
     )
 }

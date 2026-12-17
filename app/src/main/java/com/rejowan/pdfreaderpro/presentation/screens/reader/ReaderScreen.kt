@@ -78,6 +78,7 @@ import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.presentation.components.pdf.PdfViewer
 import com.rejowan.pdfreaderpro.presentation.components.pdf.print.DefaultPdfPrintAdapter
+import com.rejowan.pdfreaderpro.util.findActivity
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.BakeHighlightsDialog
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.HighlightNavBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.HighlightsSheet
@@ -118,9 +119,9 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AutoScrol
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TopBarMenuPanel
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RemoveFavoriteSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SelectionActionBar
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.GamingHudPageButtons
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.ImeSafeNoteDialog
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RedPinHighlightNotePopup
-import com.rejowan.pdfreaderpro.presentation.screens.reader.components.HighlightNoteSidePanel
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SignatureSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StealthCornerLockButton
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNoteEditorDialog
@@ -250,7 +251,7 @@ fun ReaderScreen(
         }
     }
 
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
 
     // Background color for PdfViewer — follows the app theme (true black in Black theme)
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -286,8 +287,14 @@ fun ReaderScreen(
         }
     }
 
-    // Keep the TV presentation clean: compact controls disappear after a short pause,
-    // unless the teacher is actively drawing, placing a note, or editing highlights.
+    // Track active drawing ink & HUD interaction to avoid obstructing the page or auto-hiding prematurely
+    var isActivelyDrawingInk by remember { mutableStateOf(false) }
+    var classControlInteractionKey by remember { mutableIntStateOf(0) }
+
+    var hasSettledInitialClassHud by remember(state.isClassMode) { mutableStateOf(false) }
+
+    // Keep the TV presentation clean: compact HUD + Gaming HUD controls disappear after a short pause,
+    // unless the teacher is actively drawing, placing a note, editing highlights, or tapping HUD buttons.
     LaunchedEffect(
         state.isClassMode,
         state.isClassControlsVisible,
@@ -298,7 +305,8 @@ fun ReaderScreen(
         state.pendingSelection,
         noteEditingHighlight,
         editingStickyNote,
-        pendingStickyCoords
+        pendingStickyCoords,
+        classControlInteractionKey
     ) {
         if (state.isClassMode &&
             state.isClassControlsVisible &&
@@ -311,9 +319,11 @@ fun ReaderScreen(
             editingStickyNote == null &&
             pendingStickyCoords == null
         ) {
-            kotlinx.coroutines.delay(4500)
-            if (state.isClassMode && state.isClassControlsVisible) {
-                viewModel.onAction(ReaderAction.ToggleToolbar)
+            val timeoutMs = if (!hasSettledInitialClassHud) 6000L else 4000L
+            kotlinx.coroutines.delay(timeoutMs)
+            hasSettledInitialClassHud = true
+            if (state.isClassMode && state.isClassControlsVisible && !state.isDrawingMode) {
+                viewModel.onAction(ReaderAction.HideClassControls)
             }
         }
     }
@@ -405,9 +415,9 @@ fun ReaderScreen(
     DisposableEffect(state.screenOrientation) {
         activity?.let {
             it.requestedOrientation = when (state.screenOrientation) {
-                ScreenOrientation.AUTO -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
-                ScreenOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                ScreenOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                ScreenOrientation.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                ScreenOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+                ScreenOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
             }
         }
 
@@ -435,15 +445,19 @@ fun ReaderScreen(
         }
     }
 
-    // Handle orientation changes - auto fit width when orientation changes
+    // Handle orientation changes - fit page in Class Mode, fit width in standard reading
     val configuration = LocalConfiguration.current
     var lastOrientation by remember { mutableIntStateOf(configuration.orientation) }
 
     LaunchedEffect(configuration.orientation) {
         if (lastOrientation != configuration.orientation) {
             lastOrientation = configuration.orientation
-            // Auto fit width when orientation changes
-            viewModel.onAction(ReaderAction.ZoomFitWidth)
+            if (state.isClassMode) {
+                classControlInteractionKey++
+                viewModel.onAction(ReaderAction.ZoomFitPage)
+            } else {
+                viewModel.onAction(ReaderAction.ZoomFitWidth)
+            }
         }
     }
 
@@ -618,6 +632,7 @@ fun ReaderScreen(
                 strokeWidthDp = state.drawStrokeWidthDp,
                 pointerShapes = state.pointerShapes,
                 onUpdatePointerShapes = { viewModel.onAction(ReaderAction.SetPointerShapes(it)) },
+                onDrawingActiveChanged = { isActivelyDrawingInk = it },
                 onScreenStrokeComplete = { points, color, width ->
                     viewModel.onAction(ReaderAction.CommitInkStrokeFromScreen(points, color, width))
                 },
@@ -723,6 +738,7 @@ fun ReaderScreen(
                     currentPage = state.currentPage,
                     totalPages = state.totalPages,
                     onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
+                    onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) },
                     onBackClick = { navController.popBackStack() },
                     onSearchClick = { viewModel.onAction(ReaderAction.ToggleSearch) },
                     onMenuClick = { viewModel.onAction(ReaderAction.ShowTopBarMenu) },
@@ -910,13 +926,25 @@ fun ReaderScreen(
 
                 // Minimal controls for teaching on a mirrored TV. The PDF remains
                 // unobstructed until the teacher taps the page, and stays hidden when locked.
-                TeacherClassControlBar(
-                    isVisible = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode &&
-                        !state.isHighlightPickerVisible && state.pendingSelection == null && state.capturedSelection == null,
+                val hasAnyAnnotations = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty()
+                val showClassHud = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode &&
+                    !state.isHighlightPickerVisible && state.pendingSelection == null && state.capturedSelection == null
+
+                GamingHudPageButtons(
+                    isVisible = showClassHud,
                     currentPage = state.currentPage,
                     totalPages = state.totalPages,
                     onPreviousPage = { viewModel.onAction(ReaderAction.PreviousPage) },
                     onNextPage = { viewModel.onAction(ReaderAction.NextPage) },
+                    onUserInteraction = { classControlInteractionKey++ }
+                )
+
+                TeacherClassControlBar(
+                    isVisible = showClassHud,
+                    currentPage = state.currentPage,
+                    totalPages = state.totalPages,
+                    hasAnyAnnotations = hasAnyAnnotations,
+                    onSaveToPdf = { viewModel.onAction(ReaderAction.ShowBakeHighlightsDialog) },
                     onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
                     onOpenDraw = { viewModel.onAction(ReaderAction.ToggleDrawingMode) },
                     onPlaceStickyNote = { viewModel.onAction(ReaderAction.ToggleStickyNotePlacement) },
@@ -924,6 +952,7 @@ fun ReaderScreen(
                     onOpenAiStudy = openAiStudy,
                     onFitPage = { viewModel.onAction(ReaderAction.ZoomFitPage) },
                     onExitClassMode = { viewModel.onAction(ReaderAction.ToggleClassMode) },
+                    onUserInteraction = { classControlInteractionKey++ },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
 
@@ -931,9 +960,10 @@ fun ReaderScreen(
                 val currentInkCount = state.inkDrawings.count { it.pageNumber == state.currentPage }
                 val canUndoDraw = state.inkUndoStack[state.currentPage].orEmpty().isNotEmpty()
                 val canRedoDraw = state.inkRedoStack[state.currentPage].orEmpty().isNotEmpty()
-                val hasAnyAnnotations = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty()
                 TeacherDrawingDock(
                     isVisible = state.isDrawingMode,
+                    isActivelyDrawing = isActivelyDrawingInk,
+                    isScreenLocked = state.isScreenLocked,
                     activeTool = state.activeDrawTool,
                     drawColor = state.drawColor,
                     strokeWidthDp = state.drawStrokeWidthDp,
@@ -949,6 +979,11 @@ fun ReaderScreen(
                     onClearPage = { viewModel.onAction(ReaderAction.ClearPageDrawings(state.currentPage)) },
                     onSaveToPdf = { viewModel.onAction(ReaderAction.ShowBakeHighlightsDialog) },
                     onDone = { viewModel.onAction(ReaderAction.ToggleDrawingMode) },
+                    onBackToHud = {
+                        classControlInteractionKey++
+                        viewModel.onAction(ReaderAction.ToggleDrawingMode)
+                    },
+                    onUnlockScreen = { viewModel.onAction(ReaderAction.UnlockScreen) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
 
@@ -964,6 +999,8 @@ fun ReaderScreen(
                     onRevealUnlockHint = { viewModel.onAction(ReaderAction.RevealUnlockHint) },
                     onHideUnlockHint = { viewModel.onAction(ReaderAction.HideUnlockHint) },
                     onQuickDrawClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.PEN)) },
+                    onQuickArrowClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.ARROW)) },
+                    onQuickUnderlineClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.LINE)) },
                     onQuickLaserClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.LASER)) },
                     onUnlockClick = { viewModel.onAction(ReaderAction.UnlockScreen) },
                     modifier = Modifier.align(Alignment.TopEnd)
@@ -971,32 +1008,7 @@ fun ReaderScreen(
 
                 // Realistic Red-Pin White Paper Note Popup with typewriter reveal
                 activeRedPinHighlight?.let { highlight ->
-                    if (state.isClassMode) {
-                        // Teacher Class Mode: the saved note opens in a premium panel on the side.
-                        HighlightNoteSidePanel(
-                            highlight = highlight,
-                            onSpeakNote = { text ->
-                                ttsManager.speakText(
-                                    rawText = text,
-                                    label = context.getString(R.string.note_pin_title)
-                                )
-                            },
-                            onEditNote = { hl ->
-                                activeRedPinHighlight = null
-                                noteEditingHighlight = hl
-                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
-                            },
-                            onDeleteNote = { hl ->
-                                viewModel.onAction(ReaderAction.SetHighlightNote(hl.id, null))
-                                activeRedPinHighlight = null
-                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
-                            },
-                            onDismiss = {
-                                activeRedPinHighlight = null
-                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
-                            }
-                        )
-                    } else RedPinHighlightNotePopup(
+                    RedPinHighlightNotePopup(
                         highlight = highlight,
                         anchor = state.editingAnchor,
                         viewerWidthDp = viewerWidthDp,
@@ -1416,7 +1428,8 @@ fun ReaderScreen(
             onDocumentInfoClick = {
                 viewModel.onAction(ReaderAction.ShowInfoDialog)
             },
-            onDismiss = { viewModel.onAction(ReaderAction.HideMoreOptionsSheet) }
+            onDismiss = { viewModel.onAction(ReaderAction.HideMoreOptionsSheet) },
+            onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) }
         )
     }
 

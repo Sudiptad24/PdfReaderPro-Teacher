@@ -43,22 +43,27 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.HorizontalRule
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,6 +73,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -118,6 +124,8 @@ fun StealthCornerLockButton(
     onQuickLaserClick: () -> Unit,
     onUnlockClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onQuickArrowClick: (() -> Unit)? = null,
+    onQuickUnderlineClick: (() -> Unit)? = null,
     currentPage: Int = 0,
     totalPages: Int = 0,
     onPageJumpClick: (() -> Unit)? = null
@@ -132,88 +140,82 @@ fun StealthCornerLockButton(
     Box(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(top = 8.dp, end = 12.dp)
+            .padding(top = 6.dp, end = 10.dp)
     ) {
         if (isScreenLocked) {
             if (isUnlockHintVisible) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xEB1B1F2B),
-                    tonalElevation = 8.dp,
-                    shadowElevation = 10.dp
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0x7A101521),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.22f)),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 40.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable(onClick = onQuickDrawClick)
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .testTag("stealth_quick_draw_pill"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Brush,
-                                contentDescription = stringResource(R.string.teacher_draw),
-                                tint = Color(0xFFFF8A80),
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.teacher_draw),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White
+                        StealthQuickToolChip(
+                            icon = Icons.Rounded.Brush,
+                            contentDescription = stringResource(R.string.teacher_draw),
+                            tint = Color(0xFFFF8A80),
+                            onClick = onQuickDrawClick,
+                            testTag = "stealth_quick_draw_pill"
+                        )
+
+                        if (onQuickArrowClick != null) {
+                            StealthQuickToolChip(
+                                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = stringResource(R.string.teacher_arrow),
+                                tint = Color(0xFFFFD54F),
+                                onClick = onQuickArrowClick,
+                                testTag = "stealth_quick_arrow_pill"
                             )
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 40.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable(onClick = onQuickLaserClick)
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .testTag("stealth_quick_laser_pill"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Adjust,
-                                contentDescription = stringResource(R.string.teacher_laser),
-                                tint = Color(0xFFFF5252),
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.teacher_laser),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White
+                        if (onQuickUnderlineClick != null) {
+                            StealthQuickToolChip(
+                                icon = Icons.Rounded.HorizontalRule,
+                                contentDescription = stringResource(R.string.teacher_underline),
+                                tint = Color(0xFF81C784),
+                                onClick = onQuickUnderlineClick,
+                                testTag = "stealth_quick_underline_pill"
                             )
                         }
+
+                        StealthQuickToolChip(
+                            icon = Icons.Rounded.Adjust,
+                            contentDescription = stringResource(R.string.teacher_laser),
+                            tint = Color(0xFFFF5252),
+                            onClick = onQuickLaserClick,
+                            testTag = "stealth_quick_laser_pill"
+                        )
 
                         BarDivider()
 
                         Row(
                             modifier = Modifier
-                                .heightIn(min = 40.dp)
-                                .clip(RoundedCornerShape(20.dp))
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 36.dp)
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable(onClick = onUnlockClick)
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                                 .testTag("stealth_unlock_pill"),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.LockOpen,
                                 contentDescription = stringResource(R.string.unlock_screen),
                                 tint = Color(0xFF80DEEA),
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = stringResource(R.string.unlock_screen),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = Color(0xFF80DEEA)
                             )
                         }
@@ -221,7 +223,7 @@ fun StealthCornerLockButton(
                 }
             } else {
                 // Stealth 56dp invisible corner tap zone: zero visible pixels on TV,
-                // one tap reveals quick Draw / Laser / Unlock actions right here.
+                // one tap reveals quick Draw / Arrow / Underline / Laser / Unlock actions right here.
                 Box(
                     modifier = Modifier
                         .size(56.dp)
@@ -243,30 +245,32 @@ fun StealthCornerLockButton(
         } else if (isUnlockedButtonVisible) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (onPageJumpClick != null && totalPages > 0) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xD9222633),
-                        tonalElevation = 6.dp,
-                        shadowElevation = 6.dp,
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0x75101521),
+                        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.2f)),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 38.dp)
+                            .clip(RoundedCornerShape(18.dp))
                             .clickable(onClick = onPageJumpClick)
                             .testTag("stealth_page_jump_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.SwapVert,
                                 contentDescription = stringResource(R.string.jump_to_page),
                                 tint = Color(0xFF80DEEA),
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "${currentPage + 1} / $totalPages",
@@ -279,9 +283,10 @@ fun StealthCornerLockButton(
 
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xD9222633),
-                    tonalElevation = 6.dp,
-                    shadowElevation = 6.dp,
+                    color = Color(0x75101521),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.2f)),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
@@ -293,7 +298,7 @@ fun StealthCornerLockButton(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = stringResource(R.string.lock_screen),
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -302,40 +307,388 @@ fun StealthCornerLockButton(
     }
 }
 
+@Composable
+private fun StealthQuickToolChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
 /**
- * Teacher Class Mode bottom bar. The design lives in [PremiumClassToolbar].
+ * Ultra-slim transparent-glass Teacher Class Mode center pill bar.
+ * Prev/Next navigation buttons are positioned on left/right corners via [GamingHudPageButtons].
  */
 @Composable
 fun TeacherClassControlBar(
     isVisible: Boolean,
     currentPage: Int,
     totalPages: Int,
-    onPreviousPage: () -> Unit,
-    onNextPage: () -> Unit,
     onOpenDraw: () -> Unit,
     onPlaceStickyNote: () -> Unit,
     onOpenNotesList: () -> Unit,
     onFitPage: () -> Unit,
     onExitClassMode: () -> Unit,
     modifier: Modifier = Modifier,
+    hasAnyAnnotations: Boolean = true,
+    onSaveToPdf: (() -> Unit)? = null,
     onPageJumpClick: (() -> Unit)? = null,
-    onOpenAiStudy: (() -> Unit)? = null
+    onOpenAiStudy: (() -> Unit)? = null,
+    onUserInteraction: () -> Unit = {}
 ) {
-    PremiumClassToolbar(
-        isVisible = isVisible,
-        currentPage = currentPage,
-        totalPages = totalPages,
-        onPreviousPage = onPreviousPage,
-        onNextPage = onNextPage,
-        onOpenDraw = onOpenDraw,
-        onPlaceStickyNote = onPlaceStickyNote,
-        onOpenNotesList = onOpenNotesList,
-        onFitPage = onFitPage,
-        onExitClassMode = onExitClassMode,
-        modifier = modifier,
-        onPageJumpClick = onPageJumpClick,
-        onOpenAiStudy = onOpenAiStudy
-    )
+    var isCollapsed by remember { mutableStateOf(false) }
+
+    AnimatedVisibility(
+        visible = isVisible,
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 64.dp, vertical = 8.dp),
+        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0x73121724),
+            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.2f)),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            if (isCollapsed) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.White.copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .then(
+                                if (onPageJumpClick != null) {
+                                    Modifier.clickable {
+                                        onUserInteraction()
+                                        onPageJumpClick()
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "${currentPage + 1}/$totalPages",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+
+                    BarDivider()
+
+                    HudIconButton(
+                        icon = Icons.Rounded.Brush,
+                        contentDescription = stringResource(R.string.teacher_draw),
+                        tint = Color(0xFFFF8A80),
+                        onClick = {
+                            onUserInteraction()
+                            onOpenDraw()
+                        },
+                        testTag = "class_draw_mini"
+                    )
+
+                    HudIconButton(
+                        icon = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = stringResource(R.string.dock_expand),
+                        tint = Color(0xFF80DEEA),
+                        onClick = {
+                            isCollapsed = false
+                            onUserInteraction()
+                        },
+                        testTag = "class_expand_button"
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // Compact page indicator / jump pill
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.White.copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .then(
+                                if (onPageJumpClick != null) {
+                                    Modifier.clickable {
+                                        onUserInteraction()
+                                        onPageJumpClick()
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .testTag("class_page_jump_pill")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapVert,
+                                contentDescription = stringResource(R.string.jump_to_page),
+                                tint = Color(0xFF80DEEA),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "${currentPage + 1}/$totalPages",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+
+                    BarDivider()
+
+                    // Drawing Mode
+                    HudIconButton(
+                        icon = Icons.Rounded.Brush,
+                        contentDescription = stringResource(R.string.teacher_draw),
+                        tint = Color(0xFFFF8A80),
+                        onClick = {
+                            onUserInteraction()
+                            onOpenDraw()
+                        },
+                        testTag = "class_draw_button"
+                    )
+
+                    // Place Sticky Note
+                    HudIconButton(
+                        icon = Icons.Rounded.NoteAdd,
+                        contentDescription = stringResource(R.string.add_sticky_note),
+                        tint = Color(0xFFFFD54F),
+                        onClick = {
+                            onUserInteraction()
+                            onPlaceStickyNote()
+                        },
+                        testTag = "class_sticky_note_button"
+                    )
+
+                    // Highlights & Notes Panel
+                    HudIconButton(
+                        icon = Icons.Rounded.FormatListBulleted,
+                        contentDescription = stringResource(R.string.teacher_notes),
+                        tint = Color(0xFFB39DDB),
+                        onClick = {
+                            onUserInteraction()
+                            onOpenNotesList()
+                        },
+                        testTag = "class_notes_list_button"
+                    )
+
+                    // Study Assistant (icon only — no "AI" text in TV mirror)
+                    if (onOpenAiStudy != null) {
+                        HudIconButton(
+                            icon = Icons.Rounded.AutoAwesome,
+                            contentDescription = stringResource(R.string.ai_study_assistant),
+                            tint = Color(0xFFCE93D8),
+                            onClick = {
+                                onUserInteraction()
+                                onOpenAiStudy()
+                            },
+                            testTag = "class_ai_study_button"
+                        )
+                    }
+
+                    // Direct Save / Bake Annotations to PDF
+                    if (onSaveToPdf != null) {
+                        HudIconButton(
+                            icon = Icons.Rounded.SaveAlt,
+                            contentDescription = stringResource(R.string.save_to_pdf),
+                            tint = if (hasAnyAnnotations) Color(0xFF80CBC4) else Color.White.copy(alpha = 0.4f),
+                            onClick = {
+                                onUserInteraction()
+                                onSaveToPdf()
+                            },
+                            testTag = "class_save_pdf_button"
+                        )
+                    }
+
+                    BarDivider()
+
+                    // Fit Page
+                    HudIconButton(
+                        icon = Icons.Rounded.FitScreen,
+                        contentDescription = stringResource(R.string.teacher_fit),
+                        tint = Color(0xFF80DEEA),
+                        onClick = {
+                            onUserInteraction()
+                            onFitPage()
+                        },
+                        testTag = "class_fit_button"
+                    )
+
+                    // Exit Class Mode
+                    HudIconButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.teacher_exit),
+                        tint = Color(0xFFFFAB91),
+                        onClick = onExitClassMode,
+                        testTag = "class_exit_button"
+                    )
+
+                    // Collapse HUD pill
+                    HudIconButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.dock_minimize),
+                        tint = Color.White.copy(alpha = 0.72f),
+                        onClick = {
+                            isCollapsed = true
+                            onUserInteraction()
+                        },
+                        testTag = "class_collapse_button"
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Gaming HUD style thumb buttons at bottom-left (< Previous) and bottom-right (> Next)
+ * for effortless landscape page navigation during live presentations.
+ */
+@Composable
+fun GamingHudPageButtons(
+    isVisible: Boolean,
+    currentPage: Int,
+    totalPages: Int,
+    onPreviousPage: () -> Unit,
+    onNextPage: () -> Unit,
+    modifier: Modifier = Modifier,
+    onUserInteraction: () -> Unit = {}
+) {
+    AnimatedVisibility(
+        visible = isVisible && totalPages > 1,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            val canGoPrev = currentPage > 0
+            Surface(
+                shape = CircleShape,
+                color = Color(0x6E121724),
+                border = BorderStroke(
+                    width = 0.85.dp,
+                    color = Color.White.copy(alpha = if (canGoPrev) 0.28f else 0.1f)
+                ),
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = canGoPrev) {
+                        onUserInteraction()
+                        onPreviousPage()
+                    }
+                    .testTag("gaming_hud_prev_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronLeft,
+                        contentDescription = stringResource(R.string.previous_page),
+                        tint = Color.White.copy(alpha = if (canGoPrev) 0.92f else 0.3f),
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+
+            val canGoNext = currentPage < totalPages - 1
+            Surface(
+                shape = CircleShape,
+                color = Color(0x6E121724),
+                border = BorderStroke(
+                    width = 0.85.dp,
+                    color = Color.White.copy(alpha = if (canGoNext) 0.28f else 0.1f)
+                ),
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = canGoNext) {
+                        onUserInteraction()
+                        onNextPage()
+                    }
+                    .testTag("gaming_hud_next_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = stringResource(R.string.next_page),
+                        tint = Color.White.copy(alpha = if (canGoNext) 0.92f else 0.3f),
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HudIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(34.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(18.dp)
+        )
+    }
 }
 
 @Composable
@@ -343,8 +696,8 @@ private fun BarDivider() {
     Box(
         modifier = Modifier
             .width(1.dp)
-            .height(22.dp)
-            .background(Color.White.copy(alpha = 0.18f))
+            .height(18.dp)
+            .background(Color.White.copy(alpha = 0.2f))
     )
 }
 
