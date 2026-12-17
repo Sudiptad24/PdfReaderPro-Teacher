@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="study_note_edit">Edit</string>
-    <string name="study_note_edit_title">Edit note and PDF</string>
+
     <string name="study_note_field_title">Title (PDF heading)</string>
     <string name="study_note_field_text">PDF text</string>
     <string name="study_note_field_text_hint">Supports **bold**, *italic*, # headings, - lists and tables</string>

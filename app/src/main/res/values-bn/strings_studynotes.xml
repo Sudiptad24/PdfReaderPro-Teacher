@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="study_note_edit">এডিট</string>
-    <string name="study_note_edit_title">নোট ও PDF এডিট করুন</string>
+
     <string name="study_note_field_title">শিরোনাম (PDF হেডিং)</string>
     <string name="study_note_field_text">PDF-এর লেখা</string>
     <string name="study_note_field_text_hint">**বোল্ড**, *ইটালিক*, # হেডিং, - তালিকা ও টেবিল চলবে</string>
