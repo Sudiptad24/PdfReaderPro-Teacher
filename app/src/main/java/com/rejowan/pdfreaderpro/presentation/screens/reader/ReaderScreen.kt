@@ -126,6 +126,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.Signature
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StealthCornerLockButton
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNoteEditorDialog
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotesPageOverlay
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.PageEdgeTurnControls
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherClassControlBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherDrawingDock
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherDrawingOverlay
@@ -912,9 +913,10 @@ fun ReaderScreen(
 
                 // Minimal controls for teaching on a mirrored TV. The PDF remains
                 // unobstructed until the teacher taps the page, and stays hidden when locked.
+                val classBarVisible = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode &&
+                    !state.isHighlightPickerVisible && state.pendingSelection == null && state.capturedSelection == null
                 TeacherClassControlBar(
-                    isVisible = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode &&
-                        !state.isHighlightPickerVisible && state.pendingSelection == null && state.capturedSelection == null,
+                    isVisible = classBarVisible,
                     currentPage = state.currentPage,
                     totalPages = state.totalPages,
                     onPreviousPage = { viewModel.onAction(ReaderAction.PreviousPage) },
@@ -927,6 +929,14 @@ fun ReaderScreen(
                     onFitPage = { viewModel.onAction(ReaderAction.ZoomFitPage) },
                     onExitClassMode = { viewModel.onAction(ReaderAction.ToggleClassMode) },
                     modifier = Modifier.align(Alignment.BottomCenter)
+                )
+
+                // Gaming-style left/right page turn pads on the screen edges, so pages/slides
+                // can be changed easily by either thumb even over a white PDF background.
+                PageEdgeTurnControls(
+                    isVisible = classBarVisible && state.totalPages > 1,
+                    onPreviousPage = { viewModel.onAction(ReaderAction.PreviousPage) },
+                    onNextPage = { viewModel.onAction(ReaderAction.NextPage) }
                 )
 
                 // Teacher mirror-friendly drawing dock (available both in Class Mode and quick-launched from Lock Mode)

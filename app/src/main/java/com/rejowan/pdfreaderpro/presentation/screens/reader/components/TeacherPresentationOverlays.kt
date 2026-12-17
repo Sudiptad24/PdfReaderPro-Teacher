@@ -43,6 +43,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -634,6 +636,86 @@ fun StickyNotePaperViewerDialog(
     onDismiss: () -> Unit
 ) {
     ModernStickyNotePaperDialog(note = note, onEdit = onEdit, onDismiss = onDismiss)
+}
+
+/**
+ * Gaming-style page turn controls for Teacher Class Mode.
+ *
+ * Two large, high-contrast round buttons sit at the bottom-left and bottom-right of the
+ * screen (like left/right drive controls in a racing game). They stay visible over white
+ * PDF pages because of their dark glass background, and make moving between pages/slides
+ * easy with either thumb.
+ */
+@Composable
+fun PageEdgeTurnControls(
+    isVisible: Boolean,
+    onPreviousPage: () -> Unit,
+    onNextPage: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier.fillMaxSize()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 14.dp, vertical = 18.dp)
+        ) {
+            EdgeTurnButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                description = stringResource(R.string.teacher_prev),
+                onClick = onPreviousPage,
+                testTag = "class_edge_prev",
+                modifier = Modifier.align(Alignment.BottomStart)
+            )
+            EdgeTurnButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                description = stringResource(R.string.teacher_next),
+                onClick = onNextPage,
+                testTag = "class_edge_next",
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
+    }
+}
+
+@Composable
+private fun EdgeTurnButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = CircleShape,
+        color = Color(0xE61F2430),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)),
+        tonalElevation = 6.dp,
+        shadowElevation = 12.dp,
+        modifier = modifier
+    ) {
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = description }
+                .testTag(testTag),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+    }
 }
 
 /**

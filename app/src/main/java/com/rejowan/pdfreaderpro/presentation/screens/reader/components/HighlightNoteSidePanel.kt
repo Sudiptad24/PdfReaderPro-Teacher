@@ -224,14 +224,9 @@ fun HighlightNoteSidePanel(
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(R.string.note_panel_title),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                )
-                                Text(
                                     text = stringResource(R.string.page_current, highlight.pageNumber + 1),
-                                    color = Color.White.copy(alpha = 0.55f),
-                                    style = MaterialTheme.typography.labelSmall
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    style = MaterialTheme.typography.labelMedium
                                 )
                             }
                             if (onSpeakNote != null) {

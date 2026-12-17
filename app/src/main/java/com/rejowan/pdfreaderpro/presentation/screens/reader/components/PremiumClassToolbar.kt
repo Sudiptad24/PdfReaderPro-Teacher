@@ -281,7 +281,8 @@ private fun BarIconButton(
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(if (pressed) tint.copy(alpha = 0.20f) else Color.Transparent)
+            // Dark glass backing keeps every icon readable on white PDF pages too
+            .background(Color(0xFF1F2430).copy(alpha = if (pressed) 0.72f else 0.58f))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { contentDescription = description }
             .testTag(testTag),
