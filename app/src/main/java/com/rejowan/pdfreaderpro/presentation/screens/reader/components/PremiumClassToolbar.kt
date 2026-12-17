@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,9 +32,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.FitScreen
@@ -47,7 +45,6 @@ import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,11 +64,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 
-private val BarSurface = Color(0xF0101524)
 private val ChipDraw = Color(0xFFFF8A80)
 private val ChipSticky = Color(0xFFFFD54F)
 private val ChipNotes = Color(0xFFB39DDB)
@@ -78,11 +76,15 @@ private val ChipAi = Color(0xFFCE93D8)
 private val ChipFit = Color(0xFF80DEEA)
 private val ExitTint = Color(0xFFFF8A80)
 private val NavAccent = Color(0xFF80DEEA)
+private val IconIdle = Color(0xFFFFFFFF)
+
+private val BarIconSize = 40.dp
 
 /**
- * Teacher Class Mode control bar: a floating glass dock built for projector / mirrored use.
- * Big touch targets, icon-over-label tools with a press-scale response, a reading-progress
- * page pill, and a one-tap collapse into a slim mini dock.
+ * Teacher Class Mode control bar: a slim, fully transparent floating dock.
+ * Icon-only tools keep the height small so the PDF stays in view on phone and TV.
+ * The "draw, sticky note, notes, AI, fit, exit" tools all retain their semantic labels
+ * for screen readers and tests.
  */
 @Composable
 fun PremiumClassToolbar(
@@ -106,33 +108,24 @@ fun PremiumClassToolbar(
         visible = isVisible,
         modifier = modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         enter = slideInVertically(
-            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
         ) { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut()
     ) {
-        Surface(
-            shape = RoundedCornerShape(30.dp),
-            color = BarSurface,
-            border = BorderStroke(
-                1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f)))
-            ),
-            shadowElevation = 22.dp,
-            modifier = Modifier.animateContentSize()
-        ) {
+        // Transparent container: no panel, no border, no shadow.
+        Box(modifier = Modifier.animateContentSize()) {
             if (isCollapsed) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    RoundIconButton(
-                        icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    BarIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
                         description = stringResource(R.string.teacher_prev),
-                        tint = Color.White,
-                        size = 40.dp,
+                        tint = IconIdle,
                         onClick = onPreviousPage,
                         testTag = "class_prev_mini"
                     )
@@ -142,28 +135,24 @@ fun PremiumClassToolbar(
                         onClick = onPageJumpClick,
                         compact = true
                     )
-                    RoundIconButton(
-                        icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    BarIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
                         description = stringResource(R.string.teacher_next),
-                        tint = Color.White,
-                        size = 40.dp,
+                        tint = IconIdle,
                         onClick = onNextPage,
                         testTag = "class_next_mini"
                     )
-                    BarSeparator()
-                    RoundIconButton(
+                    BarIconButton(
                         icon = Icons.Rounded.Brush,
                         description = stringResource(R.string.teacher_draw),
                         tint = ChipDraw,
-                        size = 40.dp,
                         onClick = onOpenDraw,
                         testTag = "class_draw_mini"
                     )
-                    RoundIconButton(
+                    BarIconButton(
                         icon = Icons.Rounded.KeyboardArrowUp,
                         description = stringResource(R.string.toolbar_expand),
                         tint = NavAccent,
-                        size = 40.dp,
                         onClick = { isCollapsed = false },
                         testTag = "class_expand_button"
                     )
@@ -172,93 +161,81 @@ fun PremiumClassToolbar(
                 Row(
                     modifier = Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 2.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Navigation capsule
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(Color.White.copy(alpha = 0.07f))
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        RoundIconButton(
-                            icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                            description = stringResource(R.string.teacher_prev),
-                            tint = Color.White,
-                            size = 46.dp,
-                            onClick = onPreviousPage,
-                            testTag = "class_prev_button"
-                        )
-                        PagePill(
-                            currentPage = currentPage,
-                            totalPages = totalPages,
-                            onClick = onPageJumpClick,
-                            compact = false
-                        )
-                        RoundIconButton(
-                            icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            description = stringResource(R.string.teacher_next),
-                            tint = Color.White,
-                            size = 46.dp,
-                            onClick = onNextPage,
-                            testTag = "class_next_button"
-                        )
-                    }
+                    BarIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        description = stringResource(R.string.teacher_prev),
+                        tint = IconIdle,
+                        onClick = onPreviousPage,
+                        testTag = "class_prev_button"
+                    )
+                    PagePill(
+                        currentPage = currentPage,
+                        totalPages = totalPages,
+                        onClick = onPageJumpClick,
+                        compact = false
+                    )
+                    BarIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                        description = stringResource(R.string.teacher_next),
+                        tint = IconIdle,
+                        onClick = onNextPage,
+                        testTag = "class_next_button"
+                    )
 
                     BarSeparator()
 
-                    ToolChip(
+                    BarIconButton(
                         icon = Icons.Rounded.Brush,
-                        label = stringResource(R.string.teacher_draw),
+                        description = stringResource(R.string.teacher_draw),
                         tint = ChipDraw,
                         onClick = onOpenDraw,
                         testTag = "class_draw_button"
                     )
-                    ToolChip(
+                    BarIconButton(
                         icon = Icons.Rounded.NoteAdd,
-                        label = stringResource(R.string.add_sticky_note),
+                        description = stringResource(R.string.add_sticky_note),
                         tint = ChipSticky,
                         onClick = onPlaceStickyNote,
                         testTag = "class_sticky_note_button"
                     )
-                    ToolChip(
+                    BarIconButton(
                         icon = Icons.Rounded.FormatListBulleted,
-                        label = stringResource(R.string.teacher_notes),
+                        description = stringResource(R.string.teacher_notes),
                         tint = ChipNotes,
                         onClick = onOpenNotesList,
                         testTag = "class_notes_list_button"
                     )
                     if (onOpenAiStudy != null) {
-                        ToolChip(
+                        BarIconButton(
                             icon = Icons.Rounded.AutoAwesome,
-                            label = stringResource(R.string.ai_short_label),
+                            description = stringResource(R.string.ai_short_label),
                             tint = ChipAi,
                             onClick = onOpenAiStudy,
                             testTag = "class_ai_study_button"
                         )
                     }
-
-                    BarSeparator()
-
-                    ToolChip(
+                    BarIconButton(
                         icon = Icons.Rounded.FitScreen,
-                        label = stringResource(R.string.teacher_fit),
+                        description = stringResource(R.string.teacher_fit),
                         tint = ChipFit,
                         onClick = onFitPage,
                         testTag = "class_fit_button"
                     )
-
-                    ExitButton(onClick = onExitClassMode)
-
-                    RoundIconButton(
+                    BarIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ExitToApp,
+                        description = stringResource(R.string.teacher_exit),
+                        tint = ExitTint,
+                        onClick = onExitClassMode,
+                        testTag = "class_exit_button"
+                    )
+                    BarIconButton(
                         icon = Icons.Rounded.KeyboardArrowDown,
                         description = stringResource(R.string.toolbar_collapse),
-                        tint = Color.White.copy(alpha = 0.75f),
-                        size = 40.dp,
+                        tint = Color.White.copy(alpha = 0.85f),
                         onClick = { isCollapsed = true },
                         testTag = "class_collapse_button"
                     )
@@ -268,29 +245,34 @@ fun PremiumClassToolbar(
     }
 }
 
-/** Press-scale feedback shared by every tappable piece of the bar. */
+/** Press-scale feedback shared by every tappable icon in the bar. */
 @Composable
 private fun rememberPressScale(interaction: MutableInteractionSource): Float {
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
+        targetValue = if (pressed) 0.88f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
         label = "press_scale"
     )
     return scale
 }
 
+/**
+ * Compact, transparent icon button. Only the icon is drawn; a very soft halo of the icon
+ * color appears on press so the touch target is still obvious on a projected screen.
+ */
 @Composable
-private fun RoundIconButton(
+private fun BarIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     tint: Color,
-    size: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    size: Dp = BarIconSize
 ) {
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction)
+    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
             .size(size)
@@ -299,7 +281,7 @@ private fun RoundIconButton(
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.08f))
+            .background(if (pressed) tint.copy(alpha = 0.20f) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { contentDescription = description }
             .testTag(testTag),
@@ -309,7 +291,7 @@ private fun RoundIconButton(
             imageVector = icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(size * 0.5f)
+            modifier = Modifier.size(23.dp)
         )
     }
 }
@@ -330,51 +312,52 @@ private fun PagePill(
 
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.35f))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 4.dp else 5.dp)
-            .widthIn(min = if (compact) 46.dp else 64.dp)
+            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 3.dp)
+            .widthIn(min = if (compact) 44.dp else 58.dp)
             .testTag("class_page_jump_pill"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             if (!compact) {
                 Icon(
                     imageVector = Icons.Rounded.SwapVert,
                     contentDescription = stringResource(R.string.jump_to_page),
                     tint = NavAccent,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(12.dp)
                 )
             }
             Text(
                 text = "${currentPage + 1}",
                 color = Color.White,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = if (compact) 14.sp else 17.sp,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = if (compact) 13.sp else 15.sp,
                     fontWeight = FontWeight.Bold
                 )
             )
             Text(
                 text = "/ $totalPages",
-                color = Color.White.copy(alpha = 0.55f),
-                style = MaterialTheme.typography.labelMedium
+                color = Color.White.copy(alpha = 0.65f),
+                style = MaterialTheme.typography.labelSmall
             )
         }
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(3.dp)
+                .height(2.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(Color.White.copy(alpha = 0.18f))
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animatedProgress)
-                    .height(3.dp)
+                    .height(2.dp)
                     .clip(CircleShape)
                     .background(Brush.horizontalGradient(listOf(NavAccent, Color(0xFF7C9CFF))))
             )
@@ -383,94 +366,15 @@ private fun PagePill(
 }
 
 @Composable
-private fun ToolChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction)
-    Column(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .widthIn(min = 62.dp)
-            .padding(horizontal = 6.dp, vertical = 4.dp)
-            .testTag(testTag),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.26f), tint.copy(alpha = 0.10f)))),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = label,
-            color = tint,
-            maxLines = 1,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
-        )
-    }
-}
-
-@Composable
-private fun ExitButton(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction)
-    Row(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .heightIn(min = 46.dp)
-            .clip(RoundedCornerShape(23.dp))
-            .background(Color(0xFFFF5252).copy(alpha = 0.16f))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp)
-            .testTag("class_exit_button"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
-            contentDescription = null,
-            tint = ExitTint,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = stringResource(R.string.teacher_exit),
-            color = ExitTint,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-        )
-    }
-}
-
-@Composable
 private fun BarSeparator() {
     Box(
         modifier = Modifier
+            .alpha(0.5f)
             .width(1.dp)
-            .height(34.dp)
+            .height(22.dp)
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent)
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent)
                 )
             )
     )

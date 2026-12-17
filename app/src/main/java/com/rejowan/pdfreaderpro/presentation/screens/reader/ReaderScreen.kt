@@ -210,6 +210,7 @@ fun ReaderScreen(
     var pendingNoteHighlightId by remember { mutableStateOf<Long?>(null) }
     var pendingStickyCoords by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
+    var showStickyNotesList by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.editingHighlightId, state.highlights, state.documentHighlights) {
         val editingId = state.editingHighlightId
@@ -920,7 +921,7 @@ fun ReaderScreen(
                     onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
                     onOpenDraw = { viewModel.onAction(ReaderAction.ToggleDrawingMode) },
                     onPlaceStickyNote = { viewModel.onAction(ReaderAction.ToggleStickyNotePlacement) },
-                    onOpenNotesList = { viewModel.onAction(ReaderAction.ShowHighlightsSheet()) },
+                    onOpenNotesList = { showStickyNotesList = true },
                     onOpenAiStudy = openAiStudy,
                     onFitPage = { viewModel.onAction(ReaderAction.ZoomFitPage) },
                     onExitClassMode = { viewModel.onAction(ReaderAction.ToggleClassMode) },
@@ -931,7 +932,7 @@ fun ReaderScreen(
                 val currentInkCount = state.inkDrawings.count { it.pageNumber == state.currentPage }
                 val canUndoDraw = state.inkUndoStack[state.currentPage].orEmpty().isNotEmpty()
                 val canRedoDraw = state.inkRedoStack[state.currentPage].orEmpty().isNotEmpty()
-                val hasAnyAnnotations = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty()
+                val hasAnyAnnotations = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty() || state.pointerShapes.isNotEmpty()
                 TeacherDrawingDock(
                     isVisible = state.isDrawingMode,
                     activeTool = state.activeDrawTool,
@@ -964,7 +965,7 @@ fun ReaderScreen(
                     onRevealUnlockHint = { viewModel.onAction(ReaderAction.RevealUnlockHint) },
                     onHideUnlockHint = { viewModel.onAction(ReaderAction.HideUnlockHint) },
                     onQuickDrawClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.PEN)) },
-                    onQuickLaserClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.ARROW)) },
+                    onQuickLaserClick = { viewModel.onAction(ReaderAction.EnterDrawingFromLock(TeacherDrawTool.LASER)) },
                     onUnlockClick = { viewModel.onAction(ReaderAction.UnlockScreen) },
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
@@ -1379,7 +1380,7 @@ fun ReaderScreen(
                 viewModel.onAction(ReaderAction.StartSigning)
             },
             isPasswordProtected = state.isPasswordProtected,
-            hasHighlights = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty(),
+            hasHighlights = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty() || state.pointerShapes.isNotEmpty(),
             onBookmarksClick = {
                 viewModel.onAction(ReaderAction.ShowBookmarksSheet)
             },
@@ -1470,12 +1471,25 @@ fun ReaderScreen(
         onDismiss = { viewModel.onAction(ReaderAction.HideTopBarMenu) }
     )
 
-    // Confirmation for writing highlights, ink drawings, and sticky notes into PDF
+    // Teacher Class Mode "Notes" button: shows sticky notes instead of highlights.
+    if (showStickyNotesList) {
+        StickyNotesListDialog(
+            notes = (state.stickyNotes + state.documentStickyNotes).sortedBy { it.pageNumber },
+            onNoteClick = { note ->
+                showStickyNotesList = false
+                viewModel.onAction(ReaderAction.StickyNoteTapped(note.id))
+            },
+            onDismiss = { showStickyNotesList = false }
+        )
+    }
+
+    // Confirmation for writing highlights, ink drawings, shapes and sticky notes into PDF
     if (state.isBakeHighlightsDialogVisible) {
         BakeHighlightsDialog(
             highlightCount = state.highlights.size,
             inkCount = state.inkDrawings.size,
             stickyNoteCount = state.stickyNotes.size,
+            shapeCount = state.pointerShapes.size,
             canSaveInPlace = state.canSaveInPlace,
             onConfirm = { viewModel.onAction(ReaderAction.ConfirmBakeHighlights) },
             onConfirmInPlace = { viewModel.onAction(ReaderAction.ConfirmBakeAnnotationsInPlace) },

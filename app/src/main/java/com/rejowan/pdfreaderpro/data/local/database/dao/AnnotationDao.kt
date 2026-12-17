@@ -32,6 +32,12 @@ interface AnnotationDao {
     @Query("DELETE FROM annotations WHERE id IN (:ids)")
     suspend fun deleteInkByIds(ids: List<Long>)
 
+    @Query("SELECT * FROM annotations WHERE pdfPath = :pdfPath AND type = 'pointer_shape' ORDER BY id ASC")
+    fun getPointerShapeRowsForPdf(pdfPath: String): Flow<List<AnnotationEntity>>
+
+    @Query("SELECT * FROM annotations WHERE pdfPath = :pdfPath AND type = 'pointer_shape' ORDER BY id ASC LIMIT 1")
+    suspend fun getPointerShapeEntityForPdf(pdfPath: String): AnnotationEntity?
+
     @Query("SELECT * FROM annotations WHERE id = :id")
     suspend fun getById(id: Long): AnnotationEntity?
 

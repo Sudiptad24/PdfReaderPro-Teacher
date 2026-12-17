@@ -74,6 +74,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.Highlight
@@ -188,23 +189,39 @@ fun RedPinHighlightNotePopup(
                 val ctrlX = (startX + targetX) / 2f
                 val ctrlY = startY - 24f * density.density
 
+                // Smooth S-curve from the highlight to the note edge
+                val endX = targetX
+                val endY = targetY
+                val pull = (endY - startY).coerceAtLeast(24f * density.density) * 0.55f
+                val c1X = startX
+                val c1Y = startY + pull
+                val c2X = endX
+                val c2Y = endY - pull
                 val arrowPath = Path().apply {
                     moveTo(startX, startY)
-                    quadraticTo(ctrlX, ctrlY, targetX, targetY)
+                    cubicTo(c1X, c1Y, c2X, c2Y, endX, endY)
                 }
+                // Soft white halo keeps the connector readable over dark PDF pages
                 drawPath(
                     path = arrowPath,
-                    color = Color(0xFFD32F2F).copy(alpha = 0.85f),
+                    color = Color.White.copy(alpha = 0.75f),
+                    style = Stroke(width = 4.6.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawPath(
+                    path = arrowPath,
+                    color = Color(0xFFD32F2F),
                     style = Stroke(
                         width = 2.4.dp.toPx(),
                         cap = StrokeCap.Round,
                         pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                            floatArrayOf(10f, 8f),
+                            floatArrayOf(9f, 7f),
                             0f
                         )
                     )
                 )
 
+                // Anchor dot with white ring
+                drawCircle(color = Color.White, radius = 6.5.dp.toPx(), center = Offset(startX, startY))
                 drawCircle(
                     color = Color(0xFFD32F2F),
                     radius = 4.5.dp.toPx(),
@@ -212,30 +229,32 @@ fun RedPinHighlightNotePopup(
                 )
                 drawCircle(
                     color = Color.White,
-                    radius = 2.dp.toPx(),
+                    radius = 1.8.dp.toPx(),
                     center = Offset(startX, startY)
                 )
 
-                val angle = atan2((targetY - ctrlY).toDouble(), (targetX - ctrlX).toDouble()).toFloat()
-                val headLen = 8.dp.toPx()
-                val wingAngle = 0.52f
+                // Clean filled arrowhead pointing along the curve into the note
+                val angle = atan2((endY - c2Y).toDouble(), (endX - c2X).toDouble()).toFloat()
+                val headLen = 11.dp.toPx()
+                val wingAngle = 0.48f
                 val headPath = Path().apply {
-                    moveTo(targetX, targetY)
+                    moveTo(endX, endY)
                     lineTo(
-                        targetX - headLen * cos((angle - wingAngle).toDouble()).toFloat(),
-                        targetY - headLen * sin((angle - wingAngle).toDouble()).toFloat()
+                        endX - headLen * cos((angle - wingAngle).toDouble()).toFloat(),
+                        endY - headLen * sin((angle - wingAngle).toDouble()).toFloat()
                     )
-                    moveTo(targetX, targetY)
                     lineTo(
-                        targetX - headLen * cos((angle + wingAngle).toDouble()).toFloat(),
-                        targetY - headLen * sin((angle + wingAngle).toDouble()).toFloat()
+                        endX - headLen * 0.72f * cos(angle.toDouble()).toFloat(),
+                        endY - headLen * 0.72f * sin(angle.toDouble()).toFloat()
                     )
+                    lineTo(
+                        endX - headLen * cos((angle + wingAngle).toDouble()).toFloat(),
+                        endY - headLen * sin((angle + wingAngle).toDouble()).toFloat()
+                    )
+                    close()
                 }
-                drawPath(
-                    path = headPath,
-                    color = Color(0xFFD32F2F),
-                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
-                )
+                drawPath(path = headPath, color = Color.White, style = Stroke(width = 3.4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawPath(path = headPath, color = Color(0xFFD32F2F))
             }
         }
 
@@ -303,6 +322,7 @@ fun RedPinHighlightNotePopup(
                 // 3D Red Push-Pin also works as a quick 1-finger drag handle
                 RedPushPinHeader(
                     modifier = Modifier
+                        .zIndex(2f)
                         .offset(y = 14.dp)
                         .pointerInput(highlight.id, density.density, maxW, maxH) {
                             detectDragGestures { change, dragAmount ->
@@ -327,6 +347,7 @@ fun RedPinHighlightNotePopup(
                     shadowElevation = 16.dp,
                     tonalElevation = 4.dp,
                     modifier = Modifier
+                        .zIndex(1f)
                         .fillMaxWidth()
                         .shadow(
                             elevation = 18.dp,
@@ -482,30 +503,9 @@ fun RedPinHighlightNotePopup(
                                 }
                             }
 
-                            // Preview of the highlighted source text
-                            val previewText = highlight.preview.trim()
-                            if (previewText.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = highlightTint.copy(alpha = 0.18f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = "“$previewText”",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = 11.5.sp,
-                                            lineHeight = 16.sp,
-                                            fontWeight = FontWeight.Medium
-                                        ),
-                                        color = Color(0xFF374151),
-                                        maxLines = 2,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
+                            // Show only the saved note. No highlighted-text preview here,
+                            // so the card stays compact and focused on the note itself.
+                            Spacer(modifier = Modifier.height(6.dp))
                             HorizontalDivider(color = Color(0xFFEDE6D6), thickness = 1.dp)
                             Spacer(modifier = Modifier.height(8.dp))
 

@@ -277,8 +277,11 @@ fun AiStudySheet(
                                     }
 
                                     Button(
-                                        onClick = { viewModel.generateActiveTab() },
-                                        enabled = !state.isExtractingText && state.hasSourceMaterial && !isActiveTabLoading(state),
+                                        onClick = {
+                                            if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
+                                        },
+                                        enabled = !state.isExtractingText && state.hasSourceMaterial && !isActiveTabLoading(state) &&
+                                            (state.activeTab != AiStudyTab.CUSTOM || state.customPrompt.isNotBlank()),
                                         colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
                                         shape = RoundedCornerShape(14.dp),
                                         contentPadding = PaddingValues(vertical = 13.dp),
@@ -329,7 +332,11 @@ fun AiStudySheet(
                                             customTextInput = customTextInput,
                                             onCustomTextChange = { customTextInput = it },
                                             onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
-                                            onGenerateNow = { viewModel.generateActiveTab() },
+                                            onGenerateNow = {
+                                                if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
+                                            },
+                                            onCustomPromptChange = { viewModel.setCustomPrompt(it) },
+                                            onGenerateCustomPrompt = { viewModel.generateCustomPrompt() },
                                             onRetryExtract = {
                                                 viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
                                             },
@@ -384,13 +391,16 @@ fun AiStudySheet(
                                     enableScroll = false
                                 )
 
-                                if (state.hasSourceMaterial && !state.isExtractingText && !isActiveTabLoading(state)) {
+                                if (state.hasSourceMaterial && !state.isExtractingText && !isActiveTabLoading(state) &&
+                                    (state.activeTab != AiStudyTab.CUSTOM || state.customPrompt.isNotBlank())) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = AiAccent,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable { viewModel.generateActiveTab() }
+                                            .clickable {
+                                                if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
+                                            }
                                             .testTag("ai_compact_generate_button")
                                     ) {
                                         Row(
@@ -430,7 +440,11 @@ fun AiStudySheet(
                                         customTextInput = customTextInput,
                                         onCustomTextChange = { customTextInput = it },
                                         onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
-                                        onGenerateNow = { viewModel.generateActiveTab() },
+                                        onGenerateNow = {
+                                            if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
+                                        },
+                                        onCustomPromptChange = { viewModel.setCustomPrompt(it) },
+                                        onGenerateCustomPrompt = { viewModel.generateCustomPrompt() },
                                         onRetryExtract = {
                                             viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
                                         },
@@ -499,7 +513,11 @@ fun AiStudySheet(
                                         customTextInput = customTextInput,
                                         onCustomTextChange = { customTextInput = it },
                                         onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
-                                        onGenerateNow = { viewModel.generateActiveTab() },
+                                        onGenerateNow = {
+                                            if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
+                                        },
+                                        onCustomPromptChange = { viewModel.setCustomPrompt(it) },
+                                        onGenerateCustomPrompt = { viewModel.generateCustomPrompt() },
                                         onRetryExtract = {
                                             viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
                                         },
@@ -590,12 +608,14 @@ private fun isActiveTabLoading(state: AiStudyState): Boolean = when (state.activ
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Loading || state.summaryState is AiTextUiState.Streaming
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Loading || state.explainState is AiTextUiState.Streaming
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Loading
+    AiStudyTab.CUSTOM -> state.customState is AiTextUiState.Loading || state.customState is AiTextUiState.Streaming
 }
 
 private fun hasExpandableOutput(state: AiStudyState): Boolean = when (state.activeTab) {
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Streaming || state.summaryState is AiTextUiState.Success
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Streaming || state.explainState is AiTextUiState.Success
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Success
+    AiStudyTab.CUSTOM -> state.customState is AiTextUiState.Streaming || state.customState is AiTextUiState.Success
 }
 
 @Composable
@@ -924,7 +944,8 @@ private fun AiModeVerticalSelector(
     val tabs = listOf(
         AiStudyTab.SUMMARY to R.string.ai_summary_tab,
         AiStudyTab.EXPLAIN_BN to R.string.ai_explain_tab,
-        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab
+        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab,
+        AiStudyTab.CUSTOM to R.string.ai_custom_tab
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         tabs.forEach { (tab, titleRes) ->
@@ -964,7 +985,8 @@ private fun AiModePillRow(
     val tabs = listOf(
         AiStudyTab.SUMMARY to R.string.ai_summary_tab,
         AiStudyTab.EXPLAIN_BN to R.string.ai_explain_tab,
-        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab
+        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab,
+        AiStudyTab.CUSTOM to R.string.ai_custom_tab
     )
     val rowModifier = if (enableScroll) {
         Modifier
@@ -1064,7 +1086,9 @@ private fun AiMainStageContent(
     onSelectOption: (Int, Int) -> Unit,
     onResetQuiz: () -> Unit,
     onOpenInExamTool: () -> Unit,
-    onOpenInCreatorTool: () -> Unit
+    onOpenInCreatorTool: () -> Unit,
+    onCustomPromptChange: (String) -> Unit = {},
+    onGenerateCustomPrompt: () -> Unit = onGenerateNow
 ) {
     when {
         state.isExtractingText -> {
@@ -1130,6 +1154,17 @@ private fun AiMainStageContent(
                 onOpenInCreatorTool = onOpenInCreatorTool,
                 onExpandOutput = onExpandOutput,
                 onOpenApiSettings = onOpenApiSettings
+            )
+            AiStudyTab.CUSTOM -> AiCustomPromptContentView(
+                state = state,
+                uiState = state.customState,
+                isLargeDisplay = isLargeDisplay,
+                prompt = state.customPrompt,
+                onPromptChange = onCustomPromptChange,
+                onGenerate = onGenerateCustomPrompt,
+                onOpenApiSettings = onOpenApiSettings,
+                onSpeakText = onSpeakText,
+                onExpandOutput = onExpandOutput
             )
         }
     }
@@ -1292,6 +1327,70 @@ private fun EmptyPageSourceView(
 }
 
 @Composable
+private fun AiCustomPromptContentView(
+    state: AiStudyState,
+    uiState: AiTextUiState,
+    isLargeDisplay: Boolean,
+    prompt: String,
+    onPromptChange: (String) -> Unit,
+    onGenerate: () -> Unit,
+    onOpenApiSettings: () -> Unit,
+    onSpeakText: (String) -> Unit,
+    onExpandOutput: () -> Unit
+) {
+    val isLoading = uiState is AiTextUiState.Loading || uiState is AiTextUiState.Streaming
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        OutlinedTextField(
+            value = prompt,
+            onValueChange = onPromptChange,
+            label = { Text(stringResource(R.string.ai_custom_prompt_label)) },
+            placeholder = { Text(stringResource(R.string.ai_custom_prompt_hint)) },
+            minLines = 2,
+            maxLines = 4,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("ai_custom_prompt_input")
+        )
+        Button(
+            onClick = onGenerate,
+            enabled = prompt.isNotBlank() && !isLoading,
+            colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
+            shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(vertical = 11.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("ai_custom_prompt_generate")
+        ) {
+            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.ai_generate_action),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            AiTextContentView(
+                uiState = uiState,
+                state = state,
+                isLargeDisplay = isLargeDisplay,
+                onGenerateNow = onGenerate,
+                onOpenApiSettings = onOpenApiSettings,
+                onSpeakText = onSpeakText,
+                onExpandOutput = onExpandOutput
+            )
+        }
+    }
+}
+
+@Composable
 private fun AiTextContentView(
     uiState: AiTextUiState,
     state: AiStudyState,
@@ -1307,12 +1406,16 @@ private fun AiTextContentView(
         AiTextUiState.Idle -> {
             AiReadyIdleView(
                 state = state,
-                title = if (state.activeTab == AiStudyTab.SUMMARY) {
-                    stringResource(R.string.ai_ready_summary_title)
-                } else {
-                    stringResource(R.string.ai_ready_explain_title)
+                title = when (state.activeTab) {
+                    AiStudyTab.SUMMARY -> stringResource(R.string.ai_ready_summary_title)
+                    AiStudyTab.CUSTOM -> stringResource(R.string.ai_custom_ready_title)
+                    else -> stringResource(R.string.ai_ready_explain_title)
                 },
-                subtitle = stringResource(R.string.ai_ready_on_demand_desc),
+                subtitle = if (state.activeTab == AiStudyTab.CUSTOM) {
+                    stringResource(R.string.ai_custom_ready_desc)
+                } else {
+                    stringResource(R.string.ai_ready_on_demand_desc)
+                },
                 onGenerateNow = onGenerateNow
             )
         }
@@ -1975,6 +2078,7 @@ private fun AiFullscreenOutputView(
         AiStudyTab.SUMMARY -> stringResource(R.string.ai_summary_tab)
         AiStudyTab.EXPLAIN_BN -> stringResource(R.string.ai_explain_tab)
         AiStudyTab.MCQ_QUIZ -> stringResource(R.string.ai_quiz_tab)
+        AiStudyTab.CUSTOM -> stringResource(R.string.ai_custom_tab)
     }
 
     val activeText = when (state.activeTab) {
@@ -1984,6 +2088,11 @@ private fun AiFullscreenOutputView(
             else -> ""
         }
         AiStudyTab.EXPLAIN_BN -> when (val s = state.explainState) {
+            is AiTextUiState.Streaming -> s.text
+            is AiTextUiState.Success -> s.text
+            else -> ""
+        }
+        AiStudyTab.CUSTOM -> when (val s = state.customState) {
             is AiTextUiState.Streaming -> s.text
             is AiTextUiState.Success -> s.text
             else -> ""
@@ -2141,7 +2250,7 @@ private fun AiFullscreenOutputView(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (state.activeTab) {
-                AiStudyTab.SUMMARY, AiStudyTab.EXPLAIN_BN -> {
+                AiStudyTab.SUMMARY, AiStudyTab.EXPLAIN_BN, AiStudyTab.CUSTOM -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()

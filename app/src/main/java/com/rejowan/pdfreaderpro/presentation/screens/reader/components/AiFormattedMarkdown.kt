@@ -30,6 +30,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -43,10 +44,12 @@ private sealed interface MdBlock {
     data object Divider : MdBlock
 }
 
-private val NUMBERED_ITEM_REGEX = Regex("^([0-9০-৯]{1,3}[.)])\\s+(.+)$")
-private val BULLET_ITEM_REGEX = Regex("^(\\s*)[-*•]\\s+(.+)$")
-private val HEADING_REGEX = Regex("^(#{1,4})\\s+(.+)$")
+private val NUMBERED_ITEM_REGEX = Regex("^(\\s*)([0-9০-৯]{1,3}[.)])\\s+(.+)$")
+private val BULLET_ITEM_REGEX = Regex("^(\\s*)[-*•‣▪]\\s+(.+)$")
+private val HEADING_REGEX = Regex("^(#{1,6})\\s+(.+?)\\s*#*\\s*$")
+private val BOLD_HEADING_REGEX = Regex("^\\*\\*([^*]+?)\\*\\*:?$")
 private val DIVIDER_REGEX = Regex("^([-*_])\\1{2,}\\s*$")
+private val LINK_REGEX = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
 
 @Composable
 fun AiFormattedMarkdown(
@@ -140,26 +143,19 @@ fun AiFormattedMarkdown(
 
                     is MdBlock.NumberedItem -> {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 2.dp),
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = accentColor.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = block.marker,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = if (isLargeDisplay) 13.sp else 12.sp
-                                    ),
-                                    color = accentColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
+                            Text(
+                                text = block.marker,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = bodySize,
+                                    lineHeight = bodyLineHeight,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = accentColor
+                            )
                             Text(
                                 text = parseInlineMarkdown(block.text, accentColor, codeBg),
                                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -176,7 +172,6 @@ fun AiFormattedMarkdown(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = accentColor.copy(alpha = 0.08f),
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -235,7 +230,7 @@ fun AiFormattedMarkdown(
 }
 
 private fun parseMarkdownBlocks(input: String): List<MdBlock> {
-    val lines = input.replace("\r\n", "\n").lines()
+    val lines = input.replace("\r\n", "\n").replace("\r", "\n").lines()
     val blocks = mutableListOf<MdBlock>()
     val paraBuffer = StringBuilder()
     val codeBuffer = StringBuilder()
@@ -292,21 +287,17 @@ private fun parseMarkdownBlocks(input: String): List<MdBlock> {
             continue
         }
 
-        if (trimmed.startsWith(">")) {
+        // AI models often return "**Section Title**" on its own line as a heading.
+        val boldHeading = BOLD_HEADING_REGEX.matchEntire(trimmed)
+        if (boldHeading != null && trimmed.length <= 90) {
             flushParagraph()
-            blocks.add(MdBlock.Quote(trimmed.removePrefix(">").trim()))
+            blocks.add(MdBlock.Heading(level = 3, text = boldHeading.groupValues[1].trim()))
             continue
         }
 
-        val numberedMatch = NUMBERED_ITEM_REGEX.matchEntire(trimmed)
-        if (numberedMatch != null) {
+        if (trimmed.startsWith(">")) {
             flushParagraph()
-            blocks.add(
-                MdBlock.NumberedItem(
-                    marker = numberedMatch.groupValues[1],
-                    text = numberedMatch.groupValues[2].trim()
-                )
-            )
+            blocks.add(MdBlock.Quote(trimmed.removePrefix(">").trim()))
             continue
         }
 
@@ -323,6 +314,18 @@ private fun parseMarkdownBlocks(input: String): List<MdBlock> {
             continue
         }
 
+        val numberedMatch = NUMBERED_ITEM_REGEX.matchEntire(trimmed)
+        if (numberedMatch != null) {
+            flushParagraph()
+            blocks.add(
+                MdBlock.NumberedItem(
+                    marker = numberedMatch.groupValues[2].trim(),
+                    text = numberedMatch.groupValues[3].trim()
+                )
+            )
+            continue
+        }
+
         if (paraBuffer.isNotEmpty()) paraBuffer.append(' ')
         paraBuffer.append(trimmed)
     }
@@ -334,45 +337,79 @@ private fun parseMarkdownBlocks(input: String): List<MdBlock> {
     return blocks
 }
 
+/**
+ * Converts inline Markdown (bold, italic, bold-italic, bold-underline, inline code, links,
+ * strikethrough) into styled text. Stray/unpaired markers are dropped instead of being
+ * shown as raw `*` characters, so AI output never displays leftover asterisks.
+ */
 private fun parseInlineMarkdown(
     text: String,
     accentColor: Color,
     codeBg: Color
 ): AnnotatedString = buildAnnotatedString {
+    appendInline(this, text, accentColor, codeBg, baseWeight = null, baseItalic = false)
+}
+
+private fun appendInline(
+    out: AnnotatedString.Builder,
+    text: String,
+    accentColor: Color,
+    codeBg: Color,
+    baseWeight: FontWeight?,
+    baseItalic: Boolean
+) {
     var i = 0
     val len = text.length
     while (i < len) {
+        val ch = text[i]
         when {
-            text.startsWith("**", i) -> {
-                val close = text.indexOf("**", i + 2)
+            ch == '\\' && i + 1 < len && text[i + 1] in "*_`[]()#-~" -> {
+                out.append(text[i + 1])
+                i += 2
+            }
+
+            text.startsWith("**", i) || text.startsWith("__", i) -> {
+                val marker = text.substring(i, i + 2)
+                val triple = i + 2 < len && text.startsWith(marker[0].toString(), i + 2)
+                if (triple) {
+                    // ***bold italic***
+                    val close = text.indexOf("$marker${marker[0]}", i + 3)
+                    if (close > i + 3) {
+                        out.pushStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic))
+                        appendInline(out, text.substring(i + 3, close), accentColor, codeBg, FontWeight.Bold, true)
+                        out.pop()
+                        i = close + 3
+                        continue
+                    }
+                }
+                val close = text.indexOf(marker, i + 2)
                 if (close > i + 2) {
-                    pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                    append(parseInlineMarkdown(text.substring(i + 2, close), accentColor, codeBg))
-                    pop()
+                    out.pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+                    appendInline(out, text.substring(i + 2, close), accentColor, codeBg, FontWeight.Bold, baseItalic)
+                    out.pop()
                     i = close + 2
                 } else {
-                    append("**")
+                    // Unpaired bold marker: drop it instead of showing raw **
                     i += 2
                 }
             }
 
-            text.startsWith("__", i) -> {
-                val close = text.indexOf("__", i + 2)
+            text.startsWith("~~", i) -> {
+                val close = text.indexOf("~~", i + 2)
                 if (close > i + 2) {
-                    pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                    append(parseInlineMarkdown(text.substring(i + 2, close), accentColor, codeBg))
-                    pop()
+                    out.pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
+                    appendInline(out, text.substring(i + 2, close), accentColor, codeBg, baseWeight, baseItalic)
+                    out.pop()
                     i = close + 2
                 } else {
-                    append("__")
                     i += 2
                 }
             }
 
-            text[i] == '`' -> {
+            ch == '`' -> {
                 val close = text.indexOf('`', i + 1)
                 if (close > i + 1) {
-                    pushStyle(
+                    out.pushStyle(
                         SpanStyle(
                             fontFamily = FontFamily.Monospace,
                             background = codeBg,
@@ -380,30 +417,86 @@ private fun parseInlineMarkdown(
                             fontWeight = FontWeight.Medium
                         )
                     )
-                    append(" ${text.substring(i + 1, close)} ")
-                    pop()
+                    out.append(text.substring(i + 1, close))
+                    out.pop()
                     i = close + 1
                 } else {
-                    append('`')
                     i++
                 }
             }
 
-            text[i] == '*' && (i + 1 < len && text[i + 1] != ' ') -> {
-                val close = text.indexOf('*', i + 1)
-                if (close > i + 1 && !text.substring(i + 1, close).contains('\n')) {
-                    pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
-                    append(text.substring(i + 1, close))
-                    pop()
-                    i = close + 1
+            ch == '[' -> {
+                val link = LINK_REGEX.find(text.substring(i))
+                if (link != null) {
+                    val label = link.groupValues[1]
+                    val url = link.groupValues[2]
+                    out.pushStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Medium))
+                    appendInline(out, label, accentColor, codeBg, baseWeight, baseItalic)
+                    out.pop()
+                    if (url.isNotBlank() && url != label) {
+                        out.append(" ($url)")
+                    }
+                    i += link.value.length
                 } else {
-                    append('*')
+                    out.append(ch)
+                    i++
+                }
+            }
+
+            ch == '*' || ch == '_' -> {
+                val prev = if (i > 0) text[i - 1] else ' '
+                val next = if (i + 1 < len) text[i + 1] else ' '
+                val intraword = ch == '_' && prev.isLetterOrDigit() && next.isLetterOrDigit()
+                if (intraword) {
+                    out.append(ch)
+                    i++
+                    continue
+                }
+                val canOpen = next != ' ' && next != '\n'
+                var close = -1
+                if (canOpen) {
+                    var search = i + 1
+                    while (search < len) {
+                        val found = text.indexOf(ch, search)
+                        if (found < 0) break
+                        val before = text[found - 1]
+                        val after = if (found + 1 < len) text[found + 1] else ' '
+                        // Skip markers that are part of a bold pair or multiplication
+                        if (before != ' ' && after != ' ' && !(found + 1 < len && text[found + 1] == ch)) {
+                            close = found
+                            break
+                        }
+                        if (before != ' ') {
+                            close = found
+                            break
+                        }
+                        search = found + 1
+                    }
+                }
+                if (close > i + 1) {
+                    out.pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
+                    appendInline(out, text.substring(i + 1, close), accentColor, codeBg, baseWeight, true)
+                    out.pop()
+                    i = close + 1
+                } else if (ch == '*' && prev == ' ' && next == ' ') {
+                    // Standalone asterisk between words is multiplication, not formatting
+                    out.append('×')
+                    i++
+                } else if (ch == '*' && ((next.isDigit() && prev.isDigit()) || (next.isLetter() && prev.isDigit()) || (next.isDigit() && prev.isLetterOrDigit()))) {
+                    // Multiplication like 2*3
+                    out.append('×')
+                    i++
+                } else if (prev == ' ' || prev == '(' || prev == '[' || prev == '—' || i == 0) {
+                    // Stray bullet-style marker: drop it
+                    i++
+                } else {
+                    // Drop unpaired formatting marker
                     i++
                 }
             }
 
             else -> {
-                append(text[i])
+                out.append(ch)
                 i++
             }
         }

@@ -48,6 +48,7 @@ fun BakeHighlightsDialog(
     highlightCount: Int,
     inkCount: Int = 0,
     stickyNoteCount: Int = 0,
+    shapeCount: Int = 0,
     canSaveInPlace: Boolean = false,
     onConfirm: () -> Unit,
     onConfirmInPlace: (() -> Unit)? = null,
@@ -87,6 +88,7 @@ fun BakeHighlightsDialog(
                     if (highlightCount > 0) parts += pluralStringResource(R.plurals.bake_highlights_count, highlightCount, highlightCount)
                     if (inkCount > 0) parts += pluralStringResource(R.plurals.bake_ink_count, inkCount, inkCount)
                     if (stickyNoteCount > 0) parts += pluralStringResource(R.plurals.bake_notes_count, stickyNoteCount, stickyNoteCount)
+                    if (shapeCount > 0) parts += pluralStringResource(R.plurals.bake_shapes_count, shapeCount, shapeCount)
                     append(parts.joinToString(", "))
                 }
                 Text(

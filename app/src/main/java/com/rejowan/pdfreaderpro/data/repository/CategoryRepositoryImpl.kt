@@ -5,6 +5,7 @@ import com.rejowan.pdfreaderpro.data.local.database.entity.CategoryEntity
 import com.rejowan.pdfreaderpro.data.local.database.entity.DocumentCategoryCrossRef
 import com.rejowan.pdfreaderpro.domain.repository.CategoryRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class CategoryRepositoryImpl(
     private val categoryDao: CategoryDao
@@ -47,6 +48,18 @@ class CategoryRepositoryImpl(
 
     override suspend fun clearDocumentCategories(documentPath: String) {
         categoryDao.clearDocumentCategories(documentPath)
+    }
+
+    override suspend fun updateDocumentPath(oldPath: String, newPath: String) {
+        categoryDao.renameDocumentPath(oldPath, newPath)
+    }
+
+    override suspend fun removeMissingDocumentPaths() {
+        val stale = categoryDao.getAllDocumentCategoryMappings().first()
+            .map { it.documentPath }
+            .distinct()
+            .filter { path -> !java.io.File(path).exists() }
+        stale.forEach { path -> categoryDao.clearDocumentCategories(path) }
     }
 
     override fun getCategoryIdsForDocument(documentPath: String): Flow<List<Long>> {

@@ -67,7 +67,8 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
 enum class AiStudyTab {
     SUMMARY,
     EXPLAIN_BN,
-    MCQ_QUIZ
+    MCQ_QUIZ,
+    CUSTOM
 }
 
 data class AiMcqItem(
@@ -97,6 +98,8 @@ data class AiStudyState(
     val summaryState: AiTextUiState = AiTextUiState.Idle,
     val explainState: AiTextUiState = AiTextUiState.Idle,
     val quizState: AiQuizUiState = AiQuizUiState.Idle,
+    val customPrompt: String = "",
+    val customState: AiTextUiState = AiTextUiState.Idle,
     val selectedAnswers: Map<Int, Int> = emptyMap(),
     val currentPage0: Int = 0,
     val rangeStartPage0: Int = 0,
@@ -300,6 +303,7 @@ class AiStudyViewModel(
                 summaryState = AiTextUiState.Idle,
                 explainState = AiTextUiState.Idle,
                 quizState = AiQuizUiState.Idle,
+                customState = AiTextUiState.Idle,
                 selectedAnswers = emptyMap(),
                 lastSavedExamId = null
             )
@@ -341,6 +345,7 @@ class AiStudyViewModel(
                 summaryState = AiTextUiState.Idle,
                 explainState = AiTextUiState.Idle,
                 quizState = AiQuizUiState.Idle,
+                customState = AiTextUiState.Idle,
                 selectedAnswers = emptyMap(),
                 lastSavedExamId = null
             )
@@ -380,11 +385,52 @@ class AiStudyViewModel(
         _state.update { it.copy(activeTab = tab) }
     }
 
+    fun setCustomPrompt(text: String) {
+        _state.update { it.copy(customPrompt = text.take(2000)) }
+    }
+
+    /** Generates the answer for the user's own custom prompt on the selected PDF scope. */
+    fun generateCustomPrompt() {
+        val s = _state.value
+        val promptText = s.customPrompt.trim()
+        if (promptText.isEmpty()) {
+            updateTextState(AiStudyTab.CUSTOM, AiTextUiState.Error("Type a prompt first."))
+            return
+        }
+        if (!s.hasSourceMaterial) {
+            loadPageRange(s.rangeStartPage0, s.rangeEndPage0, forceReload = true)
+            return
+        }
+        runCustomPromptGeneration(promptText)
+    }
+
+    private fun runCustomPromptGeneration(promptText: String) {
+        val current = _state.value
+        val images = current.sourceImages
+        val visionHint = if (images.isNotEmpty()) {
+            "\nAlso inspect the attached PDF page image(s) carefully—read any story text, speech bubbles, labels, charts, or handwritten notes visible in the pages."
+        } else ""
+        val sourceBlock = if (current.sourceText.isNotBlank()) {
+            "\n\nExtracted Text (${current.pageLabel}):\n${current.sourceText}"
+        } else {
+            "\n\nScope: ${current.pageLabel} (see attached page images)."
+        }
+        val prompt = """
+            User instruction: $promptText
+            Answer strictly from the provided PDF study material. Use clean Markdown headings (##), bullet points, and **bold** key terms, and match the language requested by the user (Bengali or English).$visionHint$sourceBlock
+        """.trimIndent()
+        generateTextToTab(AiStudyTab.CUSTOM, prompt, images)
+    }
+
     /**
      * Explicit user action to generate content for the currently selected tab.
      */
     fun generateActiveTab() {
         val s = _state.value
+        if (s.activeTab == AiStudyTab.CUSTOM) {
+            generateCustomPrompt()
+            return
+        }
         if (!s.hasSourceMaterial) {
             loadPageRange(s.rangeStartPage0, s.rangeEndPage0, forceReload = true)
             return
@@ -401,10 +447,9 @@ class AiStudyViewModel(
         val s = _state.value
         if (q.isEmpty()) return
 
-        val tab = if (s.activeTab == AiStudyTab.MCQ_QUIZ) {
-            AiStudyTab.EXPLAIN_BN
-        } else {
-            s.activeTab
+        val tab = when (s.activeTab) {
+            AiStudyTab.MCQ_QUIZ -> AiStudyTab.EXPLAIN_BN
+            else -> s.activeTab
         }
         _state.update { it.copy(activeTab = tab) }
 
@@ -534,6 +579,16 @@ class AiStudyViewModel(
                 }
                 Triple(StudyNoteType.MCQ, "Quiz (${quiz.questions.size} MCQs) — $docName ($pageLabel)", formatted)
             }
+            AiStudyTab.CUSTOM -> {
+                val txt = when (val s = current.customState) {
+                    is AiTextUiState.Streaming -> s.text
+                    is AiTextUiState.Success -> s.text
+                    else -> ""
+                }
+                if (txt.isBlank()) return Result.failure(IllegalStateException("No custom answer available to save"))
+                val promptLabel = current.customPrompt.trim().take(40).ifBlank { "Custom" }
+                Triple(StudyNoteType.CUSTOM, "$promptLabel — $docName ($pageLabel)", txt)
+            }
         }
 
         val note = StudyNote(
@@ -576,6 +631,15 @@ class AiStudyViewModel(
                 val quiz = current.quizState as? AiQuizUiState.Success
                     ?: return Result.failure(IllegalStateException("No quiz questions available to export"))
                 Triple("MCQ Quiz", "", quiz.questions)
+            }
+            AiStudyTab.CUSTOM -> {
+                val txt = when (val s = current.customState) {
+                    is AiTextUiState.Streaming -> s.text
+                    is AiTextUiState.Success -> s.text
+                    else -> ""
+                }
+                if (txt.isBlank()) return Result.failure(IllegalStateException("No content available to export"))
+                Triple("Custom Prompt", txt, emptyList<AiMcqItem>())
             }
         }
 
@@ -630,6 +694,9 @@ class AiStudyViewModel(
             }
             AiStudyTab.MCQ_QUIZ -> {
                 generateMcqQuiz(source, images, current.pageLabel, current.mcqCount)
+            }
+            AiStudyTab.CUSTOM -> {
+                runCustomPromptGeneration(current.customPrompt.trim())
             }
         }
     }
@@ -832,6 +899,7 @@ class AiStudyViewModel(
                 AiStudyTab.SUMMARY -> current.copy(summaryState = newState)
                 AiStudyTab.EXPLAIN_BN -> current.copy(explainState = newState)
                 AiStudyTab.MCQ_QUIZ -> current
+                AiStudyTab.CUSTOM -> current.copy(customState = newState)
             }
         }
     }

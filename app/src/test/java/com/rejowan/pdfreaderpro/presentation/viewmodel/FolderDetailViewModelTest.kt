@@ -6,6 +6,7 @@ import com.rejowan.pdfreaderpro.domain.model.AppPreferences
 import com.rejowan.pdfreaderpro.domain.model.PdfFile
 import com.rejowan.pdfreaderpro.domain.model.SortOption
 import com.rejowan.pdfreaderpro.domain.model.ViewMode
+import com.rejowan.pdfreaderpro.domain.repository.CategoryRepository
 import com.rejowan.pdfreaderpro.domain.repository.FavoriteRepository
 import com.rejowan.pdfreaderpro.domain.repository.PdfFileRepository
 import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
@@ -40,6 +41,7 @@ class FolderDetailViewModelTest {
     private lateinit var favoriteRepository: FavoriteRepository
     private lateinit var preferencesRepository: PreferencesRepository
     private lateinit var recentRepository: RecentRepository
+    private lateinit var categoryRepository: CategoryRepository
     private lateinit var viewModel: FolderDetailViewModel
 
     private val mockUri: Uri = mockk(relaxed = true)
@@ -88,6 +90,7 @@ class FolderDetailViewModelTest {
         favoriteRepository = mockk(relaxed = true)
         preferencesRepository = mockk(relaxed = true)
         recentRepository = mockk(relaxed = true)
+        categoryRepository = mockk(relaxed = true)
 
         every { preferencesRepository.preferences } returns flowOf(AppPreferences())
         every { pdfFileRepository.getPdfsByFolder(any()) } returns flowOf(testPdfFiles)
@@ -103,7 +106,8 @@ class FolderDetailViewModelTest {
             pdfFileRepository = pdfFileRepository,
             favoriteRepository = favoriteRepository,
             preferencesRepository = preferencesRepository,
-            recentRepository = recentRepository
+            recentRepository = recentRepository,
+            categoryRepository = categoryRepository
         )
     }
 

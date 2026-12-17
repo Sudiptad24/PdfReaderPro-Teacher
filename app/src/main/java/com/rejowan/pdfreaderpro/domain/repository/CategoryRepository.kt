@@ -12,6 +12,8 @@ interface CategoryRepository {
     suspend fun assignDocumentToCategory(documentPath: String, categoryId: Long)
     suspend fun removeDocumentFromCategory(documentPath: String, categoryId: Long)
     suspend fun clearDocumentCategories(documentPath: String)
+    suspend fun updateDocumentPath(oldPath: String, newPath: String)
+    suspend fun removeMissingDocumentPaths()
     fun getCategoryIdsForDocument(documentPath: String): Flow<List<Long>>
     fun getDocumentPathsForCategory(categoryId: Long): Flow<List<String>>
     fun getAllDocumentCategoryMappings(): Flow<List<DocumentCategoryCrossRef>>

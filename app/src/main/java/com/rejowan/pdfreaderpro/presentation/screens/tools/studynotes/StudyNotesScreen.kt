@@ -97,6 +97,7 @@ fun StudyNotesScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var noteToDelete by remember { mutableStateOf<StudyNote?>(null) }
+    var noteToEdit by remember { mutableStateOf<StudyNote?>(null) }
 
     LaunchedEffect(state.userMessage) {
         state.userMessage?.let { msg ->
@@ -232,6 +233,7 @@ fun StudyNotesScreen(
             note = note,
             isExporting = state.isExportingPdf,
             onDismiss = { viewModel.onSelectNote(null) },
+            onEdit = { noteToEdit = note },
             onExportPdf = { viewModel.exportNoteToPdf(context, note) },
             onOpenPdf = { path -> onOpenPdfReader(path) },
             onDelete = {
@@ -241,12 +243,24 @@ fun StudyNotesScreen(
         )
     }
 
+    // Edit title, PDF text/content and credit of a saved note
+    noteToEdit?.let { note ->
+        EditStudyNoteDialog(
+            note = note,
+            onDismiss = { noteToEdit = null },
+            onSave = { title, content, credit ->
+                viewModel.updateNote(note.id, title, content, credit)
+                noteToEdit = null
+            }
+        )
+    }
+
     // Add Custom Note Dialog
     if (showAddDialog) {
         AddCustomNoteDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { title, content ->
-                viewModel.saveCustomNote(title, content)
+            onSave = { title, content, credit ->
+                viewModel.saveCustomNote(title, content, credit = credit)
                 showAddDialog = false
             }
         )
@@ -403,6 +417,7 @@ private fun StudyNoteDetailSheet(
     note: StudyNote,
     isExporting: Boolean,
     onDismiss: () -> Unit,
+    onEdit: () -> Unit,
     onExportPdf: () -> Unit,
     onOpenPdf: (String) -> Unit,
     onDelete: () -> Unit
@@ -446,9 +461,23 @@ private fun StudyNoteDetailSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    if (note.credit.isNotBlank()) {
+                        Text(
+                            text = "Credit: ${note.credit}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = AccentPurple
+                        )
+                    }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = onEdit, modifier = Modifier.testTag("study_note_edit")) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.study_note_edit),
+                            tint = AccentPurple
+                        )
+                    }
                     IconButton(onClick = { tts.speak(note.content) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
@@ -520,20 +549,24 @@ private fun StudyNoteDetailSheet(
 @Composable
 private fun AddCustomNoteDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
+    onSave: (String, String, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
+    var credit by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.study_notes_add_custom)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Note Title") },
+                    label = { Text(stringResource(R.string.study_note_title_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -541,18 +574,93 @@ private fun AddCustomNoteDialog(
                 OutlinedTextField(
                     value = content,
                     onValueChange = { content = it },
-                    label = { Text("Note Content / Summary") },
+                    label = { Text(stringResource(R.string.study_note_content_label)) },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(160.dp)
+                    modifier = Modifier.fillMaxWidth().height(150.dp)
+                )
+                OutlinedTextField(
+                    value = credit,
+                    onValueChange = { credit = it },
+                    label = { Text(stringResource(R.string.study_note_credit_label)) },
+                    placeholder = { Text(stringResource(R.string.study_note_credit_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("study_note_credit_input")
                 )
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(title, content) },
+                onClick = { onSave(title, content, credit) },
                 enabled = content.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
                 shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun EditStudyNoteDialog(
+    note: StudyNote,
+    onDismiss: () -> Unit,
+    onSave: (title: String, content: String, credit: String) -> Unit
+) {
+    var title by remember(note.id) { mutableStateOf(note.title) }
+    var content by remember(note.id) { mutableStateOf(note.content) }
+    var credit by remember(note.id) { mutableStateOf(note.credit) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.study_note_edit_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(R.string.study_note_title_label)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("study_note_edit_title")
+                )
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text(stringResource(R.string.study_note_content_label)) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .testTag("study_note_edit_content")
+                )
+                OutlinedTextField(
+                    value = credit,
+                    onValueChange = { credit = it },
+                    label = { Text(stringResource(R.string.study_note_credit_label)) },
+                    placeholder = { Text(stringResource(R.string.study_note_credit_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("study_note_edit_credit")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(title, content, credit) },
+                enabled = content.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.testTag("study_note_edit_save")
             ) {
                 Text(stringResource(R.string.save))
             }

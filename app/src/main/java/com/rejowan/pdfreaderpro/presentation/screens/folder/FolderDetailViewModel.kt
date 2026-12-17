@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.rejowan.pdfreaderpro.domain.model.PdfFile
 import com.rejowan.pdfreaderpro.domain.model.SortOption
 import com.rejowan.pdfreaderpro.domain.model.ViewMode
+import com.rejowan.pdfreaderpro.domain.repository.CategoryRepository
 import com.rejowan.pdfreaderpro.domain.repository.FavoriteRepository
 import com.rejowan.pdfreaderpro.domain.repository.PdfFileRepository
 import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
@@ -21,7 +22,8 @@ class FolderDetailViewModel(
     private val pdfFileRepository: PdfFileRepository,
     private val favoriteRepository: FavoriteRepository,
     private val preferencesRepository: PreferencesRepository,
-    private val recentRepository: RecentRepository
+    private val recentRepository: RecentRepository,
+    private val categoryRepository: CategoryRepository
 ) : ViewModel() {
 
     private val _files = MutableStateFlow<List<PdfFile>>(emptyList())
@@ -152,6 +154,7 @@ class FolderDetailViewModel(
                 if (success) {
                     favoriteRepository.removeFavorite(path)
                     recentRepository.removeRecent(path)
+                    categoryRepository.clearDocumentCategories(path)
                     successCount++
                 } else {
                     failCount++
@@ -177,6 +180,8 @@ class FolderDetailViewModel(
                 favoriteRepository.updatePath(oldPath, newPath, newFileName)
                 // Update path in recent if present
                 recentRepository.updatePath(oldPath, newPath, newFileName)
+                // Keep category membership pointing at the renamed file
+                categoryRepository.updateDocumentPath(oldPath, newPath)
                 // Refresh the main PDF repository
                 pdfFileRepository.refreshPdfs()
                 onComplete(true)
@@ -197,6 +202,8 @@ class FolderDetailViewModel(
                 favoriteRepository.removeFavorite(path)
                 // Remove from recent if present
                 recentRepository.removeRecent(path)
+                // Remove stale category membership for this path
+                categoryRepository.clearDocumentCategories(path)
                 // Refresh the main PDF repository - this updates folder list and folder details
                 pdfFileRepository.refreshPdfs()
                 onComplete(true)

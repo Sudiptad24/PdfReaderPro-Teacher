@@ -34,6 +34,9 @@ interface CategoryDao {
     @Query("DELETE FROM document_categories WHERE documentPath = :documentPath")
     suspend fun clearDocumentCategories(documentPath: String)
 
+    @Query("UPDATE document_categories SET documentPath = :newPath WHERE documentPath = :oldPath")
+    suspend fun renameDocumentPath(oldPath: String, newPath: String)
+
     @Query("SELECT categoryId FROM document_categories WHERE documentPath = :documentPath")
     fun getCategoryIdsForDocument(documentPath: String): Flow<List<Long>>
 

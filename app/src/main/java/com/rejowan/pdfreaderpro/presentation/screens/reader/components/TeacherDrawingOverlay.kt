@@ -94,6 +94,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.AlertDialog
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.ScreenInkPoint
@@ -207,66 +214,35 @@ fun TeacherDrawingOverlay(
     val textMeasurer = rememberTextMeasurer()
 
     textDialog?.let { state ->
-        var value by remember(state) { mutableStateOf(state.initialText) }
-        AlertDialog(
-            onDismissRequest = { textDialog = null },
-            title = { Text(stringResource(R.string.teacher_text_dialog_title)) },
-            text = {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it.take(300) },
-                    placeholder = { Text(stringResource(R.string.teacher_text_hint)) },
-                    minLines = 1,
-                    maxLines = 5,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = value.isNotBlank(),
-                    onClick = {
-                        val clean = value.trim()
-                        val editingId = state.editingId
-                        val updated = if (editingId != null) {
-                            latestPointerShapes.map { if (it.id == editingId) it.copy(text = clean) else it }
-                        } else {
-                            latestPointerShapes + TeacherPointerShape(
-                                pageNumber = currentPage,
-                                type = PointerShapeType.TEXT,
-                                startX = state.xFrac,
-                                startY = state.yFrac,
-                                endX = state.xFrac,
-                                endY = state.yFrac,
-                                color = latestColor,
-                                strokeWidthDp = latestWidthDp,
-                                text = clean
-                            )
-                        }
-                        onUpdatePointerShapes?.invoke(updated)
-                        textDialog = null
-                    }
-                ) {
-                    Text(
-                        stringResource(
-                            if (state.editingId != null) R.string.teacher_text_update else R.string.teacher_text_add
-                        )
+        TeacherTextAnnotationDialog(
+            state = state,
+            onSave = { clean ->
+                val editingId = state.editingId
+                val updated = if (editingId != null) {
+                    latestPointerShapes.map { if (it.id == editingId) it.copy(text = clean) else it }
+                } else {
+                    latestPointerShapes + TeacherPointerShape(
+                        pageNumber = currentPage,
+                        type = PointerShapeType.TEXT,
+                        startX = state.xFrac,
+                        startY = state.yFrac,
+                        endX = state.xFrac,
+                        endY = state.yFrac,
+                        color = latestColor,
+                        strokeWidthDp = latestWidthDp,
+                        text = clean
                     )
                 }
+                onUpdatePointerShapes?.invoke(updated)
+                textDialog = null
             },
-            dismissButton = {
-                Row {
-                    val editingId = state.editingId
-                    if (editingId != null) {
-                        TextButton(
-                            onClick = {
-                                onUpdatePointerShapes?.invoke(latestPointerShapes.filterNot { it.id == editingId })
-                                textDialog = null
-                            }
-                        ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
-                    }
-                    TextButton(onClick = { textDialog = null }) { Text(stringResource(R.string.cancel)) }
+            onDelete = state.editingId?.let { editingId ->
+                {
+                    onUpdatePointerShapes?.invoke(latestPointerShapes.filterNot { it.id == editingId })
+                    textDialog = null
                 }
-            }
+            },
+            onDismiss = { textDialog = null }
         )
     }
 
@@ -1383,4 +1359,108 @@ private fun DockDivider() {
             .height(22.dp)
             .background(Color.White.copy(alpha = 0.18f))
     )
+}
+
+/**
+ * Keyboard-safe text annotation dialog.
+ *
+ * - The Save/Add button lives in a pinned header row, so the soft keyboard can never cover it.
+ * - In landscape / split-screen the dialog splits into two halves: the text editor sits on the
+ *   left side and the right side is left free for the keyboard.
+ * - `decorFitsSystemWindows = false` + `imePadding()` keeps the whole card above the IME.
+ */
+@Composable
+private fun TeacherTextAnnotationDialog(
+    state: TextDialogState,
+    onSave: (String) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    var value by remember(state) { mutableStateOf(state.initialText) }
+    val canSave = value.isNotBlank()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            val isSplit = maxWidth > maxHeight && maxWidth >= 480.dp
+            val cardModifier = if (isSplit) {
+                Modifier
+                    .align(Alignment.TopStart)
+                    .widthIn(max = (maxWidth * 0.5f).coerceAtLeast(260.dp))
+            } else {
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp,
+                shadowElevation = 12.dp,
+                modifier = cardModifier
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Pinned action header: always visible above the keyboard
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.teacher_text_dialog_title),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1
+                        )
+                        if (onDelete != null) {
+                            TextButton(onClick = onDelete) {
+                                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        TextButton(onClick = onDismiss) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                        TextButton(enabled = canSave, onClick = { onSave(value.trim().take(300)) }) {
+                            Text(
+                                stringResource(
+                                    if (state.editingId != null) R.string.teacher_text_update else R.string.teacher_text_add
+                                ),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { value = it.take(300) },
+                        placeholder = { Text(stringResource(R.string.teacher_text_hint)) },
+                        minLines = 2,
+                        maxLines = 5,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("teacher_text_input")
+                    )
+                }
+            }
+        }
+    }
 }

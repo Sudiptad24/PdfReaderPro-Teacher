@@ -169,6 +169,8 @@ class HomeViewModel(
                 // Clean up missing files from favorites and recent
                 favoriteRepository.cleanupMissingFiles()
                 recentRepository.cleanupMissingFiles()
+                // Drop category mappings that point to deleted files
+                categoryRepository.removeMissingDocumentPaths()
                 // Refresh PDF list
                 pdfFileRepository.refreshPdfs()
             } catch (e: Exception) {
@@ -305,6 +307,7 @@ class HomeViewModel(
                 if (success) {
                     favoriteRepository.removeFavorite(path)
                     recentRepository.removeRecent(path)
+                    categoryRepository.clearDocumentCategories(path)
                     successCount++
                 } else {
                     failCount++
@@ -330,6 +333,8 @@ class HomeViewModel(
                 favoriteRepository.updatePath(oldPath, newPath, newFileName)
                 // Update path in recent if present
                 recentRepository.updatePath(oldPath, newPath, newFileName)
+                // Keep category membership pointing at the renamed file
+                categoryRepository.updateDocumentPath(oldPath, newPath)
                 // Refresh the file list
                 pdfFileRepository.refreshPdfs()
                 onComplete(true)
@@ -360,6 +365,8 @@ class HomeViewModel(
                 favoriteRepository.removeFavorite(path)
                 // Remove from recent if present
                 recentRepository.removeRecent(path)
+                // Remove stale category membership for this path
+                categoryRepository.clearDocumentCategories(path)
                 // Refresh the file list
                 pdfFileRepository.refreshPdfs()
                 onComplete(true)

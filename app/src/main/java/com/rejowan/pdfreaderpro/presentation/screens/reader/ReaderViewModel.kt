@@ -13,7 +13,12 @@ import com.rejowan.pdfreaderpro.data.local.database.entity.BookmarkEntity
 import com.rejowan.pdfreaderpro.data.local.database.dao.FilePreferenceDao
 import com.rejowan.pdfreaderpro.data.local.database.entity.SignatureEntity
 import com.rejowan.pdfreaderpro.data.local.database.entity.FilePreferenceEntity
+import com.rejowan.pdfreaderpro.data.local.database.entity.AnnotationEntity
+import com.rejowan.pdfreaderpro.data.mapper.ANNOTATION_TYPE_POINTER_SHAPE
+import com.rejowan.pdfreaderpro.data.mapper.decodePointerShapes
+import com.rejowan.pdfreaderpro.data.mapper.encodePointerShapes
 import com.rejowan.pdfreaderpro.data.mapper.toEntity
+import kotlinx.coroutines.Job
 import com.rejowan.pdfreaderpro.data.mapper.toRendered
 import com.rejowan.pdfreaderpro.data.mapper.toHighlight
 import com.rejowan.pdfreaderpro.data.mapper.toInkDrawing
@@ -103,6 +108,7 @@ class ReaderViewModel(
     private val _events = Channel<ReaderEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
+    private var pointerShapeSaveJob: Job? = null
     private var pdfViewer: PdfViewer? = null
     private var storedLastPage: Int? = null
     private var isFirstOpen: Boolean = true
@@ -230,6 +236,14 @@ class ReaderViewModel(
             }
             .launchIn(viewModelScope)
 
+        // Restore persisted teacher pointer shapes (arrows, shapes and text annotations).
+        annotationDao.getPointerShapeRowsForPdf(pdfPath)
+            .onEach { rows ->
+                val shapes = decodePointerShapes(rows.firstOrNull()?.content)
+                _state.update { it.copy(pointerShapes = shapes) }
+            }
+            .launchIn(viewModelScope)
+
         // Observe this document's own settings, which are separate from the global ones
         filePreferenceDao.observe(pdfPath)
             .onEach { preference ->
@@ -281,6 +295,38 @@ class ReaderViewModel(
 
     private fun renderInkDrawings(drawings: List<InkDrawing>) {
         pdfViewer?.setInkDrawings(drawings.map { it.toRendered() })
+    }
+
+    /** Persists teacher shapes (debounced) into a single annotation row for this PDF. */
+    private fun persistPointerShapes(shapes: List<com.rejowan.pdfreaderpro.presentation.screens.reader.TeacherPointerShape>) {
+        pointerShapeSaveJob?.cancel()
+        pointerShapeSaveJob = viewModelScope.launch {
+            delay(120)
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val existing = annotationDao.getPointerShapeEntityForPdf(pdfPath)
+                    val json = encodePointerShapes(shapes)
+                    if (shapes.isEmpty()) {
+                        if (existing != null) annotationDao.deleteById(existing.id)
+                    } else if (existing == null) {
+                        annotationDao.insert(
+                            AnnotationEntity(
+                                pdfPath = pdfPath,
+                                pageNumber = 0,
+                                type = ANNOTATION_TYPE_POINTER_SHAPE,
+                                content = json
+                            )
+                        )
+                    } else {
+                        annotationDao.update(
+                            existing.copy(content = json, updatedAt = System.currentTimeMillis())
+                        )
+                    }
+                }.onFailure { err ->
+                    Timber.w(err, "Failed to persist pointer shapes")
+                }
+            }
+        }
     }
 
     private fun renderStickyNotes() {
@@ -1240,16 +1286,27 @@ class ReaderViewModel(
             }
             is ReaderAction.ClearPageDrawings -> {
                 val pageStrokes = _state.value.inkDrawings.filter { it.pageNumber == action.page }
-                if (pageStrokes.isEmpty()) return
+                val pageShapes = _state.value.pointerShapes.filter { it.pageNumber == action.page }
+                if (pageStrokes.isEmpty() && pageShapes.isEmpty()) return
                 viewModelScope.launch {
-                    annotationDao.deleteInkForPage(pdfPath, action.page)
+                    if (pageStrokes.isNotEmpty()) {
+                        annotationDao.deleteInkForPage(pdfPath, action.page)
+                    }
                     _state.update { state ->
-                        val undoList = state.inkUndoStack[action.page].orEmpty() + InkUndoOp.Removed(pageStrokes)
+                        val remainingShapes = if (pageShapes.isEmpty()) {
+                            state.pointerShapes
+                        } else {
+                            state.pointerShapes.filterNot { it.pageNumber == action.page }
+                        }
+                        val undoList = state.inkUndoStack[action.page].orEmpty() +
+                            (if (pageStrokes.isNotEmpty()) listOf(InkUndoOp.Removed(pageStrokes)) else emptyList())
                         state.copy(
+                            pointerShapes = remainingShapes,
                             inkUndoStack = state.inkUndoStack + (action.page to undoList),
                             inkRedoStack = state.inkRedoStack - action.page
                         )
                     }
+                    if (pageShapes.isNotEmpty()) persistPointerShapes(_state.value.pointerShapes)
                 }
             }
             is ReaderAction.ToggleStickyNotePlacement -> {
@@ -1570,6 +1627,7 @@ class ReaderViewModel(
             }
             is ReaderAction.SetPointerShapes -> {
                 _state.update { it.copy(pointerShapes = action.shapes) }
+                persistPointerShapes(action.shapes)
             }
             is ReaderAction.DeleteHighlight -> {
                 viewModelScope.launch {
@@ -1635,7 +1693,7 @@ class ReaderViewModel(
 
             is ReaderAction.ShowBakeHighlightsDialog -> {
                 val s = _state.value
-                if (s.highlights.isEmpty() && s.inkDrawings.isEmpty() && s.stickyNotes.isEmpty()) {
+                if (s.highlights.isEmpty() && s.inkDrawings.isEmpty() && s.stickyNotes.isEmpty() && s.pointerShapes.isEmpty()) {
                     viewModelScope.launch {
                         _events.send(
                             ReaderEvent.ShowMessage(
@@ -2215,7 +2273,7 @@ class ReaderViewModel(
      */
     fun exportAnnotatedPdfToUri(uri: android.net.Uri) {
         val snapshot = _state.value
-        if (snapshot.highlights.isEmpty() && snapshot.inkDrawings.isEmpty() && snapshot.stickyNotes.isEmpty()) return
+        if (snapshot.highlights.isEmpty() && snapshot.inkDrawings.isEmpty() && snapshot.stickyNotes.isEmpty() && snapshot.pointerShapes.isEmpty()) return
 
         viewModelScope.launch {
             _state.update { it.copy(isSavingAnnotatedPdf = true) }
@@ -2227,7 +2285,8 @@ class ReaderViewModel(
                             destination = output,
                             highlights = snapshot.highlights,
                             inkDrawings = snapshot.inkDrawings,
-                            stickyNotes = snapshot.stickyNotes
+                            stickyNotes = snapshot.stickyNotes,
+                            pointerShapes = snapshot.pointerShapes
                         )
                     } ?: throw IOException("Could not open the destination file")
                 }
@@ -2256,7 +2315,7 @@ class ReaderViewModel(
     private fun saveAnnotatedPdfInPlace() {
         val snapshot = _state.value
         if (!snapshot.canSaveInPlace) return
-        if (snapshot.highlights.isEmpty() && snapshot.inkDrawings.isEmpty() && snapshot.stickyNotes.isEmpty()) return
+        if (snapshot.highlights.isEmpty() && snapshot.inkDrawings.isEmpty() && snapshot.stickyNotes.isEmpty() && snapshot.pointerShapes.isEmpty()) return
 
         viewModelScope.launch {
             _state.update { it.copy(isSavingAnnotatedPdf = true) }
@@ -2267,7 +2326,8 @@ class ReaderViewModel(
                         target = target,
                         highlights = snapshot.highlights,
                         inkDrawings = snapshot.inkDrawings,
-                        stickyNotes = snapshot.stickyNotes
+                        stickyNotes = snapshot.stickyNotes,
+                        pointerShapes = snapshot.pointerShapes
                     )
                     android.media.MediaScannerConnection.scanFile(
                         applicationContext, arrayOf(target.path), arrayOf("application/pdf"), null
@@ -2275,7 +2335,7 @@ class ReaderViewModel(
                     count
                 }
                 annotationDao.deleteAllForPdf(pdfPath)
-                _state.update { it.copy(inkUndoStack = emptyMap(), inkRedoStack = emptyMap()) }
+                _state.update { it.copy(inkUndoStack = emptyMap(), inkRedoStack = emptyMap(), pointerShapes = emptyList()) }
                 pageToRestoreAfterReload = snapshot.currentPage
                 pdfViewer?.loadFromFile(pdfPath)
                 _events.send(

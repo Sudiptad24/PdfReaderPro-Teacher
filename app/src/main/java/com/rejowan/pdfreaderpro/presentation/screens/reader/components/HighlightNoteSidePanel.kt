@@ -99,7 +99,6 @@ fun HighlightNoteSidePanel(
 ) {
     val noteText = BengaliTextRepairUtil.repairBengaliMojibake(highlight.note.orEmpty().trim())
     if (noteText.isEmpty()) return
-    val quoteText = BengaliTextRepairUtil.repairBengaliMojibake(highlight.text.trim())
     val accent = Color(highlight.color).copy(alpha = 1f)
 
     val transition = remember(highlight.id) {
@@ -265,45 +264,8 @@ fun HighlightNoteSidePanel(
                             )
                         }
 
-                        if (quoteText.isNotEmpty()) {
-                            Spacer(Modifier.height(14.dp))
-                            Staggered(delayMillis = 150) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(accent.copy(alpha = 0.13f))
-                                        .height(IntrinsicSize.Min)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(3.dp)
-                                            .fillMaxHeight()
-                                            .background(accent)
-                                    )
-                                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                        Text(
-                                            text = stringResource(R.string.note_panel_highlighted),
-                                            color = accent,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(
-                                            text = "\u201C$quoteText\u201D",
-                                            color = Color.White.copy(alpha = 0.88f),
-                                            maxLines = 3,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontStyle = FontStyle.Italic,
-                                                fontSize = 14.sp,
-                                                lineHeight = 20.sp
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
+                        // No highlighted-text quote here: only the saved note is shown,
+                        // which keeps the panel compact and avoids repeating page text.
                         Spacer(Modifier.height(14.dp))
                         Box(
                             modifier = Modifier

@@ -64,6 +64,17 @@ class StudyTimerViewModel(
     private var countdownJob: Job? = null
     private var stopwatchJob: Job? = null
 
+    /** Wall-clock anchor for countdown mode: the moment the timer should hit zero. */
+    private var countdownEndAt: Long = 0L
+
+    /** Wall-clock anchor for stopwatch mode: System.currentTimeMillis() - elapsed. */
+    private var stopwatchAnchorStart: Long = 0L
+    private var stopwatchBase: Long = 0L
+
+    init {
+        restorePersistedTimer()
+    }
+
     private fun loadInitialState(): StudyTimerState {
         val savedPreset = prefs.getString(KEY_SOUND_PRESET, null)?.let {
             runCatching { StudyTimerSoundPreset.valueOf(it) }.getOrNull()
@@ -83,9 +94,116 @@ class StudyTimerViewModel(
         )
     }
 
+    /**
+     * Restores the timer after process death / reopen. Because the countdown and stopwatch
+     * are anchored to wall-clock time, a killed app resumes at the correct time instead of
+     * restarting from scratch. If a countdown finished while the app was gone, the alarm is
+     * triggered on return.
+     */
+    private fun restorePersistedTimer() {
+        val now = System.currentTimeMillis()
+        val running = prefs.getBoolean(KEY_TIMER_RUNNING, false)
+        val mode = runCatching {
+            TimerMode.valueOf(prefs.getString(KEY_ACTIVE_MODE, TimerMode.POMODORO.name) ?: TimerMode.POMODORO.name)
+        }.getOrDefault(TimerMode.POMODORO)
+        val phase = runCatching {
+            PomodoroPhase.valueOf(prefs.getString(KEY_PHASE, PomodoroPhase.FOCUS.name) ?: PomodoroPhase.FOCUS.name)
+        }.getOrDefault(PomodoroPhase.FOCUS)
+        val completed = prefs.getInt(KEY_COMPLETED_SESSIONS, 0)
+        val alarmPending = prefs.getBoolean(KEY_ALARM_PENDING, false)
+        val pausedFlag = prefs.getBoolean(KEY_PAUSED, false)
+
+        if (running) {
+            if (mode == TimerMode.STOPWATCH) {
+                stopwatchAnchorStart = prefs.getLong(KEY_STOPWATCH_START, 0L)
+                stopwatchBase = prefs.getLong(KEY_STOPWATCH_BASE, 0L)
+                val elapsed = (now - stopwatchAnchorStart).coerceAtLeast(0L) + stopwatchBase
+                _state.update {
+                    it.copy(
+                        mode = TimerMode.STOPWATCH,
+                        pomodoroPhase = phase,
+                        stopwatchMillis = elapsed,
+                        isRunning = true,
+                        isPaused = false,
+                        completedSessionsCount = completed
+                    )
+                }
+                startStopwatchLoop()
+            } else {
+                val endAt = prefs.getLong(KEY_END_AT, 0L)
+                val remaining = ((endAt - now + 999L) / 1000L).toInt().coerceAtLeast(0)
+                if (remaining > 0) {
+                    countdownEndAt = endAt
+                    val savedTotal = prefs.getInt(KEY_TOTAL_SECONDS, remaining)
+                    _state.update {
+                        it.copy(
+                            mode = mode,
+                            pomodoroPhase = phase,
+                            totalSeconds = savedTotal.coerceAtLeast(remaining),
+                            remainingSeconds = remaining,
+                            isRunning = true,
+                            isPaused = false,
+                            completedSessionsCount = completed
+                        )
+                    }
+                    startCountdownLoop()
+                } else {
+                    prefs.edit()
+                        .putBoolean(KEY_TIMER_RUNNING, false)
+                        .putBoolean(KEY_PAUSED, false)
+                        .putInt(KEY_REMAINING, 0)
+                        .putBoolean(KEY_ALARM_PENDING, false)
+                        .apply()
+                    _state.update {
+                        it.copy(
+                            mode = mode,
+                            pomodoroPhase = phase,
+                            remainingSeconds = 0,
+                            isRunning = false,
+                            isPaused = false,
+                            isAlarmTriggered = true,
+                            completedSessionsCount = completed
+                        )
+                    }
+                    StudyTimerService.stop(getApplication())
+                }
+            }
+            return
+        }
+
+        // Not running: restore the last paused/stopped snapshot
+        val savedRemaining = prefs.getInt(KEY_REMAINING, -1)
+        _state.update { current ->
+            var next = current.copy(
+                mode = mode,
+                pomodoroPhase = phase,
+                completedSessionsCount = completed,
+                isRunning = false,
+                isPaused = pausedFlag
+            )
+            if (mode == TimerMode.STOPWATCH) {
+                next = next.copy(stopwatchMillis = prefs.getLong(KEY_STOPWATCH_BASE, 0L))
+            } else if (savedRemaining >= 0) {
+                val total = prefs.getInt(KEY_TOTAL_SECONDS, current.totalSeconds).coerceAtLeast(savedRemaining)
+                next = next.copy(totalSeconds = total, remainingSeconds = savedRemaining)
+            } else if (mode == TimerMode.POMODORO) {
+                val default = phase.defaultMinutes * 60
+                next = next.copy(totalSeconds = default, remainingSeconds = default)
+            }
+            if (alarmPending) next = next.copy(isAlarmTriggered = true)
+            next
+        }
+        if (alarmPending) {
+            prefs.edit().putBoolean(KEY_ALARM_PENDING, false).apply()
+            if (_state.value.alarmSoundEnabled) playAlarmSound()
+        }
+    }
+
     fun setMode(mode: TimerMode) {
         if (_state.value.mode == mode) return
         stopTimers()
+        StudyTimerService.stop(getApplication())
+        stopAlarmSound()
         _state.update { current ->
             when (mode) {
                 TimerMode.POMODORO -> {
@@ -121,10 +239,13 @@ class StudyTimerViewModel(
                 }
             }
         }
+        persistSnapshot(paused = false)
     }
 
     fun setPomodoroPhase(phase: PomodoroPhase) {
         stopTimers()
+        StudyTimerService.stop(getApplication())
+        stopAlarmSound()
         _state.update {
             it.copy(
                 pomodoroPhase = phase,
@@ -135,11 +256,14 @@ class StudyTimerViewModel(
                 isAlarmTriggered = false
             )
         }
+        persistSnapshot(paused = false)
     }
 
     fun setCustomDurationMinutes(minutes: Int) {
         val validMinutes = minutes.coerceIn(1, 360)
         stopTimers()
+        StudyTimerService.stop(getApplication())
+        stopAlarmSound()
         _state.update {
             it.copy(
                 totalSeconds = validMinutes * 60,
@@ -149,6 +273,7 @@ class StudyTimerViewModel(
                 isAlarmTriggered = false
             )
         }
+        persistSnapshot(paused = false)
     }
 
     fun togglePlayPause() {
@@ -161,22 +286,82 @@ class StudyTimerViewModel(
 
     fun start() {
         if (_state.value.isRunning) return
-        _state.update { it.copy(isRunning = true, isPaused = false, isAlarmTriggered = false) }
+        val current = _state.value
+        val now = System.currentTimeMillis()
 
-        if (_state.value.mode == TimerMode.STOPWATCH) {
-            startStopwatch()
+        if (current.mode == TimerMode.STOPWATCH) {
+            stopwatchAnchorStart = now
+            stopwatchBase = current.stopwatchMillis
+            _state.update { it.copy(isRunning = true, isPaused = false, isAlarmTriggered = false) }
+            prefs.edit()
+                .putBoolean(KEY_TIMER_RUNNING, true)
+                .putBoolean(KEY_PAUSED, false)
+                .putString(KEY_ACTIVE_MODE, TimerMode.STOPWATCH.name)
+                .putLong(KEY_STOPWATCH_START, stopwatchAnchorStart)
+                .putLong(KEY_STOPWATCH_BASE, stopwatchBase)
+                .putString(KEY_PHASE, current.pomodoroPhase.name)
+                .putInt(KEY_COMPLETED_SESSIONS, current.completedSessionsCount)
+                .putBoolean(KEY_ALARM_PENDING, false)
+                .apply()
+            startStopwatchLoop()
+            StudyTimerService.start(
+                getApplication(),
+                TimerMode.STOPWATCH,
+                endAt = 0L,
+                stopwatchStart = stopwatchAnchorStart,
+                stopwatchBase = stopwatchBase
+            )
         } else {
-            startCountdown()
+            val remaining = if (current.remainingSeconds <= 0) current.totalSeconds else current.remainingSeconds
+            countdownEndAt = now + remaining * 1000L
+            _state.update {
+                it.copy(
+                    remainingSeconds = remaining,
+                    isRunning = true,
+                    isPaused = false,
+                    isAlarmTriggered = false
+                )
+            }
+            prefs.edit()
+                .putBoolean(KEY_TIMER_RUNNING, true)
+                .putBoolean(KEY_PAUSED, false)
+                .putString(KEY_ACTIVE_MODE, current.mode.name)
+                .putLong(KEY_END_AT, countdownEndAt)
+                .putInt(KEY_TOTAL_SECONDS, current.totalSeconds)
+                .putString(KEY_PHASE, current.pomodoroPhase.name)
+                .putInt(KEY_COMPLETED_SESSIONS, current.completedSessionsCount)
+                .putBoolean(KEY_ALARM_PENDING, false)
+                .apply()
+            startCountdownLoop()
+            StudyTimerService.start(
+                getApplication(),
+                current.mode,
+                endAt = countdownEndAt,
+                stopwatchStart = 0L,
+                stopwatchBase = 0L
+            )
         }
     }
 
     fun pause() {
+        val current = _state.value
+        val now = System.currentTimeMillis()
+        if (current.mode == TimerMode.STOPWATCH) {
+            stopwatchBase = (now - stopwatchAnchorStart).coerceAtLeast(0L) + stopwatchBase
+            _state.update { it.copy(stopwatchMillis = stopwatchBase) }
+        } else if (current.isRunning) {
+            val remaining = ((countdownEndAt - now + 999L) / 1000L).toInt().coerceAtLeast(0)
+            _state.update { it.copy(remainingSeconds = remaining) }
+        }
         stopTimers()
+        StudyTimerService.stop(getApplication())
         _state.update { it.copy(isRunning = false, isPaused = true) }
+        persistSnapshot(paused = true)
     }
 
     fun reset() {
         stopTimers()
+        StudyTimerService.stop(getApplication())
         stopAlarmSound()
         _state.update { current ->
             when (current.mode) {
@@ -208,6 +393,7 @@ class StudyTimerViewModel(
                 }
             }
         }
+        persistSnapshot(paused = false)
     }
 
     fun recordLap() {
@@ -283,44 +469,60 @@ class StudyTimerViewModel(
 
     fun dismissAlarm() {
         stopAlarmSound()
+        prefs.edit().putBoolean(KEY_ALARM_PENDING, false).apply()
         _state.update { it.copy(isAlarmTriggered = false) }
     }
 
-    private fun startCountdown() {
+    private fun startCountdownLoop() {
         countdownJob?.cancel()
         countdownJob = viewModelScope.launch {
-            while (isActive && _state.value.remainingSeconds > 0) {
-                delay(1000L)
-                val newRemaining = _state.value.remainingSeconds - 1
-                if (newRemaining <= 0) {
-                    _state.update {
-                        it.copy(
-                            remainingSeconds = 0,
-                            isRunning = false,
-                            isPaused = false,
-                            isAlarmTriggered = true,
-                            completedSessionsCount = if (it.pomodoroPhase == PomodoroPhase.FOCUS) it.completedSessionsCount + 1 else it.completedSessionsCount
-                        )
-                    }
-                    if (_state.value.alarmSoundEnabled) {
-                        playAlarmSound()
-                    }
+            while (isActive) {
+                val now = System.currentTimeMillis()
+                val remainingMs = (countdownEndAt - now).coerceAtLeast(0L)
+                val remaining = ((remainingMs + 999L) / 1000L).toInt()
+                if (remaining <= 0) {
+                    finishCountdown()
                     break
-                } else {
-                    _state.update { it.copy(remainingSeconds = newRemaining) }
                 }
+                if (_state.value.remainingSeconds != remaining) {
+                    _state.update { it.copy(remainingSeconds = remaining) }
+                }
+                delay(200L)
             }
         }
     }
 
-    private fun startStopwatch() {
+    private fun finishCountdown() {
+        _state.update { current ->
+            current.copy(
+                remainingSeconds = 0,
+                isRunning = false,
+                isPaused = false,
+                isAlarmTriggered = true,
+                completedSessionsCount = if (current.pomodoroPhase == PomodoroPhase.FOCUS) {
+                    current.completedSessionsCount + 1
+                } else current.completedSessionsCount
+            )
+        }
+        val finished = _state.value
+        prefs.edit()
+            .putBoolean(KEY_TIMER_RUNNING, false)
+            .putBoolean(KEY_PAUSED, false)
+            .putInt(KEY_REMAINING, 0)
+            .putInt(KEY_COMPLETED_SESSIONS, finished.completedSessionsCount)
+            .putBoolean(KEY_ALARM_PENDING, false)
+            .apply()
+        StudyTimerService.stop(getApplication())
+        if (finished.alarmSoundEnabled) playAlarmSound()
+    }
+
+    private fun startStopwatchLoop() {
         stopwatchJob?.cancel()
         stopwatchJob = viewModelScope.launch {
-            val startTime = System.currentTimeMillis() - _state.value.stopwatchMillis
             while (isActive) {
-                delay(33L)
-                val elapsed = System.currentTimeMillis() - startTime
+                val elapsed = (System.currentTimeMillis() - stopwatchAnchorStart).coerceAtLeast(0L) + stopwatchBase
                 _state.update { it.copy(stopwatchMillis = elapsed) }
+                delay(33L)
             }
         }
     }
@@ -330,6 +532,21 @@ class StudyTimerViewModel(
         countdownJob = null
         stopwatchJob?.cancel()
         stopwatchJob = null
+    }
+
+    private fun persistSnapshot(paused: Boolean) {
+        val s = _state.value
+        prefs.edit()
+            .putBoolean(KEY_TIMER_RUNNING, false)
+            .putBoolean(KEY_PAUSED, paused)
+            .putString(KEY_ACTIVE_MODE, s.mode.name)
+            .putInt(KEY_REMAINING, if (s.mode == TimerMode.STOPWATCH) 0 else s.remainingSeconds)
+            .putInt(KEY_TOTAL_SECONDS, s.totalSeconds)
+            .putLong(KEY_STOPWATCH_BASE, if (s.mode == TimerMode.STOPWATCH) s.stopwatchMillis else 0L)
+            .putString(KEY_PHASE, s.pomodoroPhase.name)
+            .putInt(KEY_COMPLETED_SESSIONS, s.completedSessionsCount)
+            .putBoolean(KEY_ALARM_PENDING, false)
+            .apply()
     }
 
     private fun playAlarmSound() {
@@ -345,6 +562,7 @@ class StudyTimerViewModel(
         super.onCleared()
         stopTimers()
         stopAlarmSound()
+        // Note: the foreground service keeps running in the background on purpose.
     }
 
     private companion object {
@@ -353,5 +571,16 @@ class StudyTimerViewModel(
         const val KEY_CUSTOM_URI = "custom_audio_uri"
         const val KEY_CUSTOM_NAME = "custom_audio_name"
         const val KEY_ALARM_ENABLED = "alarm_sound_enabled"
+        const val KEY_TIMER_RUNNING = "timer_running"
+        const val KEY_PAUSED = "timer_paused"
+        const val KEY_ACTIVE_MODE = "timer_active_mode"
+        const val KEY_END_AT = "timer_end_at"
+        const val KEY_STOPWATCH_START = "timer_stopwatch_start"
+        const val KEY_STOPWATCH_BASE = "timer_stopwatch_base"
+        const val KEY_REMAINING = "timer_remaining"
+        const val KEY_TOTAL_SECONDS = "timer_total_seconds"
+        const val KEY_ALARM_PENDING = "timer_alarm_pending"
+        const val KEY_PHASE = "timer_pomodoro_phase"
+        const val KEY_COMPLETED_SESSIONS = "timer_completed_sessions"
     }
 }

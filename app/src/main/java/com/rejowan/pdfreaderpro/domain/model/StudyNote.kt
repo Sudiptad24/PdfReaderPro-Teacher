@@ -20,5 +20,6 @@ data class StudyNote(
     val content: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val exportedPdfPath: String? = null
+    val exportedPdfPath: String? = null,
+    val credit: String = ""
 )
