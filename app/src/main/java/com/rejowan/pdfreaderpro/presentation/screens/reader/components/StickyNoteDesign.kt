@@ -75,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rejowan.pdfreaderpro.R
@@ -465,6 +466,7 @@ fun ModernStickyNotePaperDialog(
                 RedPushPin(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .zIndex(2f)
                         .pointerInput(note.id) {
                             detectDragGestures { change, dragAmount ->
                                 change.consume()

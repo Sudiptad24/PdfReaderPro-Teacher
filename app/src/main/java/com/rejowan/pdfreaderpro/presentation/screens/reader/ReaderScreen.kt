@@ -74,7 +74,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotePaperViewerDialog
-import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotesListDialog
 import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.presentation.components.pdf.PdfViewer
@@ -126,7 +125,6 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.Signature
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StealthCornerLockButton
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNoteEditorDialog
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotesPageOverlay
-import com.rejowan.pdfreaderpro.presentation.screens.reader.components.PageEdgeTurnControls
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherClassControlBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherDrawingDock
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherDrawingOverlay
@@ -212,7 +210,6 @@ fun ReaderScreen(
     var pendingNoteHighlightId by remember { mutableStateOf<Long?>(null) }
     var pendingStickyCoords by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
-    var showStickyNotesList by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.editingHighlightId, state.highlights, state.documentHighlights) {
         val editingId = state.editingHighlightId
@@ -913,10 +910,9 @@ fun ReaderScreen(
 
                 // Minimal controls for teaching on a mirrored TV. The PDF remains
                 // unobstructed until the teacher taps the page, and stays hidden when locked.
-                val classBarVisible = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode &&
-                    !state.isHighlightPickerVisible && state.pendingSelection == null && state.capturedSelection == null
                 TeacherClassControlBar(
-                    isVisible = classBarVisible,
+                    isVisible = state.isClassMode && state.isClassControlsVisible && !state.isScreenLocked && !state.isDrawingMode &&
+                        !state.isHighlightPickerVisible && state.pendingSelection == null && state.capturedSelection == null,
                     currentPage = state.currentPage,
                     totalPages = state.totalPages,
                     onPreviousPage = { viewModel.onAction(ReaderAction.PreviousPage) },
@@ -924,26 +920,18 @@ fun ReaderScreen(
                     onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
                     onOpenDraw = { viewModel.onAction(ReaderAction.ToggleDrawingMode) },
                     onPlaceStickyNote = { viewModel.onAction(ReaderAction.ToggleStickyNotePlacement) },
-                    onOpenNotesList = { showStickyNotesList = true },
+                    onOpenNotesList = { viewModel.onAction(ReaderAction.ShowHighlightsSheet()) },
                     onOpenAiStudy = openAiStudy,
                     onFitPage = { viewModel.onAction(ReaderAction.ZoomFitPage) },
                     onExitClassMode = { viewModel.onAction(ReaderAction.ToggleClassMode) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
 
-                // Gaming-style left/right page turn pads on the screen edges, so pages/slides
-                // can be changed easily by either thumb even over a white PDF background.
-                PageEdgeTurnControls(
-                    isVisible = classBarVisible && state.totalPages > 1,
-                    onPreviousPage = { viewModel.onAction(ReaderAction.PreviousPage) },
-                    onNextPage = { viewModel.onAction(ReaderAction.NextPage) }
-                )
-
                 // Teacher mirror-friendly drawing dock (available both in Class Mode and quick-launched from Lock Mode)
                 val currentInkCount = state.inkDrawings.count { it.pageNumber == state.currentPage }
                 val canUndoDraw = state.inkUndoStack[state.currentPage].orEmpty().isNotEmpty()
                 val canRedoDraw = state.inkRedoStack[state.currentPage].orEmpty().isNotEmpty()
-                val hasAnyAnnotations = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty() || state.pointerShapes.isNotEmpty()
+                val hasAnyAnnotations = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty()
                 TeacherDrawingDock(
                     isVisible = state.isDrawingMode,
                     activeTool = state.activeDrawTool,
@@ -1391,7 +1379,7 @@ fun ReaderScreen(
                 viewModel.onAction(ReaderAction.StartSigning)
             },
             isPasswordProtected = state.isPasswordProtected,
-            hasHighlights = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty() || state.pointerShapes.isNotEmpty(),
+            hasHighlights = state.highlights.isNotEmpty() || state.inkDrawings.isNotEmpty() || state.stickyNotes.isNotEmpty(),
             onBookmarksClick = {
                 viewModel.onAction(ReaderAction.ShowBookmarksSheet)
             },
@@ -1482,25 +1470,12 @@ fun ReaderScreen(
         onDismiss = { viewModel.onAction(ReaderAction.HideTopBarMenu) }
     )
 
-    // Teacher Class Mode "Notes" button: shows sticky notes instead of highlights.
-    if (showStickyNotesList) {
-        StickyNotesListDialog(
-            notes = (state.stickyNotes + state.documentStickyNotes).sortedBy { it.pageNumber },
-            onNoteClick = { note ->
-                showStickyNotesList = false
-                viewModel.onAction(ReaderAction.StickyNoteTapped(note.id))
-            },
-            onDismiss = { showStickyNotesList = false }
-        )
-    }
-
-    // Confirmation for writing highlights, ink drawings, shapes and sticky notes into PDF
+    // Confirmation for writing highlights, ink drawings, and sticky notes into PDF
     if (state.isBakeHighlightsDialogVisible) {
         BakeHighlightsDialog(
             highlightCount = state.highlights.size,
             inkCount = state.inkDrawings.size,
             stickyNoteCount = state.stickyNotes.size,
-            shapeCount = state.pointerShapes.size,
             canSaveInPlace = state.canSaveInPlace,
             onConfirm = { viewModel.onAction(ReaderAction.ConfirmBakeHighlights) },
             onConfirmInPlace = { viewModel.onAction(ReaderAction.ConfirmBakeAnnotationsInPlace) },

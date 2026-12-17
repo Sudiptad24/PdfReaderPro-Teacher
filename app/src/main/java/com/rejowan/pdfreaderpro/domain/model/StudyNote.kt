@@ -21,5 +21,6 @@ data class StudyNote(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val exportedPdfPath: String? = null,
+    /** Footer credit printed on every exported PDF page; blank uses the default. */
     val credit: String = ""
 )

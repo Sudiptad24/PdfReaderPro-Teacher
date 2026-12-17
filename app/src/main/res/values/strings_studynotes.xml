@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="study_note_edit">Edit</string>
+    <string name="study_note_edit_title">Edit note and PDF</string>
+    <string name="study_note_field_title">Title (PDF heading)</string>
+    <string name="study_note_field_text">PDF text</string>
+    <string name="study_note_field_text_hint">Supports **bold**, *italic*, # headings, - lists and tables</string>
+    <string name="study_note_field_credit">Footer credit</string>
+    <string name="study_note_field_credit_hint">Printed at the bottom of every PDF page</string>
+    <string name="ai_ask_chip">Ask AI</string>
+    <string name="ai_ask_dialog_title">Ask about this material</string>
+    <string name="ai_ask_custom_hint">Type your own question or instruction</string>
+    <string name="ai_ask_send_action">Ask</string>
+    <string name="ai_preset_key_points">Key points</string>
+    <string name="ai_preset_important_qa">Important Q&amp;A</string>
+    <string name="ai_preset_translate_bn">Translate to Bengali</string>
+    <string name="ai_preset_short_note">Short note</string>
+    <string name="ai_preset_example">Explain with example</string>
+    <string name="ai_preset_key_points_prompt">List the key points of this material as short bullet points.</string>
+    <string name="ai_preset_important_qa_prompt">Write the most important exam questions with short model answers from this material.</string>
+    <string name="ai_preset_translate_bn_prompt">Translate the main content of this material into simple Bengali.</string>
+    <string name="ai_preset_short_note_prompt">Write a very short revision note for this material that fits on one page.</string>
+    <string name="ai_preset_example_prompt">Explain this material step by step with easy real-life examples.</string>
+</resources>

@@ -73,6 +73,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.Highlight
@@ -99,6 +100,7 @@ fun HighlightNoteSidePanel(
 ) {
     val noteText = BengaliTextRepairUtil.repairBengaliMojibake(highlight.note.orEmpty().trim())
     if (noteText.isEmpty()) return
+    val quoteText = BengaliTextRepairUtil.repairBengaliMojibake(highlight.text.trim())
     val accent = Color(highlight.color).copy(alpha = 1f)
 
     val transition = remember(highlight.id) {
@@ -163,6 +165,7 @@ fun HighlightNoteSidePanel(
                 barProgress.animateTo(1f, animationSpec = tween(durationMillis = 700))
             }
 
+            Box(modifier = Modifier.width(panelWidth)) {
             Surface(
                 shape = RoundedCornerShape(28.dp),
                 color = Color.Transparent,
@@ -172,7 +175,8 @@ fun HighlightNoteSidePanel(
                 ),
                 shadowElevation = 26.dp,
                 modifier = Modifier
-                    .width(panelWidth)
+                    .fillMaxWidth()
+                    .padding(top = 16.dp)
                     .testTag("highlight_note_side_panel")
             ) {
                 Box(
@@ -224,9 +228,14 @@ fun HighlightNoteSidePanel(
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
+                                    text = stringResource(R.string.note_panel_title),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                                Text(
                                     text = stringResource(R.string.page_current, highlight.pageNumber + 1),
-                                    color = Color.White.copy(alpha = 0.72f),
-                                    style = MaterialTheme.typography.labelMedium
+                                    color = Color.White.copy(alpha = 0.55f),
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                             if (onSpeakNote != null) {
@@ -259,8 +268,45 @@ fun HighlightNoteSidePanel(
                             )
                         }
 
-                        // No highlighted-text quote here: only the saved note is shown,
-                        // which keeps the panel compact and avoids repeating page text.
+                        if (quoteText.isNotEmpty()) {
+                            Spacer(Modifier.height(14.dp))
+                            Staggered(delayMillis = 150) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(accent.copy(alpha = 0.13f))
+                                        .height(IntrinsicSize.Min)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(3.dp)
+                                            .fillMaxHeight()
+                                            .background(accent)
+                                    )
+                                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                        Text(
+                                            text = stringResource(R.string.note_panel_highlighted),
+                                            color = accent,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = "\u201C$quoteText\u201D",
+                                            color = Color.White.copy(alpha = 0.88f),
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontStyle = FontStyle.Italic,
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.sp
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Spacer(Modifier.height(14.dp))
                         Box(
                             modifier = Modifier
@@ -295,6 +341,15 @@ fun HighlightNoteSidePanel(
                         }
                     }
                 }
+            }
+                // The pin holds the note and always sits above the card.
+                RedPushPin(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(2f),
+                    pinSize = 40.dp,
+                    animateIn = true
+                )
             }
         }
     }

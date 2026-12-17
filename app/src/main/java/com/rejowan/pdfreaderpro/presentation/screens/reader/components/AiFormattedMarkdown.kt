@@ -30,9 +30,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rejowan.pdfreaderpro.util.StudyMarkdown
 
 private sealed interface MdBlock {
     data class Heading(val level: Int, val text: String) : MdBlock
@@ -41,15 +41,14 @@ private sealed interface MdBlock {
     data class NumberedItem(val marker: String, val text: String) : MdBlock
     data class Quote(val text: String) : MdBlock
     data class CodeBlock(val code: String) : MdBlock
+    data class Table(val header: List<String>, val rows: List<List<String>>) : MdBlock
     data object Divider : MdBlock
 }
 
-private val NUMBERED_ITEM_REGEX = Regex("^(\\s*)([0-9০-৯]{1,3}[.)])\\s+(.+)$")
-private val BULLET_ITEM_REGEX = Regex("^(\\s*)[-*•‣▪]\\s+(.+)$")
-private val HEADING_REGEX = Regex("^(#{1,6})\\s+(.+?)\\s*#*\\s*$")
-private val BOLD_HEADING_REGEX = Regex("^\\*\\*([^*]+?)\\*\\*:?$")
+private val NUMBERED_ITEM_REGEX = Regex("^([0-9০-৯]{1,3}[.)])\\s+(.+)$")
+private val BULLET_ITEM_REGEX = Regex("^(\\s*)[-*•]\\s+(.+)$")
+private val HEADING_REGEX = Regex("^(#{1,4})\\s+(.+)$")
 private val DIVIDER_REGEX = Regex("^([-*_])\\1{2,}\\s*$")
-private val LINK_REGEX = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
 
 @Composable
 fun AiFormattedMarkdown(
@@ -143,19 +142,26 @@ fun AiFormattedMarkdown(
 
                     is MdBlock.NumberedItem -> {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            Text(
-                                text = block.marker,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = bodySize,
-                                    lineHeight = bodyLineHeight,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = accentColor
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = accentColor.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = block.marker,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = if (isLargeDisplay) 13.sp else 12.sp
+                                    ),
+                                    color = accentColor,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                             Text(
                                 text = parseInlineMarkdown(block.text, accentColor, codeBg),
                                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -172,6 +178,7 @@ fun AiFormattedMarkdown(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = accentColor.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -217,6 +224,42 @@ fun AiFormattedMarkdown(
                         }
                     }
 
+                    is MdBlock.Table -> {
+                        val columns = maxOf(block.header.size, block.rows.maxOfOrNull { it.size } ?: 0)
+                            .coerceAtLeast(1)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column {
+                                MdTableRow(
+                                    cells = block.header,
+                                    columns = columns,
+                                    isHeader = true,
+                                    background = accentColor.copy(alpha = 0.14f),
+                                    accentColor = accentColor,
+                                    codeBg = codeBg,
+                                    textColor = onSurface,
+                                    fontSize = bodySize
+                                )
+                                block.rows.forEachIndexed { rowIndex, row ->
+                                    MdTableRow(
+                                        cells = row,
+                                        columns = columns,
+                                        isHeader = false,
+                                        background = if (rowIndex % 2 == 0) Color.Transparent else onSurface.copy(alpha = 0.045f),
+                                        accentColor = accentColor,
+                                        codeBg = codeBg,
+                                        textColor = onSurface,
+                                        fontSize = bodySize
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     MdBlock.Divider -> {
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
@@ -229,276 +272,73 @@ fun AiFormattedMarkdown(
     }
 }
 
-private fun parseMarkdownBlocks(input: String): List<MdBlock> {
-    val lines = input.replace("\r\n", "\n").replace("\r", "\n").lines()
-    val blocks = mutableListOf<MdBlock>()
-    val paraBuffer = StringBuilder()
-    val codeBuffer = StringBuilder()
-    var inCodeBlock = false
-
-    fun flushParagraph() {
-        if (paraBuffer.isNotEmpty()) {
-            blocks.add(MdBlock.Paragraph(paraBuffer.toString().trim()))
-            paraBuffer.clear()
+private fun parseMarkdownBlocks(input: String): List<MdBlock> =
+    StudyMarkdown.parseBlocks(input).map { block ->
+        when (block) {
+            is StudyMarkdown.Block.Heading -> MdBlock.Heading(block.level, block.text)
+            is StudyMarkdown.Block.Paragraph -> MdBlock.Paragraph(block.text)
+            is StudyMarkdown.Block.Bullet -> MdBlock.BulletItem(block.indent, block.text)
+            is StudyMarkdown.Block.Numbered -> MdBlock.NumberedItem(block.marker, block.text)
+            is StudyMarkdown.Block.Quote -> MdBlock.Quote(block.text)
+            is StudyMarkdown.Block.Code -> MdBlock.CodeBlock(block.code)
+            is StudyMarkdown.Block.Table -> MdBlock.Table(block.header, block.rows)
+            StudyMarkdown.Block.Divider -> MdBlock.Divider
         }
     }
 
-    for (rawLine in lines) {
-        val trimmed = rawLine.trim()
-
-        if (trimmed.startsWith("```")) {
-            flushParagraph()
-            if (inCodeBlock) {
-                blocks.add(MdBlock.CodeBlock(codeBuffer.toString().trimEnd()))
-                codeBuffer.clear()
-                inCodeBlock = false
-            } else {
-                inCodeBlock = true
-            }
-            continue
-        }
-
-        if (inCodeBlock) {
-            if (codeBuffer.isNotEmpty()) codeBuffer.append('\n')
-            codeBuffer.append(rawLine)
-            continue
-        }
-
-        if (trimmed.isEmpty()) {
-            flushParagraph()
-            continue
-        }
-
-        if (DIVIDER_REGEX.matches(trimmed)) {
-            flushParagraph()
-            blocks.add(MdBlock.Divider)
-            continue
-        }
-
-        val headingMatch = HEADING_REGEX.matchEntire(trimmed)
-        if (headingMatch != null) {
-            flushParagraph()
-            blocks.add(
-                MdBlock.Heading(
-                    level = headingMatch.groupValues[1].length,
-                    text = headingMatch.groupValues[2].trim()
-                )
-            )
-            continue
-        }
-
-        // AI models often return "**Section Title**" on its own line as a heading.
-        val boldHeading = BOLD_HEADING_REGEX.matchEntire(trimmed)
-        if (boldHeading != null && trimmed.length <= 90) {
-            flushParagraph()
-            blocks.add(MdBlock.Heading(level = 3, text = boldHeading.groupValues[1].trim()))
-            continue
-        }
-
-        if (trimmed.startsWith(">")) {
-            flushParagraph()
-            blocks.add(MdBlock.Quote(trimmed.removePrefix(">").trim()))
-            continue
-        }
-
-        val bulletMatch = BULLET_ITEM_REGEX.matchEntire(rawLine)
-        if (bulletMatch != null) {
-            flushParagraph()
-            val indentSpaces = bulletMatch.groupValues[1].length / 2
-            blocks.add(
-                MdBlock.BulletItem(
-                    indent = indentSpaces,
-                    text = bulletMatch.groupValues[2].trim()
-                )
-            )
-            continue
-        }
-
-        val numberedMatch = NUMBERED_ITEM_REGEX.matchEntire(trimmed)
-        if (numberedMatch != null) {
-            flushParagraph()
-            blocks.add(
-                MdBlock.NumberedItem(
-                    marker = numberedMatch.groupValues[2].trim(),
-                    text = numberedMatch.groupValues[3].trim()
-                )
-            )
-            continue
-        }
-
-        if (paraBuffer.isNotEmpty()) paraBuffer.append(' ')
-        paraBuffer.append(trimmed)
-    }
-
-    if (inCodeBlock && codeBuffer.isNotEmpty()) {
-        blocks.add(MdBlock.CodeBlock(codeBuffer.toString().trimEnd()))
-    }
-    flushParagraph()
-    return blocks
-}
-
-/**
- * Converts inline Markdown (bold, italic, bold-italic, bold-underline, inline code, links,
- * strikethrough) into styled text. Stray/unpaired markers are dropped instead of being
- * shown as raw `*` characters, so AI output never displays leftover asterisks.
- */
 private fun parseInlineMarkdown(
     text: String,
     accentColor: Color,
     codeBg: Color
-): AnnotatedString = buildAnnotatedString {
-    appendInline(this, text, accentColor, codeBg, baseWeight = null, baseItalic = false)
+): AnnotatedString {
+    val inline = StudyMarkdown.parseInline(text)
+    return buildAnnotatedString {
+        append(inline.text)
+        inline.spans.forEach { span ->
+            val style = when (span.style) {
+                StudyMarkdown.InlineStyle.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
+                StudyMarkdown.InlineStyle.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
+                StudyMarkdown.InlineStyle.CODE -> SpanStyle(
+                    fontFamily = FontFamily.Monospace,
+                    background = codeBg,
+                    color = accentColor,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            addStyle(style, span.start, span.end)
+        }
+    }
 }
 
-private fun appendInline(
-    out: AnnotatedString.Builder,
-    text: String,
+@Composable
+private fun MdTableRow(
+    cells: List<String>,
+    columns: Int,
+    isHeader: Boolean,
+    background: Color,
     accentColor: Color,
     codeBg: Color,
-    baseWeight: FontWeight?,
-    baseItalic: Boolean
+    textColor: Color,
+    fontSize: androidx.compose.ui.unit.TextUnit
 ) {
-    var i = 0
-    val len = text.length
-    while (i < len) {
-        val ch = text[i]
-        when {
-            ch == '\\' && i + 1 < len && text[i + 1] in "*_`[]()#-~" -> {
-                out.append(text[i + 1])
-                i += 2
-            }
-
-            text.startsWith("**", i) || text.startsWith("__", i) -> {
-                val marker = text.substring(i, i + 2)
-                val triple = i + 2 < len && text.startsWith(marker[0].toString(), i + 2)
-                if (triple) {
-                    // ***bold italic***
-                    val close = text.indexOf("$marker${marker[0]}", i + 3)
-                    if (close > i + 3) {
-                        out.pushStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic))
-                        appendInline(out, text.substring(i + 3, close), accentColor, codeBg, FontWeight.Bold, true)
-                        out.pop()
-                        i = close + 3
-                        continue
-                    }
-                }
-                val close = text.indexOf(marker, i + 2)
-                if (close > i + 2) {
-                    out.pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                    appendInline(out, text.substring(i + 2, close), accentColor, codeBg, FontWeight.Bold, baseItalic)
-                    out.pop()
-                    i = close + 2
-                } else {
-                    // Unpaired bold marker: drop it instead of showing raw **
-                    i += 2
-                }
-            }
-
-            text.startsWith("~~", i) -> {
-                val close = text.indexOf("~~", i + 2)
-                if (close > i + 2) {
-                    out.pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-                    appendInline(out, text.substring(i + 2, close), accentColor, codeBg, baseWeight, baseItalic)
-                    out.pop()
-                    i = close + 2
-                } else {
-                    i += 2
-                }
-            }
-
-            ch == '`' -> {
-                val close = text.indexOf('`', i + 1)
-                if (close > i + 1) {
-                    out.pushStyle(
-                        SpanStyle(
-                            fontFamily = FontFamily.Monospace,
-                            background = codeBg,
-                            color = accentColor,
-                            fontWeight = FontWeight.Medium
-                        )
-                    )
-                    out.append(text.substring(i + 1, close))
-                    out.pop()
-                    i = close + 1
-                } else {
-                    i++
-                }
-            }
-
-            ch == '[' -> {
-                val link = LINK_REGEX.find(text.substring(i))
-                if (link != null) {
-                    val label = link.groupValues[1]
-                    val url = link.groupValues[2]
-                    out.pushStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Medium))
-                    appendInline(out, label, accentColor, codeBg, baseWeight, baseItalic)
-                    out.pop()
-                    if (url.isNotBlank() && url != label) {
-                        out.append(" ($url)")
-                    }
-                    i += link.value.length
-                } else {
-                    out.append(ch)
-                    i++
-                }
-            }
-
-            ch == '*' || ch == '_' -> {
-                val prev = if (i > 0) text[i - 1] else ' '
-                val next = if (i + 1 < len) text[i + 1] else ' '
-                val intraword = ch == '_' && prev.isLetterOrDigit() && next.isLetterOrDigit()
-                if (intraword) {
-                    out.append(ch)
-                    i++
-                    continue
-                }
-                val canOpen = next != ' ' && next != '\n'
-                var close = -1
-                if (canOpen) {
-                    var search = i + 1
-                    while (search < len) {
-                        val found = text.indexOf(ch, search)
-                        if (found < 0) break
-                        val before = text[found - 1]
-                        val after = if (found + 1 < len) text[found + 1] else ' '
-                        // Skip markers that are part of a bold pair or multiplication
-                        if (before != ' ' && after != ' ' && !(found + 1 < len && text[found + 1] == ch)) {
-                            close = found
-                            break
-                        }
-                        if (before != ' ') {
-                            close = found
-                            break
-                        }
-                        search = found + 1
-                    }
-                }
-                if (close > i + 1) {
-                    out.pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
-                    appendInline(out, text.substring(i + 1, close), accentColor, codeBg, baseWeight, true)
-                    out.pop()
-                    i = close + 1
-                } else if (ch == '*' && prev == ' ' && next == ' ') {
-                    // Standalone asterisk between words is multiplication, not formatting
-                    out.append('×')
-                    i++
-                } else if (ch == '*' && ((next.isDigit() && prev.isDigit()) || (next.isLetter() && prev.isDigit()) || (next.isDigit() && prev.isLetterOrDigit()))) {
-                    // Multiplication like 2*3
-                    out.append('×')
-                    i++
-                } else if (prev == ' ' || prev == '(' || prev == '[' || prev == '—' || i == 0) {
-                    // Stray bullet-style marker: drop it
-                    i++
-                } else {
-                    // Drop unpaired formatting marker
-                    i++
-                }
-            }
-
-            else -> {
-                out.append(ch)
-                i++
-            }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(background)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        repeat(columns) { column ->
+            Text(
+                text = parseInlineMarkdown(cells.getOrElse(column) { "" }, accentColor, codeBg),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = fontSize,
+                    lineHeight = fontSize * 1.4f,
+                    fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal
+                ),
+                color = if (isHeader) accentColor else textColor,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

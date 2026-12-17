@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,6 +88,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.QuestionAnswer
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -120,6 +125,8 @@ fun AiStudySheet(
     val context = LocalContext.current
 
     var followUpInput by remember { mutableStateOf("") }
+
+    var showAskDialog by remember { mutableStateOf(false) }
     var customTextInput by remember { mutableStateOf("") }
     var showPageRangeDialog by remember { mutableStateOf(false) }
     var showApiSettingsSheet by remember { mutableStateOf(false) }
@@ -210,7 +217,6 @@ fun AiStudySheet(
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .imePadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     val isWideSplitLayout = maxWidth >= 840.dp && maxHeight >= 520.dp
@@ -279,11 +285,8 @@ fun AiStudySheet(
                                     }
 
                                     Button(
-                                        onClick = {
-                                            if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
-                                        },
-                                        enabled = !state.isExtractingText && state.hasSourceMaterial && !isActiveTabLoading(state) &&
-                                            (state.activeTab != AiStudyTab.CUSTOM || state.customPrompt.isNotBlank()),
+                                        onClick = { viewModel.generateActiveTab() },
+                                        enabled = !state.isExtractingText && state.hasSourceMaterial && !isActiveTabLoading(state),
                                         colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
                                         shape = RoundedCornerShape(14.dp),
                                         contentPadding = PaddingValues(vertical = 13.dp),
@@ -334,11 +337,7 @@ fun AiStudySheet(
                                             customTextInput = customTextInput,
                                             onCustomTextChange = { customTextInput = it },
                                             onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
-                                            onGenerateNow = {
-                                                if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
-                                            },
-                                            onCustomPromptChange = { viewModel.setCustomPrompt(it) },
-                                            onGenerateCustomPrompt = { viewModel.generateCustomPrompt() },
+                                            onGenerateNow = { viewModel.generateActiveTab() },
                                             onRetryExtract = {
                                                 viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
                                             },
@@ -393,16 +392,43 @@ fun AiStudySheet(
                                     enableScroll = false
                                 )
 
-                                if (state.hasSourceMaterial && !state.isExtractingText && !isActiveTabLoading(state) &&
-                                    (state.activeTab != AiStudyTab.CUSTOM || state.customPrompt.isNotBlank())) {
+                                if (state.hasSourceMaterial && !state.isExtractingText) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = AiAccent.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.55f)),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { showAskDialog = true }
+                                            .testTag("ai_compact_ask_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.QuestionAnswer,
+                                                contentDescription = null,
+                                                tint = AiAccent,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.ai_ask_chip),
+                                                color = AiAccent,
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (state.hasSourceMaterial && !state.isExtractingText && !isActiveTabLoading(state)) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = AiAccent,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
-                                            }
+                                            .clickable { viewModel.generateActiveTab() }
                                             .testTag("ai_compact_generate_button")
                                     ) {
                                         Row(
@@ -442,11 +468,7 @@ fun AiStudySheet(
                                         customTextInput = customTextInput,
                                         onCustomTextChange = { customTextInput = it },
                                         onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
-                                        onGenerateNow = {
-                                            if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
-                                        },
-                                        onCustomPromptChange = { viewModel.setCustomPrompt(it) },
-                                        onGenerateCustomPrompt = { viewModel.generateCustomPrompt() },
+                                        onGenerateNow = { viewModel.generateActiveTab() },
                                         onRetryExtract = {
                                             viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
                                         },
@@ -515,11 +537,7 @@ fun AiStudySheet(
                                         customTextInput = customTextInput,
                                         onCustomTextChange = { customTextInput = it },
                                         onGenerateCustomText = { viewModel.useCustomSourceText(customTextInput) },
-                                        onGenerateNow = {
-                                            if (state.activeTab == AiStudyTab.CUSTOM) viewModel.generateCustomPrompt() else viewModel.generateActiveTab()
-                                        },
-                                        onCustomPromptChange = { viewModel.setCustomPrompt(it) },
-                                        onGenerateCustomPrompt = { viewModel.generateCustomPrompt() },
+                                        onGenerateNow = { viewModel.generateActiveTab() },
                                         onRetryExtract = {
                                             viewModel.loadPageRange(state.rangeStartPage0, state.rangeEndPage0, forceReload = true)
                                         },
@@ -574,6 +592,16 @@ fun AiStudySheet(
         }
     }
 
+    if (showAskDialog) {
+        AiCustomPromptDialog(
+            onDismiss = { showAskDialog = false },
+            onSend = { prompt ->
+                showAskDialog = false
+                viewModel.askFollowUp(prompt)
+            }
+        )
+    }
+
     if (showPageRangeDialog) {
         AiPageRangeDialog(
             currentStart1 = state.rangeStartPage0 + 1,
@@ -610,14 +638,12 @@ private fun isActiveTabLoading(state: AiStudyState): Boolean = when (state.activ
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Loading || state.summaryState is AiTextUiState.Streaming
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Loading || state.explainState is AiTextUiState.Streaming
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Loading
-    AiStudyTab.CUSTOM -> state.customState is AiTextUiState.Loading || state.customState is AiTextUiState.Streaming
 }
 
 private fun hasExpandableOutput(state: AiStudyState): Boolean = when (state.activeTab) {
     AiStudyTab.SUMMARY -> state.summaryState is AiTextUiState.Streaming || state.summaryState is AiTextUiState.Success
     AiStudyTab.EXPLAIN_BN -> state.explainState is AiTextUiState.Streaming || state.explainState is AiTextUiState.Success
     AiStudyTab.MCQ_QUIZ -> state.quizState is AiQuizUiState.Success
-    AiStudyTab.CUSTOM -> state.customState is AiTextUiState.Streaming || state.customState is AiTextUiState.Success
 }
 
 @Composable
@@ -946,8 +972,7 @@ private fun AiModeVerticalSelector(
     val tabs = listOf(
         AiStudyTab.SUMMARY to R.string.ai_summary_tab,
         AiStudyTab.EXPLAIN_BN to R.string.ai_explain_tab,
-        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab,
-        AiStudyTab.CUSTOM to R.string.ai_custom_tab
+        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         tabs.forEach { (tab, titleRes) ->
@@ -987,8 +1012,7 @@ private fun AiModePillRow(
     val tabs = listOf(
         AiStudyTab.SUMMARY to R.string.ai_summary_tab,
         AiStudyTab.EXPLAIN_BN to R.string.ai_explain_tab,
-        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab,
-        AiStudyTab.CUSTOM to R.string.ai_custom_tab
+        AiStudyTab.MCQ_QUIZ to R.string.ai_quiz_tab
     )
     val rowModifier = if (enableScroll) {
         Modifier
@@ -1088,9 +1112,7 @@ private fun AiMainStageContent(
     onSelectOption: (Int, Int) -> Unit,
     onResetQuiz: () -> Unit,
     onOpenInExamTool: () -> Unit,
-    onOpenInCreatorTool: () -> Unit,
-    onCustomPromptChange: (String) -> Unit = {},
-    onGenerateCustomPrompt: () -> Unit = onGenerateNow
+    onOpenInCreatorTool: () -> Unit
 ) {
     when {
         state.isExtractingText -> {
@@ -1156,17 +1178,6 @@ private fun AiMainStageContent(
                 onOpenInCreatorTool = onOpenInCreatorTool,
                 onExpandOutput = onExpandOutput,
                 onOpenApiSettings = onOpenApiSettings
-            )
-            AiStudyTab.CUSTOM -> AiCustomPromptContentView(
-                state = state,
-                uiState = state.customState,
-                isLargeDisplay = isLargeDisplay,
-                prompt = state.customPrompt,
-                onPromptChange = onCustomPromptChange,
-                onGenerate = onGenerateCustomPrompt,
-                onOpenApiSettings = onOpenApiSettings,
-                onSpeakText = onSpeakText,
-                onExpandOutput = onExpandOutput
             )
         }
     }
@@ -1329,70 +1340,6 @@ private fun EmptyPageSourceView(
 }
 
 @Composable
-private fun AiCustomPromptContentView(
-    state: AiStudyState,
-    uiState: AiTextUiState,
-    isLargeDisplay: Boolean,
-    prompt: String,
-    onPromptChange: (String) -> Unit,
-    onGenerate: () -> Unit,
-    onOpenApiSettings: () -> Unit,
-    onSpeakText: (String) -> Unit,
-    onExpandOutput: () -> Unit
-) {
-    val isLoading = uiState is AiTextUiState.Loading || uiState is AiTextUiState.Streaming
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        OutlinedTextField(
-            value = prompt,
-            onValueChange = onPromptChange,
-            label = { Text(stringResource(R.string.ai_custom_prompt_label)) },
-            placeholder = { Text(stringResource(R.string.ai_custom_prompt_hint)) },
-            minLines = 2,
-            maxLines = 4,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("ai_custom_prompt_input")
-        )
-        Button(
-            onClick = onGenerate,
-            enabled = prompt.isNotBlank() && !isLoading,
-            colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
-            shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(vertical = 11.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("ai_custom_prompt_generate")
-        ) {
-            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.ai_generate_action),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            AiTextContentView(
-                uiState = uiState,
-                state = state,
-                isLargeDisplay = isLargeDisplay,
-                onGenerateNow = onGenerate,
-                onOpenApiSettings = onOpenApiSettings,
-                onSpeakText = onSpeakText,
-                onExpandOutput = onExpandOutput
-            )
-        }
-    }
-}
-
-@Composable
 private fun AiTextContentView(
     uiState: AiTextUiState,
     state: AiStudyState,
@@ -1408,16 +1355,12 @@ private fun AiTextContentView(
         AiTextUiState.Idle -> {
             AiReadyIdleView(
                 state = state,
-                title = when (state.activeTab) {
-                    AiStudyTab.SUMMARY -> stringResource(R.string.ai_ready_summary_title)
-                    AiStudyTab.CUSTOM -> stringResource(R.string.ai_custom_ready_title)
-                    else -> stringResource(R.string.ai_ready_explain_title)
-                },
-                subtitle = if (state.activeTab == AiStudyTab.CUSTOM) {
-                    stringResource(R.string.ai_custom_ready_desc)
+                title = if (state.activeTab == AiStudyTab.SUMMARY) {
+                    stringResource(R.string.ai_ready_summary_title)
                 } else {
-                    stringResource(R.string.ai_ready_on_demand_desc)
+                    stringResource(R.string.ai_ready_explain_title)
                 },
+                subtitle = stringResource(R.string.ai_ready_on_demand_desc),
                 onGenerateNow = onGenerateNow
             )
         }
@@ -2080,7 +2023,6 @@ private fun AiFullscreenOutputView(
         AiStudyTab.SUMMARY -> stringResource(R.string.ai_summary_tab)
         AiStudyTab.EXPLAIN_BN -> stringResource(R.string.ai_explain_tab)
         AiStudyTab.MCQ_QUIZ -> stringResource(R.string.ai_quiz_tab)
-        AiStudyTab.CUSTOM -> stringResource(R.string.ai_custom_tab)
     }
 
     val activeText = when (state.activeTab) {
@@ -2094,11 +2036,6 @@ private fun AiFullscreenOutputView(
             is AiTextUiState.Success -> s.text
             else -> ""
         }
-        AiStudyTab.CUSTOM -> when (val s = state.customState) {
-            is AiTextUiState.Streaming -> s.text
-            is AiTextUiState.Success -> s.text
-            else -> ""
-        }
         AiStudyTab.MCQ_QUIZ -> ""
     }
 
@@ -2106,7 +2043,6 @@ private fun AiFullscreenOutputView(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding()
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
         Row(
@@ -2253,7 +2189,7 @@ private fun AiFullscreenOutputView(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (state.activeTab) {
-                AiStudyTab.SUMMARY, AiStudyTab.EXPLAIN_BN, AiStudyTab.CUSTOM -> {
+                AiStudyTab.SUMMARY, AiStudyTab.EXPLAIN_BN -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -2321,4 +2257,130 @@ private fun AiFullscreenOutputView(
     }
 }
 
+/**
+ * Custom prompt composer: quick preset prompts plus a free-form question. The field sits beside
+ * the Ask button and the whole card is pinned to the top of the space above the keyboard, so
+ * nothing is hidden in landscape.
+ */
+@Composable
+private fun AiCustomPromptDialog(
+    onDismiss: () -> Unit,
+    onSend: (String) -> Unit
+) {
+    var text by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
+    val presets = listOf(
+        stringResource(R.string.ai_preset_key_points) to stringResource(R.string.ai_preset_key_points_prompt),
+        stringResource(R.string.ai_preset_important_qa) to stringResource(R.string.ai_preset_important_qa_prompt),
+        stringResource(R.string.ai_preset_translate_bn) to stringResource(R.string.ai_preset_translate_bn_prompt),
+        stringResource(R.string.ai_preset_short_note) to stringResource(R.string.ai_preset_short_note_prompt),
+        stringResource(R.string.ai_preset_example) to stringResource(R.string.ai_preset_example_prompt)
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .padding(12.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                shadowElevation = 18.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 760.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = AiAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.ai_ask_dialog_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel))
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        presets.forEach { (label, prompt) ->
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = AiAccent.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, AiAccent.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { onSend(prompt) }
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = AiAccent,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it.take(600) },
+                            placeholder = { Text(stringResource(R.string.ai_ask_custom_hint)) },
+                            minLines = 1,
+                            maxLines = 3,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(focusRequester)
+                                .testTag("ai_custom_prompt_input")
+                        )
+                        Button(
+                            onClick = { onSend(text.trim()) },
+                            enabled = text.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = AiAccent),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            modifier = Modifier.testTag("ai_custom_prompt_send")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.ai_ask_send_action))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

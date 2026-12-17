@@ -102,25 +102,7 @@ class StudyNotesViewModel(
         }
     }
 
-    /** Edits a saved note's title, PDF text/content and credit. */
-    fun updateNote(id: String, title: String, content: String, credit: String) {
-        viewModelScope.launch {
-            val existing = store.getById(id) ?: return@launch
-            val saved = store.save(
-                existing.copy(
-                    title = title.trim().ifBlank { existing.title },
-                    content = content.trim(),
-                    credit = credit.trim()
-                )
-            )
-            if (_selectedNote.value?.id == id) {
-                _selectedNote.value = saved
-            }
-            _userMessage.value = "Note updated"
-        }
-    }
-
-    fun saveCustomNote(title: String, content: String, sourceDoc: String = "", credit: String = "") {
+    fun saveCustomNote(title: String, content: String, sourceDoc: String = "") {
         if (title.isBlank() && content.isBlank()) return
         viewModelScope.launch {
             val newNote = StudyNote(
@@ -128,11 +110,26 @@ class StudyNotesViewModel(
                 title = title.ifBlank { "Quick Study Note" },
                 sourceDocName = sourceDoc,
                 type = StudyNoteType.CUSTOM,
-                content = content,
-                credit = credit.trim()
+                content = content
             )
             store.save(newNote)
             _userMessage.value = "Note saved"
+        }
+    }
+
+    /** Saves edits made to a note's title, PDF text and footer credit. */
+    fun updateNote(note: StudyNote, title: String, content: String, credit: String) {
+        val updated = note.copy(
+            title = title.trim().ifBlank { note.title },
+            content = content.trim(),
+            credit = credit.trim(),
+            updatedAt = System.currentTimeMillis(),
+            // The old exported file no longer matches the edited text.
+            exportedPdfPath = null
+        )
+        viewModelScope.launch {
+            val saved = store.save(updated)
+            if (_selectedNote.value?.id == saved.id) _selectedNote.value = saved
         }
     }
 
@@ -152,7 +149,7 @@ class StudyNotesViewModel(
                 pageRangeLabel = note.pageRangeLabel.ifBlank { "Notes" },
                 contentType = typeLabel,
                 contentMarkdown = note.content,
-                credit = note.credit
+                credit = note.credit.ifBlank { StudyPdfExporter.DEFAULT_CREDIT }
             )
             _isExporting.value = false
             res.fold(
