@@ -68,7 +68,9 @@ class TextToSpeechHelper(context: Context) {
     fun speak(
         text: String,
         preferredLocale: Locale? = null,
-        onDone: (() -> Unit)? = null
+        onDone: (() -> Unit)? = null,
+        speechRate: Float = 1.0f,
+        pitch: Float = 1.0f
     ) {
         if (!ready || text.isBlank()) {
             onDone?.invoke()
@@ -80,6 +82,8 @@ class TextToSpeechHelper(context: Context) {
             val fallback = if (targetLocale.language == "bn") Locale.getDefault() else enLocale
             tts?.setLanguage(fallback)
         }
+        tts?.setSpeechRate(speechRate.coerceIn(0.6f, 1.6f))
+        tts?.setPitch(pitch.coerceIn(0.7f, 1.4f))
         val utteranceId = "pdfreader_tts_${UUID.randomUUID()}"
         currentUtteranceId = utteranceId
         onUtteranceDoneCallback = onDone

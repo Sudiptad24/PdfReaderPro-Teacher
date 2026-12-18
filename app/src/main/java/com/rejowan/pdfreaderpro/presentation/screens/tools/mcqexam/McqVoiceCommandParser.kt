@@ -119,26 +119,44 @@ object McqVoiceCommandParser {
     )
 
     private val optionExplicitMap: Map<String, Int> = mapOf(
-        // Option A (0)
-        "a" to 0, "alpha" to 0, "alfa" to 0, "eh" to 0, "ay" to 0,
-        "1" to 0, "one" to 0, "first" to 0, "1st" to 0,
-        "ক" to 0, "এ" to 0, "১" to 0, "এক" to 0, "প্রথম" to 0, "ko" to 0, "ka" to 0,
+        // Option A (0) — English, Bengali, numerals, slurred STT homophones
+        "a" to 0, "alpha" to 0, "alfa" to 0, "eh" to 0, "ay" to 0, "ey" to 0, "ei" to 0, "ae" to 0, "aa" to 0, "ah" to 0,
+        "1" to 0, "one" to 0, "won" to 0, "wan" to 0, "first" to 0, "1st" to 0, "ek" to 0, "ak" to 0, "eck" to 0,
+        "ক" to 0, "কা" to 0, "কো" to 0, "কে" to 0, "এ" to 0, "এই" to 0, "অ্যা" to 0, "আই" to 0, "আ" to 0,
+        "১" to 0, "এক" to 0, "ইক" to 0, "এএক" to 0, "প্রথম" to 0, "ওয়ান" to 0, "ওয়ান" to 0,
+        "ko" to 0, "ka" to 0, "k" to 0, "ke" to 0,
         // Option B (1)
-        "b" to 1, "bravo" to 1, "beta" to 1, "be" to 1, "bee" to 1,
-        "2" to 1, "two" to 1, "second" to 1, "2nd" to 1,
-        "খ" to 1, "বি" to 1, "২" to 1, "দুই" to 1, "দ্বিতীয়" to 1, "দ্বিতীয়" to 1, "kho" to 1, "kha" to 1,
+        "b" to 1, "bravo" to 1, "beta" to 1, "be" to 1, "bee" to 1, "bi" to 1, "beee" to 1, "bii" to 1,
+        "v" to 1, "vi" to 1, "vee" to 1, "we" to 1, "pea" to 1, "bay" to 1,
+        "2" to 1, "two" to 1, "second" to 1, "2nd" to 1, "dui" to 1, "doo" to 1, "tu" to 1, "tue" to 1,
+        "খ" to 1, "খা" to 1, "খো" to 1, "খে" to 1, "বি" to 1, "বী" to 1, "বে" to 1, "ভি" to 1, "ভী" to 1,
+        "২" to 1, "দুই" to 1, "দু" to 1, "দুয়ে" to 1, "দ্বিতীয়" to 1, "দ্বিতীয়" to 1, "টু" to 1,
+        "kho" to 1, "kha" to 1, "kh" to 1,
         // Option C (2)
-        "c" to 2, "charlie" to 2, "see" to 2, "sea" to 2, "si" to 2,
-        "3" to 2, "three" to 2, "tree" to 2, "third" to 2, "3rd" to 2,
-        "গ" to 2, "সি" to 2, "৩" to 2, "তিন" to 2, "তৃতীয়" to 2, "তৃতীয়" to 2, "go" to 2, "ga" to 2,
+        "c" to 2, "charlie" to 2, "see" to 2, "sea" to 2, "si" to 2, "cee" to 2, "she" to 2, "ci" to 2,
+        "3" to 2, "three" to 2, "tree" to 2, "free" to 2, "third" to 2, "3rd" to 2, "tin" to 2, "teen" to 2, "theen" to 2,
+        "গ" to 2, "গা" to 2, "গো" to 2, "গে" to 2, "সি" to 2, "সী" to 2, "ছি" to 2, "ছী" to 2, "শি" to 2, "সে" to 2, "স" to 2,
+        "৩" to 2, "তিন" to 2, "তীণ" to 2, "তিনন" to 2, "তৃতীয়" to 2, "তৃতীয়" to 2, "থ্রি" to 2, "থ্রী" to 2, "ট্রি" to 2,
+        "go" to 2, "ga" to 2, "g" to 2,
         // Option D (3)
-        "d" to 3, "delta" to 3, "dee" to 3, "di" to 3,
-        "4" to 3, "four" to 3, "fourth" to 3, "4th" to 3,
-        "ঘ" to 3, "ডি" to 3, "৪" to 3, "চার" to 3, "চতুর্থ" to 3, "gho" to 3, "gha" to 3
+        "d" to 3, "delta" to 3, "dee" to 3, "di" to 3, "day" to 3, "de" to 3, "tea" to 3, "tee" to 3, "ti" to 3,
+        "4" to 3, "four" to 3, "fourth" to 3, "4th" to 3, "char" to 3, "chaar" to 3, "car" to 3, "far" to 3, "fore" to 3,
+        "ঘ" to 3, "ঘা" to 3, "ঘো" to 3, "ঘে" to 3, "ডি" to 3, "ডী" to 3, "দে" to 3, "টি" to 3, "টী" to 3, "দি" to 3, "দী" to 3, "ধি" to 3, "ধী" to 3, "দ" to 3,
+        "৪" to 3, "চার" to 3, "চাৰ" to 3, "চারি" to 3, "চতুর্থ" to 3, "ফোর" to 3, "ফর" to 3,
+        "gho" to 3, "gha" to 3, "gh" to 3
     )
 
     private val optionPrefixedPairMap: Map<String, Int> = mapOf(
-        "to" to 1, "too" to 1, "for" to 3
+        "to" to 1, "too" to 1, "the" to 3, "for" to 3, "an" to 0, "hey" to 0, "ই" to 0, "অ" to 0
+    )
+
+    // Short fuzzy phonetic anchors used only when exact map didn't match (prevents noise misfires)
+    private val fuzzyOptionAnchors: List<Pair<String, Int>> = listOf(
+        "alpha" to 0, "alfa" to 0, "first" to 0, "prathom" to 0, "প্রথম" to 0,
+        "bravo" to 1, "beta" to 1, "second" to 1, "dwitio" to 1, "দ্বিতীয়" to 1, "দ্বিতীয়" to 1,
+        "charlie" to 2, "three" to 2, "third" to 2, "তৃতীয়" to 2, "তৃতীয়" to 2,
+        "delta" to 3, "four" to 3, "fourth" to 3, "চতুর্থ" to 3,
+        "ফোর" to 3, "থ্রি" to 2, "ওয়ান" to 0, "ওয়ান" to 0
     )
 
     fun parseHypotheses(
@@ -280,35 +298,91 @@ object McqVoiceCommandParser {
     private fun parseExplicitOption(cleaned: String): Int? {
         optionExplicitMap[cleaned]?.let { return it }
 
+        // Handle ultra-short casual single-character/two-character pronunciations directly
+        // even when spoken with surrounding vowel noise or trailing Bengali hosonto/chandrabindu.
+        val compacted = cleaned.replace("ঁ", "").replace("্", "").trim()
+        optionExplicitMap[compacted]?.let { return it }
+
         val rawTokens = cleaned.split(' ').filter { it.isNotBlank() }
         if (rawTokens.isEmpty()) return null
 
         val hadPrefixWord = rawTokens.any {
-            it == "option" || it == "answer" || it == "number" ||
-                it == "অপশন" || it == "উত্তর" || it == "নম্বর" || it == "নাম্বার"
+            it == "option" || it == "answer" || it == "number" || it == "no" ||
+                it == "অপশন" || it == "উত্তর" || it == "নম্বর" || it == "নাম্বার" || it == "নং"
         }
 
         // Remove common prefix/filler words except "no" if alone.
-        val strippedTokens = rawTokens.filterNot { it in fillerTokens }
+        val strippedTokens = rawTokens.filterNot { it in fillerTokens || it == "নং" || it == "টা" || it == "টি" }
         if (strippedTokens.size == 1) {
             val single = strippedTokens.first()
             optionExplicitMap[single]?.let { return it }
-            if (hadPrefixWord) {
+            val singleClean = single.replace("ঁ", "").replace("্", "")
+            optionExplicitMap[singleClean]?.let { return it }
+            if (hadPrefixWord || single in setOf("to", "too", "for")) {
                 optionPrefixedPairMap[single]?.let { return it }
+                optionPrefixedPairMap[singleClean]?.let { return it }
             }
+            // Mildly slurred phonetic fallback for single token (distance <= 1 for 4+ char words)
+            fuzzyMatchOptionToken(singleClean)?.let { return it }
         }
 
-        // Handle short forms like "option b", "a please", "ক নম্বর", "answer c"
-        if (rawTokens.size <= 3 && strippedTokens.isNotEmpty()) {
-            val first = strippedTokens.first()
-            val last = strippedTokens.last()
-            if (strippedTokens.size <= 2) {
-                optionExplicitMap[first]?.let { return it }
-                optionExplicitMap[last]?.let { return it }
+        // Handle short forms like "option b", "a please", "ক নম্বর", "answer c", "এ হবে", "দুই দাও"
+        if (rawTokens.size <= 4 && strippedTokens.isNotEmpty()) {
+            val candidateTokens = strippedTokens.filterNot { it == "হবে" || it == "হচ্ছে" || it == "নাকি" || it == "না" || it == "is" || it == "it" }
+            if (candidateTokens.size in 1..2) {
+                for (tok in candidateTokens) {
+                    optionExplicitMap[tok]?.let { return it }
+                    val tClean = tok.replace("ঁ", "").replace("্", "")
+                    optionExplicitMap[tClean]?.let { return it }
+                    if (hadPrefixWord) {
+                        optionPrefixedPairMap[tok]?.let { return it }
+                    }
+                }
+                if (candidateTokens.size == 1) {
+                    fuzzyMatchOptionToken(candidateTokens.first())?.let { return it }
+                }
             }
         }
 
         return null
+    }
+
+    private fun fuzzyMatchOptionToken(token: String): Int? {
+        if (token.length < 3) return null
+        var bestIdx = -1
+        var bestDist = Int.MAX_VALUE
+        for ((anchor, idx) in fuzzyOptionAnchors) {
+            val maxAllowed = if (anchor.length >= 5) 2 else 1
+            val dist = levenshteinDistance(token, anchor)
+            if (dist <= maxAllowed && dist < bestDist) {
+                bestDist = dist
+                bestIdx = idx
+            }
+        }
+        return if (bestIdx >= 0) bestIdx else null
+    }
+
+    private fun levenshteinDistance(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        var prev = IntArray(b.length + 1) { it }
+        var curr = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            curr[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                curr[j] = minOf(
+                    curr[j - 1] + 1,
+                    prev[j] + 1,
+                    prev[j - 1] + cost
+                )
+            }
+            val tmp = prev
+            prev = curr
+            curr = tmp
+        }
+        return prev[b.length]
     }
 
     private fun matchSpokenOptionText(cleaned: String, question: McqQuestion): Int? {
@@ -329,14 +403,23 @@ object McqVoiceCommandParser {
 
             val score = when {
                 normOption == meaningfulSpoken || normOption == cleaned -> 1.0
-                normOption.contains(meaningfulSpoken) && meaningfulSpoken.length >= 4 -> {
-                    0.85 + (meaningfulSpoken.length.toDouble() / normOption.length.coerceAtLeast(1)) * 0.1
+                normOption.contains(meaningfulSpoken) && meaningfulSpoken.length >= 3 -> {
+                    0.82 + (meaningfulSpoken.length.toDouble() / normOption.length.coerceAtLeast(1)) * 0.14
                 }
                 else -> {
                     val optTokens = normOption.split(' ').filter { it.isNotBlank() }.toSet()
                     if (optTokens.isEmpty()) 0.0 else {
-                        val hits = spokenTokens.count { it in optTokens }
-                        hits.toDouble() / maxOf(spokenTokens.size, optTokens.size)
+                        val tokenScore = spokenTokens.sumOf { st ->
+                            when {
+                                st in optTokens -> 1.0
+                                st.length >= 3 && optTokens.any { ot ->
+                                    val maxEdits = if (maxOf(st.length, ot.length) >= 6) 2 else 1
+                                    levenshteinDistance(st, ot) <= maxEdits
+                                } -> 0.82
+                                else -> 0.0
+                            }
+                        }
+                        tokenScore / maxOf(spokenTokens.size, optTokens.size)
                     }
                 }
             }
@@ -350,7 +433,7 @@ object McqVoiceCommandParser {
             }
         }
 
-        val isConfident = bestIndex >= 0 && bestScore >= 0.65 && (bestScore - secondBestScore) >= 0.15
+        val isConfident = bestIndex >= 0 && bestScore >= 0.60 && (bestScore - secondBestScore) >= 0.12
         return if (isConfident) bestIndex else null
     }
 

@@ -13,6 +13,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.VoiceLanguage
 import com.rejowan.pdfreaderpro.util.QuizSoundEngine
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -221,6 +222,53 @@ class McqExamVoiceViewModelTest {
         vm.finishQuiz(timedOut = false)
         vm.onResultVoiceHypotheses(listOf("ফিরে যাও"))
         assertEquals(McqExamPhase.SETUP, vm.state.value.phase)
+    }
+
+    @Test
+    fun `idle unanswered question triggers CHECK_WATCH after 12 seconds and cancels on answer`() = runTest {
+        val vm = createStartedViewModel(ExamMode.PRACTICE)
+        runCurrent()
+        vm.startQuiz()
+        vm.dismissHeroGreeting()
+
+        // Wait 12s unanswered -> mascot glances at smartwatch!
+        advanceTimeBy(12_100L)
+        runCurrent()
+        assertEquals(MascotMood.CHECK_WATCH, vm.state.value.mascotMood)
+
+        // Move to Q2, answer before 12s -> CHECK_WATCH must not trigger
+        vm.nextQuestion()
+        advanceTimeBy(5_000L)
+        runCurrent()
+        vm.selectAnswer(0)
+        advanceTimeBy(13_000L)
+        runCurrent()
+        assertTrue(vm.state.value.mascotMood != MascotMood.CHECK_WATCH)
+        vm.returnToSetup()
+    }
+
+    @Test
+    fun `finishQuiz populates Bengali teacher advice and selects celebration or sad ice tone by score`() = runTest {
+        val vm = createStartedViewModel(ExamMode.EXAM)
+        runCurrent()
+        vm.setMascotStudentName("নাদিয়া")
+        vm.startQuiz()
+
+        // 0/2 = 0% -> low score sad ice tone + comforting teacher advice
+        vm.finishQuiz(timedOut = false)
+        assertTrue(vm.state.value.teacherAdviceText.contains("নাদিয়া"))
+        assertTrue(vm.state.value.resultFxTriggerId >= 1L)
+        verify(exactly = 1) { soundEngine.playSadIceTone() }
+
+        // 2/2 = 100% -> high score celebration fanfare
+        vm.startQuiz()
+        vm.selectAnswer(1) // Q1 Newton
+        vm.nextQuestion()
+        vm.selectAnswer(0) // Q2 Watt
+        vm.finishQuiz(timedOut = false)
+        assertTrue(vm.state.value.teacherAdviceText.contains("নাদিয়া"))
+        assertTrue(vm.state.value.resultFxTriggerId >= 2L)
+        verify(exactly = 1) { soundEngine.playCelebration() }
     }
 }
 

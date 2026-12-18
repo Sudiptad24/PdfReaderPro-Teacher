@@ -141,5 +141,48 @@ class McqVoiceCommandParserTest {
         assertEquals("F", computeMcqGrade(32, 100).grade)
         assertEquals(MascotMood.RESULT_HUG, computeMcqGrade(0, 10).resultMood)
     }
+
+    @Test
+    fun `parses easy slurred and Bengali phonetic option shortcuts`() {
+        assertEquals(McqVoiceCommand.SelectOption(0), McqVoiceCommandParser.parseSingle("এ", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(0), McqVoiceCommandParser.parseSingle("এই", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("বি", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("ভি", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(2), McqVoiceCommandParser.parseSingle("ছি", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(3), McqVoiceCommandParser.parseSingle("দী", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(3), McqVoiceCommandParser.parseSingle("টি", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(0), McqVoiceCommandParser.parseSingle("won", sampleQuestionEn, false))
+        assertEquals(McqVoiceCommand.SelectOption(2), McqVoiceCommandParser.parseSingle("tin", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(3), McqVoiceCommandParser.parseSingle("char", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(0), McqVoiceCommandParser.parseSingle("এ হবে", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("দুই দাও", sampleQuestionBn, false))
+        // Fuzzy answer text tolerance
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("newtan", sampleQuestionEn, false))
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("নিউটোন", sampleQuestionBn, false))
+    }
+
+    @Test
+    fun `resolves all 8 mascot characters and builds warm Bengali teacher advice for all grades`() {
+        assertEquals(8, MascotGender.entries.size)
+        MascotGender.entries.forEach { gender ->
+            assertEquals(gender, MascotGender.fromName(gender.name.lowercase()))
+        }
+        assertEquals(MascotGender.GIRL, MascotGender.fromName("unknown_character"))
+
+        val grades = listOf("A+", "A", "A-", "B", "C", "D", "F")
+        grades.forEachIndexed { idx, grade ->
+            val advice = buildBengaliTeacherAdvice(
+                grade = grade,
+                studentName = "রাফি",
+                correct = 5,
+                total = 10,
+                wrong = 4,
+                skipped = 1,
+                variantSeed = idx
+            )
+            assertTrue(advice.isNotBlank())
+            assertTrue(advice.contains("রাফি"))
+        }
+    }
 }
 

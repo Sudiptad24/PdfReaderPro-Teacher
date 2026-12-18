@@ -61,6 +61,39 @@ class QuizSoundEngine {
         }
     }
 
+    /** Joyful ascending fanfare arpeggio played when scoring >= 50%. */
+    fun playCelebration() {
+        if (isMuted) return
+        scope.launch {
+            playSequence(
+                listOf(
+                    ToneNote(freqHz = 523.25, durationMs = 80, amplitude = 0.36),  // C5
+                    ToneNote(freqHz = 659.25, durationMs = 80, amplitude = 0.40),  // E5
+                    ToneNote(freqHz = 783.99, durationMs = 85, amplitude = 0.42),  // G5
+                    ToneNote(freqHz = 1046.50, durationMs = 120, amplitude = 0.48), // C6
+                    ToneNote(freqHz = 987.77, durationMs = 75, amplitude = 0.38),  // B5
+                    ToneNote(freqHz = 1046.50, durationMs = 110, amplitude = 0.46), // C6
+                    ToneNote(freqHz = 1318.51, durationMs = 300, amplitude = 0.50) // E6
+                )
+            )
+        }
+    }
+
+    /** Gentle empathetic descending minor tone with crystalline chime for scores < 50%. */
+    fun playSadIceTone() {
+        if (isMuted) return
+        scope.launch {
+            playSequence(
+                listOf(
+                    ToneNote(freqHz = 392.00, durationMs = 160, amplitude = 0.36, richHarmonic = true), // G4
+                    ToneNote(freqHz = 349.23, durationMs = 175, amplitude = 0.34, richHarmonic = true), // F4
+                    ToneNote(freqHz = 311.13, durationMs = 220, amplitude = 0.38, richHarmonic = true), // Eb4
+                    ToneNote(freqHz = 261.63, durationMs = 360, amplitude = 0.34, richHarmonic = true)  // C4
+                )
+            )
+        }
+    }
+
     fun release() {
         scope.cancel()
     }

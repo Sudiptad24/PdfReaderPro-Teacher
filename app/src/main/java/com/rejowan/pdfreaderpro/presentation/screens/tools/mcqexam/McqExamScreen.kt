@@ -158,6 +158,8 @@ fun McqExamScreen(
     var isLifecycleResumed by remember { mutableStateOf(true) }
     var isTtsSpeaking by remember { mutableStateOf(false) }
     var lastHandledSpeakTrigger by remember { mutableLongStateOf(0L) }
+    var lastSpokenResultFxId by remember { mutableLongStateOf(0L) }
+    var lastHandledTeacherReplayId by remember { mutableLongStateOf(0L) }
     var greetingSpokenForSession by remember(state.activeQuestions) { mutableStateOf(false) }
 
     val latestState by rememberUpdatedState(state)
@@ -321,6 +323,35 @@ fun McqExamScreen(
         }
     }
 
+    // Warm human-teacher Bengali commentary TTS on Result screen (auto-speaks once per result entry & on replay tap)
+    LaunchedEffect(
+        state.phase,
+        state.resultFxTriggerId,
+        state.manualTeacherSpeakTriggerId,
+        state.isMuted,
+        isLifecycleResumed
+    ) {
+        if (state.phase != McqExamPhase.RESULT || !isLifecycleResumed) return@LaunchedEffect
+        val advice = state.teacherAdviceText
+        if (advice.isBlank()) return@LaunchedEffect
+        val autoSpeak = state.resultFxTriggerId > lastSpokenResultFxId && !state.isMuted
+        val manualReplay = state.manualTeacherSpeakTriggerId > lastHandledTeacherReplayId
+        if (autoSpeak) lastSpokenResultFxId = state.resultFxTriggerId
+        if (manualReplay) lastHandledTeacherReplayId = state.manualTeacherSpeakTriggerId
+        if (autoSpeak || manualReplay) {
+            isTtsSpeaking = true
+            ttsHelper.speak(
+                text = advice,
+                preferredLocale = Locale("bn", "BD"),
+                speechRate = 0.90f,
+                pitch = 0.98f,
+                onDone = {
+                    mainHandler.post { isTtsSpeaking = false }
+                }
+            )
+        }
+    }
+
     // Coordinate continuous hands-free SpeechRecognizer across ACTIVE quiz & RESULT scorecard phases
     LaunchedEffect(
         state.phase,
@@ -448,7 +479,8 @@ fun McqExamScreen(
                 onBackToSetup = viewModel::returnToSetup,
                 isTtsSpeaking = isTtsSpeaking,
                 onToggleVoiceMic = onToggleActiveMic,
-                onToggleReviewFullscreen = viewModel::toggleReviewFullscreen
+                onToggleReviewFullscreen = viewModel::toggleReviewFullscreen,
+                onReplayTeacherAdvice = viewModel::replayTeacherAdvice
             )
         }
 
@@ -1558,29 +1590,29 @@ private fun MascotSetupCard(
                 }
             }
 
-            // Stylish Girl & Stylish Boy Character Selector Cards
+            // 8 High-Detail 3D-Shaded Character Showcase Cards (horizontally scrollable)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                listOf(
-                    Triple(MascotGender.GIRL, R.string.mcq_mascot_girl, "mcq_mascot_girl_card"),
-                    Triple(MascotGender.BOY, R.string.mcq_mascot_boy, "mcq_mascot_boy_card")
-                ).forEach { (gender, labelRes, tag) ->
+                MascotGender.entries.forEach { gender ->
                     val selected = config.gender == gender
+                    val tag = "mcq_mascot_${gender.name.lowercase()}_card"
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) {
-                            config.palette.primary.copy(alpha = 0.14f)
+                            config.palette.primary.copy(alpha = 0.16f)
                         } else {
                             Color(0xFF171D2B)
                         },
                         border = BorderStroke(
-                            width = if (selected) 1.8.dp else 1.dp,
+                            width = if (selected) 2.dp else 1.dp,
                             color = if (selected) config.palette.primary else Color.White.copy(alpha = 0.12f)
                         ),
                         modifier = Modifier
-                            .weight(1f)
+                            .width(98.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { onSelectGender(gender) }
                             .testTag(tag)
@@ -1588,18 +1620,18 @@ private fun MascotSetupCard(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             McqMascotAvatar(
                                 config = config.copy(gender = gender),
                                 mood = if (selected) MascotMood.HAPPY_JUMP else MascotMood.IDLE,
-                                size = 66.dp
+                                size = 62.dp
                             )
                             Text(
-                                text = stringResource(labelRes),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                text = stringResource(gender.labelRes),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (selected) config.palette.primary else Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
