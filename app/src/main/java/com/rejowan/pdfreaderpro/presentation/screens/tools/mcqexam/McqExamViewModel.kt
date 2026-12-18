@@ -33,6 +33,12 @@ enum class ScratchTool {
     LASER
 }
 
+data class VoiceFeedbackBanner(
+    val message: String,
+    val isSuccess: Boolean = true,
+    val id: Long = System.nanoTime()
+)
+
 data class McqExamState(
     val phase: McqExamPhase = McqExamPhase.SETUP,
     val allExams: List<McqExamPaper> = emptyList(),
@@ -63,7 +69,17 @@ data class McqExamState(
     val pasteJsonError: String? = null,
     val showMistakesOnlyInReview: Boolean = true,
     val statusMessage: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val voiceControlEnabled: Boolean = false,
+    val isVoiceMuted: Boolean = false,
+    val voiceLanguageMode: VoiceLanguageMode = VoiceLanguageMode.AUTO,
+    val readQuestionsAloud: Boolean = false,
+    val voiceStatus: VoiceListenStatus = VoiceListenStatus.IDLE,
+    val voicePartialText: String = "",
+    val voiceFeedbackBanner: VoiceFeedbackBanner? = null,
+    val isPendingSubmitConfirm: Boolean = false,
+    val isSpeechServiceAvailable: Boolean = true,
+    val manualSpeakTriggerId: Long = 0L
 ) {
     val subjects: List<String>
         get() = allExams.map { it.subject.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
@@ -144,6 +160,8 @@ class McqExamViewModel(
     val state: StateFlow<McqExamState> = _state.asStateFlow()
 
     private var timerJob: Job? = null
+    private var voiceBannerJob: Job? = null
+    private var submitConfirmJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -274,6 +292,207 @@ class McqExamViewModel(
         _state.update { it.copy(isMuted = nextMuted) }
     }
 
+    fun setVoiceControlEnabled(enabled: Boolean) {
+        _state.update {
+            it.copy(
+                voiceControlEnabled = enabled,
+                isVoiceMuted = if (enabled) false else it.isVoiceMuted,
+                voicePartialText = if (enabled) it.voicePartialText else "",
+                voiceStatus = if (!enabled) VoiceListenStatus.IDLE else it.voiceStatus
+            )
+        }
+    }
+
+    fun toggleVoiceMute() {
+        _state.update { current ->
+            if (!current.voiceControlEnabled) {
+                current.copy(voiceControlEnabled = true, isVoiceMuted = false)
+            } else {
+                val nextMuted = !current.isVoiceMuted
+                current.copy(
+                    isVoiceMuted = nextMuted,
+                    voicePartialText = if (nextMuted) "" else current.voicePartialText
+                )
+            }
+        }
+    }
+
+    fun setVoiceLanguageMode(mode: VoiceLanguageMode) {
+        _state.update { it.copy(voiceLanguageMode = mode) }
+    }
+
+    fun cycleVoiceLanguageMode() {
+        val next = when (_state.value.voiceLanguageMode) {
+            VoiceLanguageMode.AUTO -> VoiceLanguageMode.ENGLISH
+            VoiceLanguageMode.ENGLISH -> VoiceLanguageMode.BENGALI
+            VoiceLanguageMode.BENGALI -> VoiceLanguageMode.AUTO
+        }
+        setVoiceLanguageMode(next)
+    }
+
+    fun setReadQuestionsAloud(enabled: Boolean) {
+        _state.update {
+            it.copy(
+                readQuestionsAloud = enabled,
+                manualSpeakTriggerId = if (enabled && it.phase == McqExamPhase.ACTIVE) {
+                    it.manualSpeakTriggerId + 1L
+                } else {
+                    it.manualSpeakTriggerId
+                }
+            )
+        }
+    }
+
+    fun toggleReadQuestionsAloud() {
+        setReadQuestionsAloud(!_state.value.readQuestionsAloud)
+    }
+
+    fun triggerSpeakCurrentQuestion() {
+        _state.update { it.copy(manualSpeakTriggerId = it.manualSpeakTriggerId + 1L) }
+    }
+
+    fun updateVoiceServiceAvailability(available: Boolean) {
+        _state.update { it.copy(isSpeechServiceAvailable = available) }
+    }
+
+    fun updateVoiceUiStatus(status: VoiceListenStatus, partialText: String) {
+        _state.update { current ->
+            current.copy(
+                voiceStatus = status,
+                voicePartialText = partialText
+            )
+        }
+    }
+
+    fun clearCurrentAnswer(): Boolean {
+        val snap = _state.value
+        val question = snap.currentQuestion ?: return false
+        if (snap.mode == ExamMode.PRACTICE && question.id in snap.revealedQuestionIds) {
+            return false
+        }
+        if (question.id !in snap.selectedAnswers) {
+            return false
+        }
+        _state.update {
+            it.copy(
+                selectedAnswers = it.selectedAnswers - question.id,
+                isPendingSubmitConfirm = false
+            )
+        }
+        return true
+    }
+
+    fun requestVoiceSubmit() {
+        val snap = _state.value
+        if (snap.phase != McqExamPhase.ACTIVE) return
+        if (snap.mode == ExamMode.PRACTICE || snap.isPendingSubmitConfirm) {
+            submitConfirmJob?.cancel()
+            finishQuiz(timedOut = false)
+        } else {
+            _state.update { it.copy(isPendingSubmitConfirm = true) }
+            submitConfirmJob?.cancel()
+            submitConfirmJob = viewModelScope.launch {
+                delay(6500L)
+                _state.update { it.copy(isPendingSubmitConfirm = false) }
+            }
+        }
+    }
+
+    fun confirmVoiceSubmit() {
+        submitConfirmJob?.cancel()
+        finishQuiz(timedOut = false)
+    }
+
+    fun cancelVoiceSubmit() {
+        submitConfirmJob?.cancel()
+        _state.update { it.copy(isPendingSubmitConfirm = false) }
+        showVoiceBanner(application.getString(R.string.mcq_voice_submit_cancelled), isSuccess = false)
+    }
+
+    fun onVoiceHypotheses(hypotheses: List<String>) {
+        val snap = _state.value
+        if (snap.phase != McqExamPhase.ACTIVE) return
+        val match = McqVoiceCommandParser.parseHypotheses(
+            hypotheses = hypotheses,
+            currentQuestion = snap.currentQuestion,
+            isPendingSubmitConfirm = snap.isPendingSubmitConfirm
+        )
+        if (match == null) {
+            val heard = hypotheses.firstOrNull().orEmpty().trim().take(36)
+            if (heard.isNotBlank()) {
+                showVoiceBanner(
+                    application.getString(R.string.mcq_voice_feedback_unrecognized, heard),
+                    isSuccess = false
+                )
+            }
+            return
+        }
+
+        _state.update { it.copy(voicePartialText = "") }
+
+        when (val cmd = match.command) {
+            is McqVoiceCommand.SelectOption -> {
+                val question = snap.currentQuestion ?: return
+                if (snap.mode == ExamMode.PRACTICE && question.id in snap.revealedQuestionIds) {
+                    showVoiceBanner(
+                        application.getString(R.string.mcq_voice_feedback_locked_practice),
+                        isSuccess = false
+                    )
+                } else {
+                    selectAnswer(cmd.optionIndex)
+                    val letter = listOf("A", "B", "C", "D").getOrElse(cmd.optionIndex) {
+                        "${cmd.optionIndex + 1}"
+                    }
+                    showVoiceBanner(
+                        application.getString(R.string.mcq_voice_feedback_selected, letter),
+                        isSuccess = true
+                    )
+                }
+            }
+            McqVoiceCommand.NextQuestion -> {
+                nextQuestion()
+                showVoiceBanner(application.getString(R.string.mcq_voice_feedback_next), isSuccess = true)
+            }
+            McqVoiceCommand.PreviousQuestion -> {
+                previousQuestion()
+                showVoiceBanner(application.getString(R.string.mcq_voice_feedback_prev), isSuccess = true)
+            }
+            McqVoiceCommand.ClearAnswer -> {
+                if (clearCurrentAnswer()) {
+                    showVoiceBanner(application.getString(R.string.mcq_voice_feedback_cleared), isSuccess = true)
+                } else {
+                    showVoiceBanner(
+                        application.getString(R.string.mcq_voice_feedback_locked_practice),
+                        isSuccess = false
+                    )
+                }
+            }
+            McqVoiceCommand.SubmitExam -> requestVoiceSubmit()
+            McqVoiceCommand.ConfirmSubmit -> confirmVoiceSubmit()
+            McqVoiceCommand.CancelSubmit -> cancelVoiceSubmit()
+            McqVoiceCommand.RepeatQuestion -> {
+                triggerSpeakCurrentQuestion()
+                showVoiceBanner(application.getString(R.string.mcq_voice_feedback_repeat), isSuccess = true)
+            }
+        }
+    }
+
+    private fun showVoiceBanner(message: String, isSuccess: Boolean) {
+        val banner = VoiceFeedbackBanner(message = message, isSuccess = isSuccess)
+        _state.update { it.copy(voiceFeedbackBanner = banner) }
+        voiceBannerJob?.cancel()
+        voiceBannerJob = viewModelScope.launch {
+            delay(2500L)
+            _state.update { current ->
+                if (current.voiceFeedbackBanner?.id == banner.id) {
+                    current.copy(voiceFeedbackBanner = null)
+                } else {
+                    current
+                }
+            }
+        }
+    }
+
     fun startQuiz(onlyQuestions: List<McqQuestion>? = null) {
         val snap = _state.value
         val exam = snap.selectedExam ?: return
@@ -299,6 +518,7 @@ class McqExamViewModel(
 
         val durationSec = exam.effectiveTimerSeconds.coerceAtLeast(30)
         timerJob?.cancel()
+        submitConfirmJob?.cancel()
         _state.update {
             it.copy(
                 phase = McqExamPhase.ACTIVE,
@@ -312,7 +532,10 @@ class McqExamViewModel(
                 elapsedSeconds = 0,
                 isTimedOut = false,
                 scratchTool = ScratchTool.NONE,
-                isPaletteVisible = false
+                isPaletteVisible = false,
+                isPendingSubmitConfirm = false,
+                voicePartialText = "",
+                voiceFeedbackBanner = null
             )
         }
         startClock()
@@ -363,13 +586,17 @@ class McqExamViewModel(
                 it.copy(
                     selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
                     revealedQuestionIds = it.revealedQuestionIds + question.id,
-                    showAllOptionsInMistakeReview = false
+                    showAllOptionsInMistakeReview = false,
+                    isPendingSubmitConfirm = false
                 )
             }
         } else {
             // Exam mode records answer cleanly without giving away the answer prematurely
             _state.update {
-                it.copy(selectedAnswers = it.selectedAnswers + (question.id to optionIndex))
+                it.copy(
+                    selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
+                    isPendingSubmitConfirm = false
+                )
             }
         }
     }
@@ -389,22 +616,26 @@ class McqExamViewModel(
     }
 
     fun goToQuestion(index: Int) {
+        submitConfirmJob?.cancel()
         _state.update {
             it.copy(
                 currentQuestionIndex = index.coerceIn(0, (it.activeQuestions.size - 1).coerceAtLeast(0)),
                 isPaletteVisible = false,
-                showAllOptionsInMistakeReview = false
+                showAllOptionsInMistakeReview = false,
+                isPendingSubmitConfirm = false
             )
         }
     }
 
     fun nextQuestion() {
+        submitConfirmJob?.cancel()
         val snap = _state.value
         if (snap.currentQuestionIndex < snap.activeQuestions.lastIndex) {
             _state.update {
                 it.copy(
                     currentQuestionIndex = it.currentQuestionIndex + 1,
-                    showAllOptionsInMistakeReview = false
+                    showAllOptionsInMistakeReview = false,
+                    isPendingSubmitConfirm = false
                 )
             }
         } else {
@@ -413,10 +644,12 @@ class McqExamViewModel(
     }
 
     fun previousQuestion() {
+        submitConfirmJob?.cancel()
         _state.update {
             it.copy(
                 currentQuestionIndex = (it.currentQuestionIndex - 1).coerceAtLeast(0),
-                showAllOptionsInMistakeReview = false
+                showAllOptionsInMistakeReview = false,
+                isPendingSubmitConfirm = false
             )
         }
     }
@@ -434,6 +667,7 @@ class McqExamViewModel(
 
     fun finishQuiz(timedOut: Boolean = false) {
         timerJob?.cancel()
+        submitConfirmJob?.cancel()
         soundEngine.playFinish()
         _state.update {
             it.copy(
@@ -441,6 +675,9 @@ class McqExamViewModel(
                 isTimedOut = timedOut,
                 scratchTool = ScratchTool.NONE,
                 isPaletteVisible = false,
+                isPendingSubmitConfirm = false,
+                voicePartialText = "",
+                voiceFeedbackBanner = null,
                 showMistakesOnlyInReview = it.wrongCount > 0 || it.skippedCount > 0
             )
         }
@@ -460,11 +697,15 @@ class McqExamViewModel(
 
     fun returnToSetup() {
         timerJob?.cancel()
+        submitConfirmJob?.cancel()
         _state.update {
             it.copy(
                 phase = McqExamPhase.SETUP,
                 scratchTool = ScratchTool.NONE,
-                isPaletteVisible = false
+                isPaletteVisible = false,
+                isPendingSubmitConfirm = false,
+                voicePartialText = "",
+                voiceFeedbackBanner = null
             )
         }
     }

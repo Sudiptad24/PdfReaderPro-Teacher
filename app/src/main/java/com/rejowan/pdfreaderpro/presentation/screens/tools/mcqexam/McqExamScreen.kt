@@ -1,10 +1,13 @@
 package com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam
 
-import android.app.Activity
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,8 +46,10 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Shuffle
@@ -80,7 +85,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,16 +105,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqJsonCodec
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
+import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
 import com.rejowan.pdfreaderpro.util.findActivity
+import java.util.Locale
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 private val ExamAccent = Color(0xFF26C6DA)
@@ -119,9 +136,187 @@ fun McqExamScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val activity = remember(context) { context.findActivity() }
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    var hasMicPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var isLifecycleResumed by remember { mutableStateOf(true) }
+    var isTtsSpeaking by remember { mutableStateOf(false) }
+    var lastHandledSpeakTrigger by remember { mutableLongStateOf(0L) }
+
+    val latestState by rememberUpdatedState(state)
+    val ttsHelper = remember(context) { TextToSpeechHelper(context) }
+    val voiceCoordinator = remember(context) {
+        McqVoiceCoordinator(
+            context = context,
+            onHypotheses = { hypotheses, _ ->
+                viewModel.onVoiceHypotheses(hypotheses)
+            },
+            onStatusChanged = { status, partial ->
+                viewModel.updateVoiceUiStatus(status, partial)
+            }
+        )
+    }
+
+    LaunchedEffect(voiceCoordinator.isRecognitionAvailable) {
+        viewModel.updateVoiceServiceAvailability(voiceCoordinator.isRecognitionAvailable)
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasMicPermission = granted
+        if (granted) {
+            viewModel.setVoiceControlEnabled(true)
+        } else {
+            viewModel.setVoiceControlEnabled(false)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.mcq_voice_permission_denied))
+            }
+        }
+    }
+
+    val requestEnableOrToggleVoice: (enableRequested: Boolean) -> Unit = { enableRequested ->
+        if (!enableRequested) {
+            viewModel.setVoiceControlEnabled(false)
+        } else if (!voiceCoordinator.isRecognitionAvailable) {
+            viewModel.updateVoiceServiceAvailability(false)
+            viewModel.setVoiceControlEnabled(false)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.mcq_voice_service_missing))
+            }
+        } else {
+            val grantedNow = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            hasMicPermission = grantedNow
+            if (grantedNow) {
+                viewModel.setVoiceControlEnabled(true)
+            } else {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    val onToggleActiveMic: () -> Unit = {
+        val current = latestState
+        if (!current.voiceControlEnabled) {
+            requestEnableOrToggleVoice(true)
+        } else {
+            viewModel.toggleVoiceMute()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    isLifecycleResumed = true
+                    hasMicPermission = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                }
+                Lifecycle.Event.ON_PAUSE,
+                Lifecycle.Event.ON_STOP -> {
+                    isLifecycleResumed = false
+                    ttsHelper.stop()
+                    isTtsSpeaking = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            ttsHelper.shutdown()
+            voiceCoordinator.destroy()
+        }
+    }
+
+    // Read question & options aloud automatically when Read-Aloud is enabled, or when user/voice requests Repeat
+    LaunchedEffect(
+        state.phase,
+        state.currentQuestion?.id,
+        state.readQuestionsAloud,
+        state.manualSpeakTriggerId,
+        isLifecycleResumed
+    ) {
+        if (state.phase != McqExamPhase.ACTIVE || !isLifecycleResumed) {
+            ttsHelper.stop()
+            isTtsSpeaking = false
+            return@LaunchedEffect
+        }
+        val question = state.currentQuestion ?: return@LaunchedEffect
+        val manualTriggered = state.manualSpeakTriggerId > lastHandledSpeakTrigger
+        if (manualTriggered) {
+            lastHandledSpeakTrigger = state.manualSpeakTriggerId
+        }
+        if (state.readQuestionsAloud || manualTriggered) {
+            val speechText = McqVoiceCommandParser.buildQuestionSpeechText(
+                question = question,
+                questionNumber = state.currentQuestionIndex + 1,
+                preferredMode = state.voiceLanguageMode
+            )
+            val locale = if (McqVoiceCommandParser.hasBengaliScript(speechText)) {
+                Locale("bn", "BD")
+            } else {
+                Locale.US
+            }
+            isTtsSpeaking = true
+            ttsHelper.speak(
+                text = speechText,
+                preferredLocale = locale,
+                onDone = {
+                    mainHandler.post { isTtsSpeaking = false }
+                }
+            )
+        } else {
+            ttsHelper.stop()
+            isTtsSpeaking = false
+        }
+    }
+
+    // Coordinate continuous hands-free SpeechRecognizer with TTS half-duplex lock
+    LaunchedEffect(
+        state.phase,
+        state.voiceControlEnabled,
+        state.isVoiceMuted,
+        isTtsSpeaking,
+        isLifecycleResumed,
+        hasMicPermission,
+        state.voiceLanguageMode,
+        state.currentQuestion?.id
+    ) {
+        val activeEnabled = state.phase == McqExamPhase.ACTIVE &&
+            state.voiceControlEnabled &&
+            isLifecycleResumed &&
+            hasMicPermission
+        voiceCoordinator.updateSessionConfig(
+            enabled = activeEnabled,
+            muted = state.isVoiceMuted,
+            ttsSpeaking = isTtsSpeaking,
+            langMode = state.voiceLanguageMode,
+            questionContainsBengali = McqVoiceCommandParser.hasBengaliScript(
+                state.currentQuestion?.question.orEmpty()
+            )
+        )
+    }
 
     LaunchedEffect(initialExamId) {
         viewModel.selectExamByIdIfPresent(initialExamId)
@@ -188,14 +383,21 @@ fun McqExamScreen(
             LandscapeTeacherQuizStage(
                 state = state,
                 onSelectAnswer = viewModel::selectAnswer,
+                onClearAnswer = { viewModel.clearCurrentAnswer() },
                 onRevealExplanation = viewModel::revealCurrentExplanationForTeaching,
                 onToggleShowAllOptions = viewModel::toggleShowAllOptionsInMistakeReview,
                 onPrevious = viewModel::previousQuestion,
                 onNextOrFinish = viewModel::nextQuestion,
                 onFinishNow = { viewModel.finishQuiz(timedOut = false) },
+                onConfirmSubmit = viewModel::confirmVoiceSubmit,
+                onCancelSubmit = viewModel::cancelVoiceSubmit,
                 onGoToQuestion = viewModel::goToQuestion,
                 onToggleScratchTool = viewModel::setScratchTool,
                 onToggleMute = viewModel::toggleMute,
+                onToggleVoiceMic = onToggleActiveMic,
+                onCycleVoiceLanguage = viewModel::cycleVoiceLanguageMode,
+                onToggleReadAloud = viewModel::toggleReadQuestionsAloud,
+                onSpeakCurrentQuestion = viewModel::triggerSpeakCurrentQuestion,
                 onTogglePalette = viewModel::togglePalette,
                 onExitToSetup = viewModel::returnToSetup
             )
@@ -463,6 +665,17 @@ fun McqExamScreen(
                                 ?.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.mcq_preview_sample_opt_b),
                             onFontScaleChange = viewModel::setFontScale
+                        )
+
+                        // Hands-Free Bilingual Voice Control & Question Read-Aloud Setup Card
+                        VoiceControlSetupCard(
+                            voiceEnabled = state.voiceControlEnabled,
+                            readAloudEnabled = state.readQuestionsAloud,
+                            languageMode = state.voiceLanguageMode,
+                            serviceAvailable = state.isSpeechServiceAvailable,
+                            onToggleVoiceEnabled = requestEnableOrToggleVoice,
+                            onToggleReadAloud = viewModel::setReadQuestionsAloud,
+                            onSelectLanguageMode = viewModel::setVoiceLanguageMode
                         )
 
                         // Big Landscape Teacher Mode Launch CTA
@@ -1092,4 +1305,164 @@ private fun FontScaleControlCard(
         }
     }
 }
+
+@Composable
+private fun VoiceControlSetupCard(
+    voiceEnabled: Boolean,
+    readAloudEnabled: Boolean,
+    languageMode: VoiceLanguageMode,
+    serviceAvailable: Boolean,
+    onToggleVoiceEnabled: (Boolean) -> Unit,
+    onToggleReadAloud: (Boolean) -> Unit,
+    onSelectLanguageMode: (VoiceLanguageMode) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("mcq_voice_setup_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = null,
+                    tint = ExamAccent,
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = stringResource(R.string.mcq_voice_setup_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (!serviceAvailable) {
+                Text(
+                    text = stringResource(R.string.mcq_voice_service_missing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onToggleVoiceEnabled(!voiceEnabled) }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.mcq_voice_handsfree_label),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                    )
+                    Text(
+                        text = stringResource(R.string.mcq_voice_handsfree_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = voiceEnabled,
+                    onCheckedChange = onToggleVoiceEnabled,
+                    modifier = Modifier.testTag("mcq_voice_enable_switch")
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onToggleReadAloud(!readAloudEnabled) }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.RecordVoiceOver,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.mcq_voice_read_aloud_label),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                    )
+                    Text(
+                        text = stringResource(R.string.mcq_voice_read_aloud_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = readAloudEnabled,
+                    onCheckedChange = onToggleReadAloud,
+                    modifier = Modifier.testTag("mcq_voice_read_aloud_switch")
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.mcq_voice_lang_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val langOptions = listOf(
+                        Triple(VoiceLanguageMode.AUTO, R.string.mcq_voice_lang_auto, "mcq_voice_lang_auto"),
+                        Triple(VoiceLanguageMode.ENGLISH, R.string.mcq_voice_lang_en, "mcq_voice_lang_en"),
+                        Triple(VoiceLanguageMode.BENGALI, R.string.mcq_voice_lang_bn, "mcq_voice_lang_bn")
+                    )
+                    langOptions.forEach { (mode, labelRes, tag) ->
+                        FilterChip(
+                            selected = languageMode == mode,
+                            onClick = { onSelectLanguageMode(mode) },
+                            label = { Text(stringResource(labelRes)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = ExamAccent.copy(alpha = 0.2f)
+                            ),
+                            modifier = Modifier.testTag(tag)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = ExamAccent.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, ExamAccent.copy(alpha = 0.22f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.mcq_voice_cheat_sheet),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
 

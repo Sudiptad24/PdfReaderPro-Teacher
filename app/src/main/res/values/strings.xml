@@ -1974,6 +1974,37 @@
     <string name="mcq_show_all_options">All options</string>
     <string name="mcq_back_to_explanation">Show explanation</string>
     <string name="mcq_exam_timer_badge_note">Exam timer from JSON: %1$s</string>
+    <string name="mcq_voice_setup_title">Voice Control &amp; Read-Aloud</string>
+    <string name="mcq_voice_handsfree_label">Hands-free voice answering</string>
+    <string name="mcq_voice_handsfree_desc">Speak options (A–D or ক–ঘ), Next, Previous, Clear &amp; Submit</string>
+    <string name="mcq_voice_read_aloud_label">Read question &amp; options aloud (TTS)</string>
+    <string name="mcq_voice_read_aloud_desc">Automatically speaks each MCQ and resumes listening afterward</string>
+    <string name="mcq_voice_lang_label">Recognition language</string>
+    <string name="mcq_voice_lang_auto">Auto (EN + বাংলা)</string>
+    <string name="mcq_voice_lang_en">English</string>
+    <string name="mcq_voice_lang_bn">বাংলা</string>
+    <string name="mcq_voice_cheat_sheet">Try saying: \"Option A\" / \"ক\", \"Next\" / \"পরের\", \"Previous\" / \"আগের\", \"Clear\", \"Submit\"</string>
+    <string name="mcq_voice_mic_listening">Listening</string>
+    <string name="mcq_voice_mic_muted">Muted</string>
+    <string name="mcq_voice_mic_paused_tts">Speaking…</string>
+    <string name="mcq_voice_mic_off">Voice Off</string>
+    <string name="mcq_voice_mic_unavailable">Speech Unavailable</string>
+    <string name="mcq_voice_toggle_mic">Toggle voice microphone</string>
+    <string name="mcq_voice_toggle_tts">Toggle question read-aloud</string>
+    <string name="mcq_voice_read_current">Read current question</string>
+    <string name="mcq_voice_permission_denied">Microphone permission is required for hands-free voice answers. Touch controls remain active.</string>
+    <string name="mcq_voice_service_missing">Speech recognition service is unavailable on this device.</string>
+    <string name="mcq_clear_answer">Clear</string>
+    <string name="mcq_voice_feedback_selected">Option %1$s selected</string>
+    <string name="mcq_voice_feedback_next">Next question</string>
+    <string name="mcq_voice_feedback_prev">Previous question</string>
+    <string name="mcq_voice_feedback_cleared">Answer cleared</string>
+    <string name="mcq_voice_feedback_locked_practice">Already revealed in Practice Mode</string>
+    <string name="mcq_voice_feedback_repeat">Reading question aloud</string>
+    <string name="mcq_voice_feedback_unrecognized">Heard \"%1$s\" — say A–D, ক–ঘ, Next, Clear, or Submit</string>
+    <string name="mcq_voice_submit_confirm_prompt">Submit exam now? Say \"Yes / হ্যাঁ\" or tap Confirm</string>
+    <string name="mcq_voice_submit_confirm_btn">Confirm</string>
+    <string name="mcq_voice_submit_cancelled">Submit cancelled</string>
 
     <!-- Custom Categories on Home -->
     <string name="home_category_all">All</string>
