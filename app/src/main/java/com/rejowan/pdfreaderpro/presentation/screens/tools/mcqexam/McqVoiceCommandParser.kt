@@ -29,6 +29,15 @@ sealed interface McqVoiceCommand {
     data object RepeatQuestion : McqVoiceCommand
 }
 
+sealed interface McqResultVoiceCommand {
+    data object RetryMistakes : McqResultVoiceCommand
+    data object RetakeFullExam : McqResultVoiceCommand
+    data object ToggleFullscreenReview : McqResultVoiceCommand
+    data object ExpandFullscreenReview : McqResultVoiceCommand
+    data object ExitFullscreenReview : McqResultVoiceCommand
+    data object BackToHub : McqResultVoiceCommand
+}
+
 data class ParsedVoiceMatch(
     val command: McqVoiceCommand,
     val matchedTranscript: String
@@ -77,6 +86,36 @@ object McqVoiceCommandParser {
     private val repeatPhrases = setOf(
         "repeat", "repeat question", "read", "read again", "read aloud", "read question", "speak",
         "আবার পড়ো", "আবার পড়ো", "পড়ো", "পড়ো", "আবার বলো", "রিপিট", "শোনাও"
+    )
+
+    private val retryMistakesPhrases = setOf(
+        "retry", "retry mistake", "retry mistakes", "mistakes again", "try mistakes",
+        "wrong again", "fix mistakes", "practice mistakes", "repeat mistakes",
+        "ভুলগুলো আবার", "ভুল আবার", "ভুলগুলো", "আবার ভুল", "ভুল প্রশ্ন আবার", "ভুলগুলো দাও", "রিট্রাই"
+    )
+
+    private val retakeFullPhrases = setOf(
+        "retake", "retake full", "retake full exam", "retake exam", "retake quiz",
+        "full exam", "full quiz", "start again", "try again", "new exam", "take again",
+        "আবার পরীক্ষা নাও", "আবার পরীক্ষা দাও", "আবার পরীক্ষা", "সম্পূর্ণ আবার",
+        "পুরো পরীক্ষা আবার", "আবার শুরু", "আবার দাও", "রিটেক"
+    )
+
+    private val expandFullscreenPhrases = setOf(
+        "fullscreen", "full screen", "expand", "expand review", "zoom", "zoom in", "big",
+        "make bigger", "maximize", "open fullscreen",
+        "ফুলস্ক্রিন", "ফুল স্ক্রিন", "বড় করো", "বড় করো", "বড়", "বড়", "পুরো স্ক্রিন"
+    )
+
+    private val exitFullscreenPhrases = setOf(
+        "exit fullscreen", "exit full screen", "close fullscreen", "minimize", "normal",
+        "shrink", "small", "show score", "scorecard", "unzoom", "restore",
+        "ছোট করো", "স্বাভাবিক", "স্কোর দেখাও", "ফুলস্ক্রিন বন্ধ", "কমাও"
+    )
+
+    private val backToHubPhrases = setOf(
+        "hub", "exam hub", "home", "setup", "exit", "back to hub", "back to setup", "menu", "leave",
+        "এক্সাম হাব", "হাব", "হোম", "ফিরে যাও", "বের হও", "সেটআপ", "মেনু"
     )
 
     private val optionExplicitMap: Map<String, Int> = mapOf(
@@ -156,6 +195,47 @@ object McqVoiceCommandParser {
             }
         }
 
+        return null
+    }
+
+    fun parseResultHypotheses(hypotheses: List<String>): McqResultVoiceCommand? {
+        for (raw in hypotheses) {
+            val cmd = parseResultSingle(raw)
+            if (cmd != null) return cmd
+        }
+        return null
+    }
+
+    fun parseResultSingle(rawTranscript: String): McqResultVoiceCommand? {
+        val cleaned = normalizeText(rawTranscript)
+        if (cleaned.isBlank()) return null
+
+        // Check exit-fullscreen before expand-fullscreen so "exit fullscreen" matches properly.
+        if (matchesCommandSet(cleaned, exitFullscreenPhrases) ||
+            containsAnyPhrase(cleaned, setOf("exit fullscreen", "exit full screen", "ছোট করো", "ফুলস্ক্রিন বন্ধ", "স্কোর দেখাও"))
+        ) {
+            return McqResultVoiceCommand.ExitFullscreenReview
+        }
+        if (matchesCommandSet(cleaned, expandFullscreenPhrases) ||
+            containsAnyPhrase(cleaned, setOf("fullscreen", "full screen", "ফুলস্ক্রিন", "ফুল স্ক্রিন", "বড় করো", "বড় করো"))
+        ) {
+            return McqResultVoiceCommand.ExpandFullscreenReview
+        }
+        if (matchesCommandSet(cleaned, retryMistakesPhrases) ||
+            containsAnyPhrase(cleaned, setOf("retry mistake", "retry mistakes", "ভুলগুলো আবার", "ভুল আবার", "ভুলগুলো", "আবার ভুল"))
+        ) {
+            return McqResultVoiceCommand.RetryMistakes
+        }
+        if (matchesCommandSet(cleaned, retakeFullPhrases) ||
+            containsAnyPhrase(cleaned, setOf("retake", "full exam", "আবার পরীক্ষা নাও", "আবার পরীক্ষা দাও", "আবার পরীক্ষা", "আবার দাও", "রিটেক"))
+        ) {
+            return McqResultVoiceCommand.RetakeFullExam
+        }
+        if (matchesCommandSet(cleaned, backToHubPhrases) ||
+            containsAnyPhrase(cleaned, setOf("exam hub", "এক্সাম হাব", "ফিরে যাও", "বের হও"))
+        ) {
+            return McqResultVoiceCommand.BackToHub
+        }
         return null
     }
 

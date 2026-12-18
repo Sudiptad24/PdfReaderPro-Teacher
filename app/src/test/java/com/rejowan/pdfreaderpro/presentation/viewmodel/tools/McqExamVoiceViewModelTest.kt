@@ -2,9 +2,11 @@ package com.rejowan.pdfreaderpro.presentation.viewmodel.tools
 
 import android.app.Application
 import com.rejowan.pdfreaderpro.data.local.McqExamStore
+import com.rejowan.pdfreaderpro.data.local.StoredMascotPrefs
 import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqQuestion
+import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.MascotMood
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamPhase
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.VoiceLanguageMode
@@ -15,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -65,6 +68,7 @@ class McqExamVoiceViewModelTest {
         examsFlow = MutableStateFlow(listOf(samplePaper))
         store = mockk(relaxed = true)
         every { store.exams } returns examsFlow
+        every { store.loadMascotPrefs() } returns StoredMascotPrefs()
         soundEngine = mockk(relaxed = true)
         application = mockk(relaxed = true)
         every { application.getString(any()) } returns "msg"
@@ -157,4 +161,66 @@ class McqExamVoiceViewModelTest {
         vm.cycleVoiceLanguageMode()
         assertEquals(VoiceLanguageMode.AUTO, vm.state.value.voiceLanguageMode)
     }
+
+    @Test
+    fun `mascot triggers hero entry, happy jump, and two-stage pout to comfort emotion`() = runTest {
+        val vm = createStartedViewModel(ExamMode.PRACTICE)
+        runCurrent()
+        vm.startQuiz()
+
+        assertEquals(MascotMood.HERO_ENTRY, vm.state.value.mascotMood)
+        assertTrue(vm.state.value.showHeroGreeting)
+
+        // Wrong pick triggers SAD_POUT -> COMFORT -> IDLE
+        vm.selectAnswer(0)
+        assertFalse(vm.state.value.showHeroGreeting)
+        assertEquals(MascotMood.SAD_POUT, vm.state.value.mascotMood)
+        advanceTimeBy(1700L)
+        runCurrent()
+        assertEquals(MascotMood.COMFORT, vm.state.value.mascotMood)
+        advanceTimeBy(2700L)
+        runCurrent()
+        assertEquals(MascotMood.IDLE, vm.state.value.mascotMood)
+
+        // Correct pick on Q2 triggers HAPPY_JUMP
+        vm.nextQuestion()
+        vm.selectAnswer(0)
+        assertEquals(MascotMood.HAPPY_JUMP, vm.state.value.mascotMood)
+        vm.returnToSetup()
+    }
+
+    @Test
+    fun `result voice commands toggle fullscreen with mascot pull, retry mistakes, retake, and return to hub`() = runTest {
+        val vm = createStartedViewModel(ExamMode.PRACTICE)
+        runCurrent()
+        vm.startQuiz()
+
+        // Answer Q1 wrong, finish to RESULT
+        vm.selectAnswer(0)
+        vm.finishQuiz(timedOut = false)
+        assertEquals(McqExamPhase.RESULT, vm.state.value.phase)
+
+        vm.onResultVoiceHypotheses(listOf("ফুলস্ক্রিন"))
+        assertTrue(vm.state.value.isReviewFullscreen)
+        assertTrue(vm.state.value.isMascotPulling)
+        advanceTimeBy(900L)
+        runCurrent()
+        assertFalse(vm.state.value.isMascotPulling)
+
+        vm.onResultVoiceHypotheses(listOf("ছোট করো"))
+        assertFalse(vm.state.value.isReviewFullscreen)
+
+        vm.onResultVoiceHypotheses(listOf("Retry Mistake"))
+        assertEquals(McqExamPhase.ACTIVE, vm.state.value.phase)
+
+        vm.finishQuiz(timedOut = false)
+        vm.onResultVoiceHypotheses(listOf("Retake Fullexam"))
+        assertEquals(McqExamPhase.ACTIVE, vm.state.value.phase)
+        assertEquals(2, vm.state.value.activeQuestions.size)
+
+        vm.finishQuiz(timedOut = false)
+        vm.onResultVoiceHypotheses(listOf("ফিরে যাও"))
+        assertEquals(McqExamPhase.SETUP, vm.state.value.phase)
+    }
 }
+

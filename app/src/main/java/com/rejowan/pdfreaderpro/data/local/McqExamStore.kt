@@ -78,4 +78,41 @@ class McqExamStore(private val context: Context) {
         val starters = McqJsonCodec.builtInStarterExams().filterNot { it.id in savedIds }
         return saved + starters
     }
+
+    private val mascotPrefs by lazy {
+        context.getSharedPreferences("mcq_mascot_prefs", Context.MODE_PRIVATE)
+    }
+
+    fun loadMascotPrefs(): StoredMascotPrefs {
+        return StoredMascotPrefs(
+            gender = mascotPrefs.getString(KEY_GENDER, "GIRL").orEmpty().ifBlank { "GIRL" },
+            palette = mascotPrefs.getString(KEY_PALETTE, "TEAL").orEmpty().ifBlank { "TEAL" },
+            studentName = mascotPrefs.getString(KEY_STUDENT_NAME, "").orEmpty(),
+            customGreeting = mascotPrefs.getString(KEY_CUSTOM_GREETING, "").orEmpty()
+        )
+    }
+
+    fun saveMascotPrefs(prefs: StoredMascotPrefs) {
+        mascotPrefs.edit()
+            .putString(KEY_GENDER, prefs.gender)
+            .putString(KEY_PALETTE, prefs.palette)
+            .putString(KEY_STUDENT_NAME, prefs.studentName)
+            .putString(KEY_CUSTOM_GREETING, prefs.customGreeting)
+            .apply()
+    }
+
+    companion object {
+        private const val KEY_GENDER = "mascot_gender"
+        private const val KEY_PALETTE = "mascot_palette"
+        private const val KEY_STUDENT_NAME = "student_name"
+        private const val KEY_CUSTOM_GREETING = "custom_greeting"
+    }
 }
+
+data class StoredMascotPrefs(
+    val gender: String = "GIRL",
+    val palette: String = "TEAL",
+    val studentName: String = "",
+    val customGreeting: String = ""
+)
+

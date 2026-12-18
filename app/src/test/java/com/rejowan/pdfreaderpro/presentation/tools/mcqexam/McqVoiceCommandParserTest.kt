@@ -109,4 +109,37 @@ class McqVoiceCommandParserTest {
         assertTrue(enSpeech.contains("Option A"))
         assertTrue(enSpeech.contains("Option B"))
     }
+
+    @Test
+    fun `parses bilingual result-screen voice commands including exit before expand`() {
+        assertEquals(McqResultVoiceCommand.RetryMistakes, McqVoiceCommandParser.parseResultHypotheses(listOf("Retry Mistake")))
+        assertEquals(McqResultVoiceCommand.RetryMistakes, McqVoiceCommandParser.parseResultHypotheses(listOf("ভুলগুলো আবার")))
+        assertEquals(McqResultVoiceCommand.RetakeFullExam, McqVoiceCommandParser.parseResultHypotheses(listOf("Retake Fullexam")))
+        assertEquals(McqResultVoiceCommand.RetakeFullExam, McqVoiceCommandParser.parseResultHypotheses(listOf("আবার পরীক্ষা নাও")))
+        assertEquals(McqResultVoiceCommand.ExpandFullscreenReview, McqVoiceCommandParser.parseResultHypotheses(listOf("fullscreen")))
+        assertEquals(McqResultVoiceCommand.ExpandFullscreenReview, McqVoiceCommandParser.parseResultHypotheses(listOf("ফুলস্ক্রিন")))
+        assertEquals(McqResultVoiceCommand.ExitFullscreenReview, McqVoiceCommandParser.parseResultHypotheses(listOf("exit fullscreen")))
+        assertEquals(McqResultVoiceCommand.ExitFullscreenReview, McqVoiceCommandParser.parseResultHypotheses(listOf("ছোট করো")))
+        assertEquals(McqResultVoiceCommand.BackToHub, McqVoiceCommandParser.parseResultHypotheses(listOf("Exam Hub")))
+        assertEquals(McqResultVoiceCommand.BackToHub, McqVoiceCommandParser.parseResultHypotheses(listOf("ফিরে যাও")))
+        assertNull(McqVoiceCommandParser.parseResultHypotheses(listOf("random words")))
+    }
+
+    @Test
+    fun `computeMcqGrade maps Bangladesh grading scale boundaries accurately`() {
+        assertEquals("A+", computeMcqGrade(10, 10).grade)
+        assertEquals("A+", computeMcqGrade(8, 10).grade)
+        assertEquals(MascotMood.RESULT_TROPHY, computeMcqGrade(8, 10).resultMood)
+        assertEquals("A", computeMcqGrade(79, 100).grade)
+        assertEquals("A", computeMcqGrade(70, 100).grade)
+        assertEquals("A-", computeMcqGrade(60, 100).grade)
+        assertEquals(MascotMood.RESULT_CLAP, computeMcqGrade(60, 100).resultMood)
+        assertEquals("B", computeMcqGrade(50, 100).grade)
+        assertEquals("C", computeMcqGrade(40, 100).grade)
+        assertEquals(MascotMood.RESULT_CHEER, computeMcqGrade(40, 100).resultMood)
+        assertEquals("D", computeMcqGrade(33, 100).grade)
+        assertEquals("F", computeMcqGrade(32, 100).grade)
+        assertEquals(MascotMood.RESULT_HUG, computeMcqGrade(0, 10).resultMood)
+    }
 }
+

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.data.local.McqExamStore
+import com.rejowan.pdfreaderpro.data.local.StoredMascotPrefs
 import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqQuestion
@@ -79,7 +80,13 @@ data class McqExamState(
     val voiceFeedbackBanner: VoiceFeedbackBanner? = null,
     val isPendingSubmitConfirm: Boolean = false,
     val isSpeechServiceAvailable: Boolean = true,
-    val manualSpeakTriggerId: Long = 0L
+    val manualSpeakTriggerId: Long = 0L,
+    val mascotConfig: MascotConfig = MascotConfig(),
+    val mascotMood: MascotMood = MascotMood.IDLE,
+    val showHeroGreeting: Boolean = false,
+    val isReviewFullscreen: Boolean = false,
+    val isMascotPulling: Boolean = false,
+    val resultVoiceBanner: VoiceFeedbackBanner? = null
 ) {
     val subjects: List<String>
         get() = allExams.map { it.subject.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
@@ -161,9 +168,31 @@ class McqExamViewModel(
 
     private var timerJob: Job? = null
     private var voiceBannerJob: Job? = null
+    private var resultBannerJob: Job? = null
     private var submitConfirmJob: Job? = null
+    private var mascotMoodJob: Job? = null
+    private var heroGreetingJob: Job? = null
+    private var mascotPullJob: Job? = null
 
     init {
+        val savedMascot = runCatching { store.loadMascotPrefs() }.getOrNull()
+        if (savedMascot != null) {
+            val loadedGender = if (savedMascot.gender.equals("BOY", ignoreCase = true)) {
+                MascotGender.BOY
+            } else {
+                MascotGender.GIRL
+            }
+            _state.update {
+                it.copy(
+                    mascotConfig = MascotConfig(
+                        gender = loadedGender,
+                        palette = MascotPalette.fromKey(savedMascot.palette),
+                        studentName = savedMascot.studentName,
+                        customGreeting = savedMascot.customGreeting
+                    )
+                )
+            }
+        }
         viewModelScope.launch {
             store.exams.collect { list ->
                 _state.update { current ->
@@ -290,6 +319,113 @@ class McqExamViewModel(
         val nextMuted = !_state.value.isMuted
         soundEngine.isMuted = nextMuted
         _state.update { it.copy(isMuted = nextMuted) }
+    }
+
+    fun setMascotGender(gender: MascotGender) {
+        updateMascotConfig { it.copy(gender = gender) }
+    }
+
+    fun setMascotPalette(palette: MascotPalette) {
+        updateMascotConfig { it.copy(palette = palette) }
+    }
+
+    fun setMascotStudentName(name: String) {
+        updateMascotConfig { it.copy(studentName = name.take(32)) }
+    }
+
+    fun setMascotCustomGreeting(greeting: String) {
+        updateMascotConfig { it.copy(customGreeting = greeting.take(80)) }
+    }
+
+    private fun updateMascotConfig(transform: (MascotConfig) -> MascotConfig) {
+        val updated = transform(_state.value.mascotConfig)
+        _state.update { it.copy(mascotConfig = updated) }
+        runCatching {
+            store.saveMascotPrefs(
+                StoredMascotPrefs(
+                    gender = updated.gender.name,
+                    palette = updated.palette.key,
+                    studentName = updated.studentName,
+                    customGreeting = updated.customGreeting
+                )
+            )
+        }
+    }
+
+    fun dismissHeroGreeting() {
+        heroGreetingJob?.cancel()
+        _state.update {
+            it.copy(
+                showHeroGreeting = false,
+                mascotMood = if (it.mascotMood == MascotMood.HERO_ENTRY) MascotMood.IDLE else it.mascotMood
+            )
+        }
+    }
+
+    fun toggleReviewFullscreen() {
+        setReviewFullscreen(!_state.value.isReviewFullscreen)
+    }
+
+    fun setReviewFullscreen(fullscreen: Boolean) {
+        if (_state.value.isReviewFullscreen == fullscreen) return
+        mascotPullJob?.cancel()
+        _state.update {
+            it.copy(
+                isReviewFullscreen = fullscreen,
+                isMascotPulling = fullscreen
+            )
+        }
+        if (fullscreen) {
+            mascotPullJob = viewModelScope.launch {
+                delay(780L)
+                _state.update { it.copy(isMascotPulling = false) }
+            }
+        }
+    }
+
+    fun onResultVoiceHypotheses(hypotheses: List<String>) {
+        val snap = _state.value
+        if (snap.phase != McqExamPhase.RESULT) return
+        when (McqVoiceCommandParser.parseResultHypotheses(hypotheses)) {
+            McqResultVoiceCommand.RetryMistakes -> {
+                showResultBanner(application.getString(R.string.mcq_result_voice_retry), isSuccess = true)
+                retryMistakesOnly()
+            }
+            McqResultVoiceCommand.RetakeFullExam -> {
+                showResultBanner(application.getString(R.string.mcq_result_voice_retake), isSuccess = true)
+                startQuiz()
+            }
+            McqResultVoiceCommand.ExpandFullscreenReview -> {
+                setReviewFullscreen(true)
+                showResultBanner(application.getString(R.string.mcq_result_voice_expand), isSuccess = true)
+            }
+            McqResultVoiceCommand.ExitFullscreenReview -> {
+                setReviewFullscreen(false)
+                showResultBanner(application.getString(R.string.mcq_result_voice_restore), isSuccess = true)
+            }
+            McqResultVoiceCommand.ToggleFullscreenReview -> toggleReviewFullscreen()
+            McqResultVoiceCommand.BackToHub -> {
+                showResultBanner(application.getString(R.string.mcq_result_voice_hub), isSuccess = true)
+                returnToSetup()
+            }
+            null -> Unit
+        }
+    }
+
+    private fun showResultBanner(message: String, isSuccess: Boolean) {
+        val banner = VoiceFeedbackBanner(message = message, isSuccess = isSuccess)
+        _state.update { it.copy(resultVoiceBanner = banner) }
+        resultBannerJob?.cancel()
+        resultBannerJob = viewModelScope.launch {
+            delay(2200L)
+            _state.update { current ->
+                if (current.resultVoiceBanner?.id == banner.id) {
+                    current.copy(resultVoiceBanner = null)
+                } else {
+                    current
+                }
+            }
+        }
     }
 
     fun setVoiceControlEnabled(enabled: Boolean) {
@@ -519,6 +655,9 @@ class McqExamViewModel(
         val durationSec = exam.effectiveTimerSeconds.coerceAtLeast(30)
         timerJob?.cancel()
         submitConfirmJob?.cancel()
+        mascotMoodJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotPullJob?.cancel()
         _state.update {
             it.copy(
                 phase = McqExamPhase.ACTIVE,
@@ -535,8 +674,26 @@ class McqExamViewModel(
                 isPaletteVisible = false,
                 isPendingSubmitConfirm = false,
                 voicePartialText = "",
-                voiceFeedbackBanner = null
+                voiceFeedbackBanner = null,
+                mascotMood = MascotMood.HERO_ENTRY,
+                showHeroGreeting = true,
+                isReviewFullscreen = false,
+                isMascotPulling = false,
+                resultVoiceBanner = null
             )
+        }
+        heroGreetingJob = viewModelScope.launch {
+            delay(3600L)
+            _state.update { current ->
+                if (current.showHeroGreeting) {
+                    current.copy(
+                        showHeroGreeting = false,
+                        mascotMood = if (current.mascotMood == MascotMood.HERO_ENTRY) MascotMood.IDLE else current.mascotMood
+                    )
+                } else {
+                    current
+                }
+            }
         }
         startClock()
     }
@@ -587,16 +744,59 @@ class McqExamViewModel(
                     selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
                     revealedQuestionIds = it.revealedQuestionIds + question.id,
                     showAllOptionsInMistakeReview = false,
-                    isPendingSubmitConfirm = false
+                    isPendingSubmitConfirm = false,
+                    showHeroGreeting = false
                 )
             }
+            triggerAnswerEmotion(isCorrect = isCorrect)
         } else {
             // Exam mode records answer cleanly without giving away the answer prematurely
             _state.update {
                 it.copy(
                     selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
-                    isPendingSubmitConfirm = false
+                    isPendingSubmitConfirm = false,
+                    showHeroGreeting = false,
+                    mascotMood = MascotMood.THINKING
                 )
+            }
+        }
+    }
+
+    private fun triggerAnswerEmotion(isCorrect: Boolean) {
+        heroGreetingJob?.cancel()
+        mascotMoodJob?.cancel()
+        if (isCorrect) {
+            _state.update { it.copy(mascotMood = MascotMood.HAPPY_JUMP) }
+            mascotMoodJob = viewModelScope.launch {
+                delay(2400L)
+                _state.update { current ->
+                    if (current.mascotMood == MascotMood.HAPPY_JUMP) {
+                        current.copy(mascotMood = MascotMood.IDLE)
+                    } else {
+                        current
+                    }
+                }
+            }
+        } else {
+            // Two-stage emotional arc: brief pout/sadness -> warm comforting encouragement!
+            _state.update { it.copy(mascotMood = MascotMood.SAD_POUT) }
+            mascotMoodJob = viewModelScope.launch {
+                delay(1600L)
+                _state.update { current ->
+                    if (current.mascotMood == MascotMood.SAD_POUT) {
+                        current.copy(mascotMood = MascotMood.COMFORT)
+                    } else {
+                        current
+                    }
+                }
+                delay(2600L)
+                _state.update { current ->
+                    if (current.mascotMood == MascotMood.COMFORT) {
+                        current.copy(mascotMood = MascotMood.IDLE)
+                    } else {
+                        current
+                    }
+                }
             }
         }
     }
@@ -613,29 +813,40 @@ class McqExamViewModel(
                 showAllOptionsInMistakeReview = false
             )
         }
+        if (picked != null) {
+            triggerAnswerEmotion(isCorrect = picked == question.correctIndex)
+        }
     }
 
     fun goToQuestion(index: Int) {
         submitConfirmJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotMoodJob?.cancel()
         _state.update {
             it.copy(
                 currentQuestionIndex = index.coerceIn(0, (it.activeQuestions.size - 1).coerceAtLeast(0)),
                 isPaletteVisible = false,
                 showAllOptionsInMistakeReview = false,
-                isPendingSubmitConfirm = false
+                isPendingSubmitConfirm = false,
+                showHeroGreeting = false,
+                mascotMood = MascotMood.IDLE
             )
         }
     }
 
     fun nextQuestion() {
         submitConfirmJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotMoodJob?.cancel()
         val snap = _state.value
         if (snap.currentQuestionIndex < snap.activeQuestions.lastIndex) {
             _state.update {
                 it.copy(
                     currentQuestionIndex = it.currentQuestionIndex + 1,
                     showAllOptionsInMistakeReview = false,
-                    isPendingSubmitConfirm = false
+                    isPendingSubmitConfirm = false,
+                    showHeroGreeting = false,
+                    mascotMood = MascotMood.IDLE
                 )
             }
         } else {
@@ -645,11 +856,15 @@ class McqExamViewModel(
 
     fun previousQuestion() {
         submitConfirmJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotMoodJob?.cancel()
         _state.update {
             it.copy(
                 currentQuestionIndex = (it.currentQuestionIndex - 1).coerceAtLeast(0),
                 showAllOptionsInMistakeReview = false,
-                isPendingSubmitConfirm = false
+                isPendingSubmitConfirm = false,
+                showHeroGreeting = false,
+                mascotMood = MascotMood.IDLE
             )
         }
     }
@@ -668,8 +883,12 @@ class McqExamViewModel(
     fun finishQuiz(timedOut: Boolean = false) {
         timerJob?.cancel()
         submitConfirmJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotMoodJob?.cancel()
+        mascotPullJob?.cancel()
         soundEngine.playFinish()
         _state.update {
+            val gradeInfo = computeMcqGrade(it.correctCount, it.activeQuestions.size)
             it.copy(
                 phase = McqExamPhase.RESULT,
                 isTimedOut = timedOut,
@@ -678,6 +897,10 @@ class McqExamViewModel(
                 isPendingSubmitConfirm = false,
                 voicePartialText = "",
                 voiceFeedbackBanner = null,
+                showHeroGreeting = false,
+                isReviewFullscreen = false,
+                isMascotPulling = false,
+                mascotMood = gradeInfo.resultMood,
                 showMistakesOnlyInReview = it.wrongCount > 0 || it.skippedCount > 0
             )
         }
@@ -698,6 +921,9 @@ class McqExamViewModel(
     fun returnToSetup() {
         timerJob?.cancel()
         submitConfirmJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotMoodJob?.cancel()
+        mascotPullJob?.cancel()
         _state.update {
             it.copy(
                 phase = McqExamPhase.SETUP,
@@ -705,7 +931,11 @@ class McqExamViewModel(
                 isPaletteVisible = false,
                 isPendingSubmitConfirm = false,
                 voicePartialText = "",
-                voiceFeedbackBanner = null
+                voiceFeedbackBanner = null,
+                showHeroGreeting = false,
+                isReviewFullscreen = false,
+                isMascotPulling = false,
+                mascotMood = MascotMood.IDLE
             )
         }
     }
@@ -799,6 +1029,12 @@ class McqExamViewModel(
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
+        voiceBannerJob?.cancel()
+        resultBannerJob?.cancel()
+        submitConfirmJob?.cancel()
+        mascotMoodJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotPullJob?.cancel()
         soundEngine.release()
     }
 }

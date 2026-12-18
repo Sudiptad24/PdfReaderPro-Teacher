@@ -14,6 +14,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
@@ -37,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -61,6 +64,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -91,6 +96,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -98,11 +104,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -148,7 +156,9 @@ fun LandscapeTeacherQuizStage(
     onToggleReadAloud: () -> Unit,
     onSpeakCurrentQuestion: () -> Unit,
     onTogglePalette: () -> Unit,
-    onExitToSetup: () -> Unit
+    onExitToSetup: () -> Unit,
+    isTtsSpeaking: Boolean = false,
+    onDismissHeroGreeting: () -> Unit = {}
 ) {
     val question = state.currentQuestion ?: return
     val fontScale = state.fontScale.coerceIn(0.75f, 1.40f)
@@ -476,13 +486,29 @@ fun LandscapeTeacherQuizStage(
                         .fillMaxHeight()
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        val effectiveMascotMood = when (state.mascotMood) {
+                            MascotMood.HERO_ENTRY,
+                            MascotMood.HAPPY_JUMP,
+                            MascotMood.SAD_POUT,
+                            MascotMood.COMFORT -> state.mascotMood
+                            else -> when {
+                                isTtsSpeaking -> MascotMood.SPEAKING
+                                state.voiceControlEnabled && !state.isVoiceMuted &&
+                                    state.voiceStatus == VoiceListenStatus.LISTENING -> MascotMood.LISTENING
+                                picked == null -> MascotMood.THINKING
+                                else -> MascotMood.IDLE
+                            }
+                        }
+
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -599,6 +625,140 @@ fun LandscapeTeacherQuizStage(
                                     }
                                 }
                             }
+                            }
+
+                            // Zone 1: Expressive Animated Mascot Companion + non-shifting voice/mood bubble
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(92.dp)
+                                    .padding(start = 10.dp, end = 12.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                McqMascotAvatar(
+                                    config = state.mascotConfig,
+                                    mood = effectiveMascotMood,
+                                    size = 84.dp,
+                                    modifier = Modifier.testTag("mcq_zone1_mascot")
+                                )
+
+                                val banner = state.voiceFeedbackBanner
+                                val liveTranscript = state.voicePartialText
+                                val showLiveTranscript = banner == null && state.voiceControlEnabled && liveTranscript.isNotBlank()
+                                val bubbleCaption = when (effectiveMascotMood) {
+                                    MascotMood.HAPPY_JUMP -> stringResource(R.string.mcq_mascot_mood_happy)
+                                    MascotMood.SAD_POUT -> stringResource(R.string.mcq_mascot_mood_pout)
+                                    MascotMood.COMFORT -> stringResource(R.string.mcq_mascot_mood_comfort)
+                                    MascotMood.LISTENING -> stringResource(R.string.mcq_mascot_mood_listening)
+                                    MascotMood.THINKING -> stringResource(R.string.mcq_mascot_mood_thinking)
+                                    else -> ""
+                                }
+
+                                val bubbleKey = when {
+                                    banner != null -> "banner_${banner.id}"
+                                    showLiveTranscript -> "tx_$liveTranscript"
+                                    bubbleCaption.isNotBlank() -> "mood_${effectiveMascotMood.name}"
+                                    else -> "empty"
+                                }
+
+                                AnimatedContent(
+                                    targetState = bubbleKey,
+                                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                                    modifier = Modifier.weight(1f),
+                                    label = "zone1_bubble"
+                                ) { key ->
+                                    when {
+                                        key.startsWith("banner_") && banner != null -> {
+                                            val borderColor = if (banner.isSuccess) QuizGreen else QuizAmber
+                                            val bgColor = borderColor.copy(alpha = 0.20f)
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = bgColor,
+                                                border = BorderStroke(1.dp, borderColor),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("mcq_voice_feedback_pill")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Mic,
+                                                        contentDescription = null,
+                                                        tint = borderColor,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Text(
+                                                        text = banner.message,
+                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = Color.White,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        key.startsWith("tx_") -> {
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = ClassroomCard.copy(alpha = 0.94f),
+                                                border = BorderStroke(1.dp, QuizTeal.copy(alpha = 0.7f)),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("mcq_voice_feedback_pill")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.GraphicEq,
+                                                        contentDescription = null,
+                                                        tint = QuizTeal,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Text(
+                                                        text = "\"$liveTranscript\"",
+                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = Color.White,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        key.startsWith("mood_") && bubbleCaption.isNotBlank() -> {
+                                            val moodAccent = when (effectiveMascotMood) {
+                                                MascotMood.HAPPY_JUMP -> QuizGreen
+                                                MascotMood.SAD_POUT -> QuizCoral
+                                                MascotMood.COMFORT -> QuizAmber
+                                                MascotMood.LISTENING -> state.mascotConfig.palette.glow
+                                                else -> Color.White.copy(alpha = 0.35f)
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = ClassroomCard.copy(alpha = 0.78f),
+                                                border = BorderStroke(1.dp, moodAccent.copy(alpha = 0.48f)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = bubbleCaption,
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                                    color = Color.White.copy(alpha = 0.92f),
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                                )
+                                            }
+                                        }
+                                        else -> Spacer(modifier = Modifier.fillMaxWidth())
+                                    }
+                                }
+                            }
                         }
 
                         // Transparent Scratch Ink & Laser Overlay on Left Prompt Pane (only active when Pen/Laser chosen)
@@ -703,55 +863,6 @@ fun LandscapeTeacherQuizStage(
                             }
                         }
 
-                        // Live partial transcript or confirmed voice action badge at bottom of Left Pane
-                        val banner = state.voiceFeedbackBanner
-                        val liveTranscript = state.voicePartialText
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = banner != null || (state.voiceControlEnabled && liveTranscript.isNotBlank()),
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically(),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            val isTranscript = banner == null && liveTranscript.isNotBlank()
-                            val bgColor = when {
-                                isTranscript -> ClassroomCard.copy(alpha = 0.94f)
-                                banner?.isSuccess == true -> QuizGreen.copy(alpha = 0.24f)
-                                else -> QuizAmber.copy(alpha = 0.22f)
-                            }
-                            val borderColor = when {
-                                isTranscript -> QuizTeal.copy(alpha = 0.65f)
-                                banner?.isSuccess == true -> QuizGreen
-                                else -> QuizAmber
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = bgColor,
-                                border = BorderStroke(1.dp, borderColor),
-                                modifier = Modifier.testTag("mcq_voice_feedback_pill")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isTranscript) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
-                                        contentDescription = null,
-                                        tint = borderColor,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = if (isTranscript) "\"$liveTranscript\"" else banner?.message.orEmpty(),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = Color.White,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -1121,6 +1232,15 @@ fun LandscapeTeacherQuizStage(
                 }
             }
         }
+        // Hollywood-level Hero/Heroine Mascot Greeting on Question 1
+        HollywoodHeroGreetingOverlay(
+            visible = state.showHeroGreeting,
+            config = state.mascotConfig,
+            onDismiss = onDismissHeroGreeting,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("mcq_hero_greeting_overlay")
+        )
     }
 }
 
@@ -1130,18 +1250,41 @@ fun QuizScorecardScreen(
     onToggleMistakesOnly: (Boolean) -> Unit,
     onRetryMistakes: () -> Unit,
     onRetakeFull: () -> Unit,
-    onBackToSetup: () -> Unit
+    onBackToSetup: () -> Unit,
+    isTtsSpeaking: Boolean = false,
+    onToggleVoiceMic: () -> Unit = {},
+    onToggleReviewFullscreen: () -> Unit = {}
 ) {
     val total = state.activeQuestions.size.coerceAtLeast(1)
     val correct = state.correctCount
     val wrong = state.wrongCount
     val skipped = state.skippedCount
     val pct = ((correct * 100f) / total).toInt()
+    val gradeInfo = remember(correct, total) { computeMcqGrade(correct, total) }
     val animatedSweep by animateFloatAsState(
         targetValue = (correct.toFloat() / total) * 360f,
         animationSpec = tween(750),
         label = "score_ring"
     )
+
+    // 3-second percentage circle -> Bangladesh letter grade reveal (tap toggles manually)
+    var showGradeBadge by remember(state.activeQuestions, correct, total) { mutableStateOf(false) }
+    LaunchedEffect(state.activeQuestions, correct, total) {
+        showGradeBadge = false
+        delay(3000L)
+        showGradeBadge = true
+    }
+
+    val resultMascotMood = when {
+        isTtsSpeaking -> MascotMood.SPEAKING
+        state.mascotMood in listOf(
+            MascotMood.RESULT_TROPHY,
+            MascotMood.RESULT_CLAP,
+            MascotMood.RESULT_CHEER,
+            MascotMood.RESULT_HUG
+        ) -> state.mascotMood
+        else -> gradeInfo.resultMood
+    }
 
     val reviewList = remember(state.activeQuestions, state.selectedAnswers, state.showMistakesOnlyInReview) {
         state.activeQuestions.mapIndexedNotNull { idx, q ->
@@ -1151,23 +1294,46 @@ fun QuizScorecardScreen(
         }
     }
 
+    val expandFraction by animateFloatAsState(
+        targetValue = if (state.isReviewFullscreen) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "review_fullscreen_expand"
+    )
+
+    val reviewFontBoost = if (state.isReviewFullscreen) 2.5f else 0f
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ClassroomBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(14.dp)
         ) {
-            // LEFT PANEL: Scorecard, Stats, and Action Buttons (40% width)
+            val gap = 14.dp
+            val totalW = maxWidth
+            val totalH = maxHeight
+            val leftBaseW = (totalW - gap) * 0.40f
+            val rightBaseW = (totalW - gap) * 0.60f
+            val leftShiftX = -(leftBaseW + gap) * expandFraction
+            val rightStartX = (leftBaseW + gap) * (1f - expandFraction)
+            val rightCurrentW = rightBaseW + (totalW - rightBaseW) * expandFraction
+
+            // LEFT PANEL: Scorecard, 3s Grade Reveal, Score Mascot, Stats, Voice & Action Buttons
             Surface(
                 modifier = Modifier
-                    .weight(0.40f)
-                    .fillMaxHeight(),
+                    .width(leftBaseW)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = leftShiftX.toPx()
+                        alpha = (1f - expandFraction * 1.15f).coerceIn(0f, 1f)
+                    },
                 shape = RoundedCornerShape(20.dp),
                 color = ClassroomSurface,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
@@ -1175,43 +1341,55 @@ fun QuizScorecardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(16.dp)
+                        .padding(14.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Header + Exam Title
+                        // Header + Voice Mic Pill
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = QuizTeal.copy(alpha = 0.18f)
+                                color = QuizTeal.copy(alpha = 0.18f),
+                                modifier = Modifier.weight(1f, fill = false)
                             ) {
                                 Text(
                                     text = if (state.mode == ExamMode.EXAM) "পরীক্ষা স্কোরকার্ড" else "প্র্যাকটিস ফলাফল",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = QuizTeal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
-                            if (state.isTimedOut) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = QuizAmber.copy(alpha = 0.2f)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.mcq_time_up_submitted),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = QuizAmber,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
+                            Spacer(modifier = Modifier.weight(1f))
+                            VoiceMicHudPill(
+                                voiceEnabled = state.voiceControlEnabled,
+                                isMuted = state.isVoiceMuted,
+                                status = state.voiceStatus,
+                                serviceAvailable = state.isSpeechServiceAvailable,
+                                onClick = onToggleVoiceMic
+                            )
+                        }
+
+                        if (state.isTimedOut) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = QuizAmber.copy(alpha = 0.2f)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.mcq_time_up_submitted),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = QuizAmber,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
                             }
                         }
 
@@ -1219,66 +1397,122 @@ fun QuizScorecardScreen(
                             text = state.selectedExam?.title.orEmpty().ifBlank { "MCQ Test" },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = Color.White,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
 
-                        // Circular Accuracy Gauge + Performance Badge
+                        // Circular 3s Accuracy Gauge -> Letter Grade Emblem + Score-Based Animated Mascot
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ClassroomCard, RoundedCornerShape(16.dp))
-                                .padding(12.dp),
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
-                                modifier = Modifier.size(80.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(82.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showGradeBadge = !showGradeBadge }
+                                    .testTag("mcq_score_grade_toggle"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    drawArc(
-                                        color = Color.White.copy(alpha = 0.08f),
-                                        startAngle = 0f,
-                                        sweepAngle = 360f,
-                                        useCenter = false,
-                                        style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
-                                    )
-                                    drawArc(
-                                        color = if (pct >= 70) QuizGreen else if (pct >= 40) QuizAmber else QuizCoral,
-                                        startAngle = -90f,
-                                        sweepAngle = animatedSweep,
-                                        useCenter = false,
-                                        style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "$pct%",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "$correct/$total",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.65f)
-                                    )
+                                AnimatedContent(
+                                    targetState = showGradeBadge,
+                                    transitionSpec = {
+                                        (fadeIn(tween(360)) + scaleIn(
+                                            initialScale = 0.68f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMediumLow
+                                            )
+                                        )) togetherWith (fadeOut(tween(220)) + scaleOut(targetScale = 0.8f))
+                                    },
+                                    label = "score_grade_reveal"
+                                ) { showGrade ->
+                                    if (!showGrade) {
+                                        Box(
+                                            modifier = Modifier.size(82.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                                drawArc(
+                                                    color = Color.White.copy(alpha = 0.08f),
+                                                    startAngle = 0f,
+                                                    sweepAngle = 360f,
+                                                    useCenter = false,
+                                                    style = Stroke(width = 7.5.dp.toPx(), cap = StrokeCap.Round)
+                                                )
+                                                drawArc(
+                                                    color = if (pct >= 70) QuizGreen else if (pct >= 40) QuizAmber else QuizCoral,
+                                                    startAngle = -90f,
+                                                    sweepAngle = animatedSweep,
+                                                    useCenter = false,
+                                                    style = Stroke(width = 7.5.dp.toPx(), cap = StrokeCap.Round)
+                                                )
+                                            }
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(
+                                                    text = "$pct%",
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = Color.White
+                                                )
+                                                Text(
+                                                    text = "$correct/$total",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color.White.copy(alpha = 0.65f)
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(82.dp)
+                                                .background(
+                                                    brush = Brush.radialGradient(
+                                                        colors = listOf(
+                                                            gradeInfo.accentColor.copy(alpha = 0.32f),
+                                                            gradeInfo.accentColor.copy(alpha = 0.08f)
+                                                        )
+                                                    ),
+                                                    shape = CircleShape
+                                                )
+                                                .border(3.dp, gradeInfo.accentColor, CircleShape)
+                                                .testTag("mcq_grade_emblem"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(
+                                                    text = gradeInfo.grade,
+                                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = if (gradeInfo.grade.length > 1) 27.sp else 31.sp
+                                                    ),
+                                                    color = gradeInfo.accentColor
+                                                )
+                                                Text(
+                                                    text = "$pct%",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = Color.White.copy(alpha = 0.8f)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                val (badgeText, badgeColor) = when {
-                                    pct >= 80 -> "চমৎকার ফলাফল!" to QuizGreen
-                                    pct >= 50 -> "ভালো প্রস্তুতি!" to QuizTeal
-                                    else -> "আরও অনুশীলনের সুযোগ" to QuizAmber
-                                }
                                 Text(
-                                    text = badgeText,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = badgeColor
+                                    text = gradeInfo.labelBn,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = gradeInfo.accentColor,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = if (state.mode == ExamMode.EXAM) {
@@ -1286,18 +1520,31 @@ fun QuizScorecardScreen(
                                     } else {
                                         "অ্যাকুরেসি: $pct%"
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.7f)
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.72f)
+                                )
+                                Text(
+                                    text = stringResource(R.string.mcq_grade_badge_hint),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = Color.White.copy(alpha = 0.48f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+
+                            McqMascotAvatar(
+                                config = state.mascotConfig,
+                                mood = resultMascotMood,
+                                size = 70.dp,
+                                modifier = Modifier.testTag("mcq_result_mascot")
+                            )
                         }
 
                         // 4 Stat Chips Grid
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            // Correct
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
@@ -1305,14 +1552,13 @@ fun QuizScorecardScreen(
                                 border = BorderStroke(1.dp, QuizGreen.copy(alpha = 0.35f))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(8.dp),
+                                    modifier = Modifier.padding(7.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(text = "$correct", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = QuizGreen)
                                     Text(text = "সঠিক", style = MaterialTheme.typography.labelSmall, color = QuizGreen)
                                 }
                             }
-                            // Wrong
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
@@ -1320,14 +1566,13 @@ fun QuizScorecardScreen(
                                 border = BorderStroke(1.dp, QuizCoral.copy(alpha = 0.35f))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(8.dp),
+                                    modifier = Modifier.padding(7.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(text = "$wrong", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = QuizCoral)
                                     Text(text = "ভুল", style = MaterialTheme.typography.labelSmall, color = QuizCoral)
                                 }
                             }
-                            // Skipped
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
@@ -1335,14 +1580,13 @@ fun QuizScorecardScreen(
                                 border = BorderStroke(1.dp, QuizAmber.copy(alpha = 0.35f))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(8.dp),
+                                    modifier = Modifier.padding(7.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(text = "$skipped", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = QuizAmber)
                                     Text(text = "অনুর্ত্তীর্ণ", style = MaterialTheme.typography.labelSmall, color = QuizAmber)
                                 }
                             }
-                            // Time
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
@@ -1350,13 +1594,14 @@ fun QuizScorecardScreen(
                                 border = BorderStroke(1.dp, QuizTeal.copy(alpha = 0.35f))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(8.dp),
+                                    modifier = Modifier.padding(7.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
                                         text = formatTimer(state.elapsedSeconds),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = QuizTeal
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = QuizTeal,
+                                        maxLines = 1
                                     )
                                     Text(text = "সময়", style = MaterialTheme.typography.labelSmall, color = QuizTeal)
                                 }
@@ -1364,12 +1609,12 @@ fun QuizScorecardScreen(
                         }
                     }
 
-                    // Action Buttons at bottom of left pane
+                    // Action Buttons + Result Voice Hint at bottom of left pane
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         if (wrong + skipped > 0) {
                             Button(
@@ -1378,6 +1623,7 @@ fun QuizScorecardScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .testTag("mcq_retry_mistakes")
                             ) {
                                 Icon(Icons.Rounded.Replay, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
@@ -1395,6 +1641,7 @@ fun QuizScorecardScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .heightIn(min = 48.dp)
                                     .testTag("mcq_retake_all")
                             ) {
                                 Text(stringResource(R.string.mcq_retake_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1405,40 +1652,54 @@ fun QuizScorecardScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .heightIn(min = 48.dp)
                                     .testTag("mcq_back_to_setup")
                             ) {
                                 Text(stringResource(R.string.mcq_back_to_hub), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
+
+                        if (state.voiceControlEnabled) {
+                            Text(
+                                text = stringResource(R.string.mcq_result_voice_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = QuizTeal.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // RIGHT PANEL: Question Review & Analysis (60% width)
+            // RIGHT PANEL: Question Review & Analysis (expands smoothly leftward into fullscreen!)
             Surface(
                 modifier = Modifier
-                    .weight(0.60f)
+                    .offset(x = rightStartX)
+                    .width(rightCurrentW)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(20.dp),
                 color = ClassroomSurface,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+                border = BorderStroke(1.dp, if (state.isReviewFullscreen) state.mascotConfig.palette.glow.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(14.dp)
                 ) {
-                    // Review Header & Filter Chips
+                    // Review Header + Fullscreen Expand Toggle (Zone 2) + Filter Chips
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
                             Icon(
                                 Icons.Rounded.Lightbulb,
@@ -1448,12 +1709,62 @@ fun QuizScorecardScreen(
                             )
                             Text(
                                 text = "প্রশ্নোত্তর ও ব্যাখ্যা",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (16f + reviewFontBoost * 0.5f).sp
+                                ),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Zone 2: Fullscreen Review Toggle Icon Button
+                        IconButton(
+                            onClick = onToggleReviewFullscreen,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (state.isReviewFullscreen) {
+                                        state.mascotConfig.palette.primary.copy(alpha = 0.22f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.08f)
+                                    }
+                                )
+                                .testTag("mcq_review_fullscreen_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (state.isReviewFullscreen) {
+                                    Icons.Rounded.FullscreenExit
+                                } else {
+                                    Icons.Rounded.Fullscreen
+                                },
+                                contentDescription = stringResource(
+                                    if (state.isReviewFullscreen) {
+                                        R.string.mcq_review_exit_fullscreen
+                                    } else {
+                                        R.string.mcq_review_fullscreen
+                                    }
+                                ),
+                                tint = if (state.isReviewFullscreen) state.mascotConfig.palette.glow else Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        if (state.isReviewFullscreen && state.voiceControlEnabled) {
+                            VoiceMicHudPill(
+                                voiceEnabled = state.voiceControlEnabled,
+                                isMuted = state.isVoiceMuted,
+                                status = state.voiceStatus,
+                                serviceAvailable = state.isSpeechServiceAvailable,
+                                onClick = onToggleVoiceMic
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(
                                 selected = state.showMistakesOnlyInReview,
                                 onClick = { onToggleMistakesOnly(true) },
@@ -1503,7 +1814,7 @@ fun QuizScorecardScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (state.isReviewFullscreen) 12.dp else 10.dp),
                             contentPadding = PaddingValues(bottom = 8.dp)
                         ) {
                             itemsIndexed(reviewList, key = { _, item -> item.second.id }) { _, (origIdx, q) ->
@@ -1529,8 +1840,8 @@ fun QuizScorecardScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            .padding(if (state.isReviewFullscreen) 16.dp else 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(if (state.isReviewFullscreen) 9.dp else 6.dp)
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -1543,15 +1854,22 @@ fun QuizScorecardScreen(
                                             ) {
                                                 Text(
                                                     text = "Q${origIdx + 1}",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = (12f + reviewFontBoost * 0.5f).sp
+                                                    ),
                                                     color = if (isCorrect) QuizGreen else QuizCoral,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                                 )
                                             }
 
                                             Text(
                                                 text = q.question,
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = (14.5f + reviewFontBoost).sp,
+                                                    lineHeight = (20.5f + reviewFontBoost * 1.2f).sp
+                                                ),
                                                 color = Color.White,
                                                 modifier = Modifier.weight(1f)
                                             )
@@ -1570,9 +1888,12 @@ fun QuizScorecardScreen(
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.mcq_your_answer_format, pickedLabel),
-                                                        style = MaterialTheme.typography.bodySmall,
+                                                        style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontSize = (12.5f + reviewFontBoost * 0.7f).sp,
+                                                            lineHeight = (18f + reviewFontBoost * 0.8f).sp
+                                                        ),
                                                         color = QuizCoral,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                                     )
                                                 }
                                             }
@@ -1585,9 +1906,13 @@ fun QuizScorecardScreen(
                                             ) {
                                                 Text(
                                                     text = stringResource(R.string.mcq_correct_answer_format, "$correctLetter: $correctText"),
-                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    style = MaterialTheme.typography.bodySmall.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = (12.5f + reviewFontBoost * 0.7f).sp,
+                                                        lineHeight = (18f + reviewFontBoost * 0.8f).sp
+                                                    ),
                                                     color = QuizGreen,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                                 )
                                             }
                                         }
@@ -1599,20 +1924,23 @@ fun QuizScorecardScreen(
                                                 color = Color.White.copy(alpha = 0.05f)
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(8.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.padding(10.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                     verticalAlignment = Alignment.Top
                                                 ) {
                                                     Icon(
                                                         Icons.Rounded.Lightbulb,
                                                         contentDescription = null,
                                                         tint = QuizAmber,
-                                                        modifier = Modifier.size(16.dp)
+                                                        modifier = Modifier.size(if (state.isReviewFullscreen) 20.dp else 16.dp)
                                                     )
                                                     Text(
                                                         text = q.explanation,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = Color.White.copy(alpha = 0.85f)
+                                                        style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontSize = (12.5f + reviewFontBoost * 0.8f).sp,
+                                                            lineHeight = (18.5f + reviewFontBoost).sp
+                                                        ),
+                                                        color = Color.White.copy(alpha = 0.88f)
                                                     )
                                                 }
                                             }
@@ -1620,6 +1948,65 @@ fun QuizScorecardScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Mascot-Pull Animation: latches onto the left edge of the review card as it expands leftward!
+            AnimatedVisibility(
+                visible = state.isMascotPulling || (state.isReviewFullscreen && expandFraction < 0.96f),
+                enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.6f),
+                exit = fadeOut(tween(240)) + scaleOut(targetScale = 0.85f),
+                modifier = Modifier
+                    .offset(
+                        x = (rightStartX - 54.dp).coerceAtLeast(0.dp),
+                        y = (totalH - 108.dp) / 2
+                    )
+                    .testTag("mcq_mascot_pull_actor")
+            ) {
+                McqMascotAvatar(
+                    config = state.mascotConfig,
+                    mood = MascotMood.PULL_EXPAND,
+                    size = 108.dp
+                )
+            }
+
+            // Floating Result-Screen Voice Command Feedback Banner (zero layout shift)
+            AnimatedVisibility(
+                visible = state.resultVoiceBanner != null,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(200)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+            ) {
+                val resBanner = state.resultVoiceBanner
+                if (resBanner != null) {
+                    val accent = if (resBanner.isSuccess) QuizGreen else QuizAmber
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = ClassroomCard.copy(alpha = 0.95f),
+                        border = BorderStroke(1.2.dp, accent),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.testTag("mcq_result_voice_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = resBanner.message,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White
+                            )
                         }
                     }
                 }
@@ -1979,7 +2366,7 @@ private fun ScratchToggleChip(
 }
 
 @Composable
-private fun VoiceMicHudPill(
+internal fun VoiceMicHudPill(
     voiceEnabled: Boolean,
     isMuted: Boolean,
     status: VoiceListenStatus,
@@ -1991,10 +2378,10 @@ private fun VoiceMicHudPill(
 
     val pulseTransition = rememberInfiniteTransition(label = "mic_pulse")
     val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.35f,
+        initialValue = 0.42f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(750),
+            animation = tween(820),
             repeatMode = RepeatMode.Reverse
         ),
         label = "mic_pulse_alpha"
@@ -2022,15 +2409,17 @@ private fun VoiceMicHudPill(
         else -> Color.White.copy(alpha = 0.08f)
     }
 
+    // Constant border width + minimum width prevents horizontal top-bar jitter on status changes
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = bgColor,
         border = BorderStroke(
-            width = if (isListening) 1.4.dp else 1.dp,
+            width = 1.2.dp,
             color = if (isListening) accent.copy(alpha = pulseAlpha) else accent.copy(alpha = 0.35f)
         ),
         modifier = Modifier
             .minimumInteractiveComponentSize()
+            .widthIn(min = 108.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .testTag("mcq_voice_mic_pill")
@@ -2038,7 +2427,7 @@ private fun VoiceMicHudPill(
         Row(
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
         ) {
             Icon(
                 imageVector = if (isListening || isSpeakingTts) Icons.Rounded.Mic else Icons.Rounded.MicOff,
@@ -2050,7 +2439,8 @@ private fun VoiceMicHudPill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = accent,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

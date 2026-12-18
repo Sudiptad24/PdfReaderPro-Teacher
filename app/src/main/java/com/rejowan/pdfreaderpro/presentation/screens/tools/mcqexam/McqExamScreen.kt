@@ -13,6 +13,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -41,6 +44,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -77,6 +82,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -152,6 +158,7 @@ fun McqExamScreen(
     var isLifecycleResumed by remember { mutableStateOf(true) }
     var isTtsSpeaking by remember { mutableStateOf(false) }
     var lastHandledSpeakTrigger by remember { mutableLongStateOf(0L) }
+    var greetingSpokenForSession by remember(state.activeQuestions) { mutableStateOf(false) }
 
     val latestState by rememberUpdatedState(state)
     val ttsHelper = remember(context) { TextToSpeechHelper(context) }
@@ -159,7 +166,11 @@ fun McqExamScreen(
         McqVoiceCoordinator(
             context = context,
             onHypotheses = { hypotheses, _ ->
-                viewModel.onVoiceHypotheses(hypotheses)
+                when (latestState.phase) {
+                    McqExamPhase.ACTIVE -> viewModel.onVoiceHypotheses(hypotheses)
+                    McqExamPhase.RESULT -> viewModel.onResultVoiceHypotheses(hypotheses)
+                    McqExamPhase.SETUP -> Unit
+                }
             },
             onStatusChanged = { status, partial ->
                 viewModel.updateVoiceUiStatus(status, partial)
@@ -268,11 +279,29 @@ fun McqExamScreen(
             lastHandledSpeakTrigger = state.manualSpeakTriggerId
         }
         if (state.readQuestionsAloud || manualTriggered) {
-            val speechText = McqVoiceCommandParser.buildQuestionSpeechText(
+            val baseQuestionSpeech = McqVoiceCommandParser.buildQuestionSpeechText(
                 question = question,
                 questionNumber = state.currentQuestionIndex + 1,
                 preferredMode = state.voiceLanguageMode
             )
+            val speechText = if (
+                state.currentQuestionIndex == 0 &&
+                state.showHeroGreeting &&
+                !greetingSpokenForSession &&
+                state.readQuestionsAloud
+            ) {
+                greetingSpokenForSession = true
+                val studentName = state.mascotConfig.studentName.trim().ifBlank {
+                    context.getString(R.string.mcq_mascot_default_student)
+                }
+                val customLine = state.mascotConfig.customGreeting.trim().ifBlank {
+                    context.getString(R.string.mcq_mascot_default_greeting)
+                }
+                val hello = context.getString(R.string.mcq_mascot_hello_format, studentName)
+                "$hello $customLine $baseQuestionSpeech"
+            } else {
+                baseQuestionSpeech
+            }
             val locale = if (McqVoiceCommandParser.hasBengaliScript(speechText)) {
                 Locale("bn", "BD")
             } else {
@@ -292,7 +321,7 @@ fun McqExamScreen(
         }
     }
 
-    // Coordinate continuous hands-free SpeechRecognizer with TTS half-duplex lock
+    // Coordinate continuous hands-free SpeechRecognizer across ACTIVE quiz & RESULT scorecard phases
     LaunchedEffect(
         state.phase,
         state.voiceControlEnabled,
@@ -303,7 +332,7 @@ fun McqExamScreen(
         state.voiceLanguageMode,
         state.currentQuestion?.id
     ) {
-        val activeEnabled = state.phase == McqExamPhase.ACTIVE &&
+        val activeEnabled = (state.phase == McqExamPhase.ACTIVE || state.phase == McqExamPhase.RESULT) &&
             state.voiceControlEnabled &&
             isLifecycleResumed &&
             hasMicPermission
@@ -312,9 +341,8 @@ fun McqExamScreen(
             muted = state.isVoiceMuted,
             ttsSpeaking = isTtsSpeaking,
             langMode = state.voiceLanguageMode,
-            questionContainsBengali = McqVoiceCommandParser.hasBengaliScript(
-                state.currentQuestion?.question.orEmpty()
-            )
+            questionContainsBengali = state.phase == McqExamPhase.RESULT ||
+                McqVoiceCommandParser.hasBengaliScript(state.currentQuestion?.question.orEmpty())
         )
     }
 
@@ -367,7 +395,13 @@ fun McqExamScreen(
                     viewModel.returnToSetup()
                 }
             }
-            McqExamPhase.RESULT -> viewModel.returnToSetup()
+            McqExamPhase.RESULT -> {
+                if (state.isReviewFullscreen) {
+                    viewModel.setReviewFullscreen(false)
+                } else {
+                    viewModel.returnToSetup()
+                }
+            }
             McqExamPhase.SETUP -> Unit
         }
     }
@@ -399,7 +433,9 @@ fun McqExamScreen(
                 onToggleReadAloud = viewModel::toggleReadQuestionsAloud,
                 onSpeakCurrentQuestion = viewModel::triggerSpeakCurrentQuestion,
                 onTogglePalette = viewModel::togglePalette,
-                onExitToSetup = viewModel::returnToSetup
+                onExitToSetup = viewModel::returnToSetup,
+                isTtsSpeaking = isTtsSpeaking,
+                onDismissHeroGreeting = viewModel::dismissHeroGreeting
             )
         }
 
@@ -409,7 +445,10 @@ fun McqExamScreen(
                 onToggleMistakesOnly = viewModel::setShowMistakesOnlyInReview,
                 onRetryMistakes = viewModel::retryMistakesOnly,
                 onRetakeFull = { viewModel.startQuiz() },
-                onBackToSetup = viewModel::returnToSetup
+                onBackToSetup = viewModel::returnToSetup,
+                isTtsSpeaking = isTtsSpeaking,
+                onToggleVoiceMic = onToggleActiveMic,
+                onToggleReviewFullscreen = viewModel::toggleReviewFullscreen
             )
         }
 
@@ -676,6 +715,15 @@ fun McqExamScreen(
                             onToggleVoiceEnabled = requestEnableOrToggleVoice,
                             onToggleReadAloud = viewModel::setReadQuestionsAloud,
                             onSelectLanguageMode = viewModel::setVoiceLanguageMode
+                        )
+
+                        // Animated Mascot Character, Color Theme & Personalized Q1 Hero Greeting
+                        MascotSetupCard(
+                            config = state.mascotConfig,
+                            onSelectGender = viewModel::setMascotGender,
+                            onSelectPalette = viewModel::setMascotPalette,
+                            onStudentNameChange = viewModel::setMascotStudentName,
+                            onGreetingChange = viewModel::setMascotCustomGreeting
                         )
 
                         // Big Landscape Teacher Mode Launch CTA
@@ -1465,4 +1513,168 @@ private fun VoiceControlSetupCard(
     }
 }
 
+@Composable
+private fun MascotSetupCard(
+    config: MascotConfig,
+    onSelectGender: (MascotGender) -> Unit,
+    onSelectPalette: (MascotPalette) -> Unit,
+    onStudentNameChange: (String) -> Unit,
+    onGreetingChange: (String) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("mcq_mascot_setup_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = config.palette.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.mcq_mascot_setup_title),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    Text(
+                        text = stringResource(R.string.mcq_mascot_setup_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
+            // Stylish Girl & Stylish Boy Character Selector Cards
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                listOf(
+                    Triple(MascotGender.GIRL, R.string.mcq_mascot_girl, "mcq_mascot_girl_card"),
+                    Triple(MascotGender.BOY, R.string.mcq_mascot_boy, "mcq_mascot_boy_card")
+                ).forEach { (gender, labelRes, tag) ->
+                    val selected = config.gender == gender
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) {
+                            config.palette.primary.copy(alpha = 0.14f)
+                        } else {
+                            Color(0xFF171D2B)
+                        },
+                        border = BorderStroke(
+                            width = if (selected) 1.8.dp else 1.dp,
+                            color = if (selected) config.palette.primary else Color.White.copy(alpha = 0.12f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSelectGender(gender) }
+                            .testTag(tag)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            McqMascotAvatar(
+                                config = config.copy(gender = gender),
+                                mood = if (selected) MascotMood.HAPPY_JUMP else MascotMood.IDLE,
+                                size = 66.dp
+                            )
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (selected) config.palette.primary else Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6 Dynamic Color Theme Swatches
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.mcq_mascot_color_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MascotPalette.entries.forEach { palette ->
+                        val isSelected = config.palette == palette
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(palette.primary)
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.25f),
+                                    shape = CircleShape
+                                )
+                                .clickable { onSelectPalette(palette) }
+                                .testTag("mcq_mascot_color_${palette.key.lowercase()}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = stringResource(palette.labelRes),
+                                    tint = Color(0xFF0A1018),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Editable Student Name & Custom Hero Greeting for Question 1
+            OutlinedTextField(
+                value = config.studentName,
+                onValueChange = onStudentNameChange,
+                label = { Text(stringResource(R.string.mcq_mascot_student_name_label)) },
+                placeholder = { Text(stringResource(R.string.mcq_mascot_student_name_hint)) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mcq_mascot_student_name_input")
+            )
+
+            OutlinedTextField(
+                value = config.customGreeting,
+                onValueChange = onGreetingChange,
+                label = { Text(stringResource(R.string.mcq_mascot_greeting_label)) },
+                placeholder = { Text(stringResource(R.string.mcq_mascot_greeting_hint)) },
+                maxLines = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mcq_mascot_greeting_input")
+            )
+        }
+    }
+}
