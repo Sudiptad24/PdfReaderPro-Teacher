@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -133,7 +134,14 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TtsAudioP
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AiStudySheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.ai.AiStudyViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.reader.tts.PdfTtsManager
+import com.rejowan.pdfreaderpro.domain.model.Highlight
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SelectionAnchor
 import org.koin.androidx.compose.koinViewModel
+
+private data class OpenHighlightNote(
+    val highlight: Highlight,
+    val anchor: SelectionAnchor?
+)
 
 @Composable
 fun ReaderScreen(
@@ -206,21 +214,34 @@ fun ReaderScreen(
         onDispose { ttsManager.shutdown() }
     }
 
-    var noteEditingHighlight by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.Highlight?>(null) }
-    var activeRedPinHighlight by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.Highlight?>(null) }
+    var noteEditingHighlight by remember { mutableStateOf<Highlight?>(null) }
+    var openRedPinHighlights by remember { mutableStateOf<List<OpenHighlightNote>>(emptyList()) }
     var pendingNoteHighlightId by remember { mutableStateOf<Long?>(null) }
     var pendingStickyCoords by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
     var editingStickyNote by remember { mutableStateOf<com.rejowan.pdfreaderpro.domain.model.StickyNote?>(null) }
 
-    LaunchedEffect(state.editingHighlightId, state.highlights, state.documentHighlights) {
-        val editingId = state.editingHighlightId
-        if (editingId != null) {
-            val hl = state.allHighlights.firstOrNull { it.id == editingId }
-            if (hl != null && !hl.note.isNullOrBlank()) {
-                activeRedPinHighlight = hl
+    LaunchedEffect(state.editingHighlightId, state.editingAnchor) {
+        val editingId = state.editingHighlightId ?: return@LaunchedEffect
+        val hl = state.allHighlights.firstOrNull { it.id == editingId }
+        if (hl != null && !hl.note.isNullOrBlank()) {
+            val anchor = state.editingAnchor
+            val existing = openRedPinHighlights.firstOrNull { it.highlight.id == hl.id }
+            openRedPinHighlights = if (existing != null) {
+                openRedPinHighlights.filterNot { it.highlight.id == hl.id } + OpenHighlightNote(hl, anchor ?: existing.anchor)
+            } else {
+                openRedPinHighlights + OpenHighlightNote(hl, anchor)
             }
-        } else {
-            activeRedPinHighlight = null
+            // Clear editing state immediately so SelectionActionBar stays hidden and tapping
+            // another highlight (or the same highlight again) always fires cleanly.
+            viewModel.onAction(ReaderAction.DismissHighlightPicker)
+        }
+    }
+
+    LaunchedEffect(state.highlights, state.documentHighlights) {
+        val byId = state.allHighlights.associateBy { it.id }
+        openRedPinHighlights = openRedPinHighlights.mapNotNull { entry ->
+            val fresh = byId[entry.highlight.id]
+            if (fresh != null && !fresh.note.isNullOrBlank()) entry.copy(highlight = fresh) else null
         }
     }
 
@@ -233,8 +254,9 @@ fun ReaderScreen(
         }
     }
 
-    BackHandler(enabled = state.isDrawingMode || state.isPlacingStickyNote || state.isScreenLocked) {
+    BackHandler(enabled = openRedPinHighlights.isNotEmpty() || state.isDrawingMode || state.isPlacingStickyNote || state.isScreenLocked) {
         when {
+            openRedPinHighlights.isNotEmpty() -> openRedPinHighlights = openRedPinHighlights.dropLast(1)
             state.isDrawingMode -> viewModel.onAction(ReaderAction.ToggleDrawingMode)
             state.isPlacingStickyNote -> viewModel.onAction(ReaderAction.CancelStickyNotePlacement)
             state.isScreenLocked -> viewModel.onAction(ReaderAction.RevealUnlockHint)
@@ -844,8 +866,10 @@ fun ReaderScreen(
                     isCreatingHighlight -> state.capturedSelection?.anchor
                     else -> state.pendingSelection?.anchor
                 }
+                val editingIsRedPin = state.editingHighlightId != null &&
+                    openRedPinHighlights.any { it.highlight.id == state.editingHighlightId }
                 SelectionActionBar(
-                    isVisible = (isEditingRoomHighlight && activeRedPinHighlight == null) || isCreatingHighlight || state.pendingSelection != null,
+                    isVisible = (isEditingRoomHighlight && !editingIsRedPin) || isCreatingHighlight || state.pendingSelection != null,
                     anchor = activeAnchor,
                     viewerWidthDp = viewerWidthDp,
                     viewerHeightDp = viewerHeightDp,
@@ -1006,34 +1030,36 @@ fun ReaderScreen(
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
 
-                // Realistic Red-Pin White Paper Note Popup with typewriter reveal
-                activeRedPinHighlight?.let { highlight ->
-                    RedPinHighlightNotePopup(
-                        highlight = highlight,
-                        anchor = state.editingAnchor,
-                        viewerWidthDp = viewerWidthDp,
-                        viewerHeightDp = viewerHeightDp,
-                        onSpeakNote = { text ->
-                            ttsManager.speakText(
-                                rawText = text,
-                                label = context.getString(R.string.note_pin_title)
-                            )
-                        },
-                        onEditNote = { hl ->
-                            activeRedPinHighlight = null
-                            noteEditingHighlight = hl
-                            viewModel.onAction(ReaderAction.DismissHighlightPicker)
-                        },
-                        onDeleteNote = { hl ->
-                            viewModel.onAction(ReaderAction.SetHighlightNote(hl.id, null))
-                            activeRedPinHighlight = null
-                            viewModel.onAction(ReaderAction.DismissHighlightPicker)
-                        },
-                        onDismiss = {
-                            activeRedPinHighlight = null
-                            viewModel.onAction(ReaderAction.DismissHighlightPicker)
-                        }
-                    )
+                // Realistic Red-Pin White Paper Note Popups (multiple can stay open simultaneously)
+                openRedPinHighlights.forEachIndexed { idx, entry ->
+                    key(entry.highlight.id) {
+                        RedPinHighlightNotePopup(
+                            highlight = entry.highlight,
+                            anchor = entry.anchor,
+                            viewerWidthDp = viewerWidthDp,
+                            viewerHeightDp = viewerHeightDp,
+                            staggerIndex = idx,
+                            onSpeakNote = { text ->
+                                ttsManager.speakText(
+                                    rawText = text,
+                                    label = context.getString(R.string.note_pin_title)
+                                )
+                            },
+                            onEditNote = { hl ->
+                                openRedPinHighlights = openRedPinHighlights.filterNot { it.highlight.id == hl.id }
+                                noteEditingHighlight = hl
+                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                            },
+                            onDeleteNote = { hl ->
+                                viewModel.onAction(ReaderAction.SetHighlightNote(hl.id, null))
+                                openRedPinHighlights = openRedPinHighlights.filterNot { it.highlight.id == hl.id }
+                                viewModel.onAction(ReaderAction.DismissHighlightPicker)
+                            },
+                            onDismiss = {
+                                openRedPinHighlights = openRedPinHighlights.filterNot { it.highlight.id == entry.highlight.id }
+                            }
+                        )
+                    }
                 }
 
                 // Floating TTS Audio Reader Player Bar
@@ -1489,6 +1515,7 @@ fun ReaderScreen(
             highlightCount = state.highlights.size,
             inkCount = state.inkDrawings.size,
             stickyNoteCount = state.stickyNotes.size,
+            shapeCount = state.pointerShapes.size,
             canSaveInPlace = state.canSaveInPlace,
             onConfirm = { viewModel.onAction(ReaderAction.ConfirmBakeHighlights) },
             onConfirmInPlace = { viewModel.onAction(ReaderAction.ConfirmBakeAnnotationsInPlace) },

@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,7 +52,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +63,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -83,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.Highlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SelectionAnchor
@@ -95,9 +96,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Animated Stationery Note Card anchored to the highlighted word via a smooth animated
- * thread-like arrow. Shows only the clean saved note content without redundant labels or
- * highlighted-text echoes.
+ * Animated Stationery Note Card anchored to the highlighted word/phrase via a crisp
+ * translucent box around the highlight and an animated red silk thread connecting its
+ * perimeter to the card. Multiple cards can stay open simultaneously because taps outside
+ * pass directly through to the PDF.
  */
 @Composable
 fun RedPinHighlightNotePopup(
@@ -109,6 +111,7 @@ fun RedPinHighlightNotePopup(
     onDeleteNote: (Highlight) -> Unit,
     onDismiss: () -> Unit,
     onSpeakNote: ((String) -> Unit)? = null,
+    staggerIndex: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val noteText = BengaliTextRepairUtil.repairBengaliMojibake(highlight.note.orEmpty().trim())
@@ -122,7 +125,7 @@ fun RedPinHighlightNotePopup(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
+            animation = tween(durationMillis = 1900, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "anchor_ring"
@@ -132,7 +135,7 @@ fun RedPinHighlightNotePopup(
         threadProgress.snapTo(0f)
         threadProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing)
         )
     }
 
@@ -144,7 +147,7 @@ fun RedPinHighlightNotePopup(
             totalChars > 60 -> 8L
             else -> 12L
         }
-        delay(120L)
+        delay(110L)
         for (i in 1..totalChars) {
             displayedCharCount = i
             delay(delayPerChar)
@@ -161,70 +164,116 @@ fun RedPinHighlightNotePopup(
         val maxW = maxWidth.value
         val maxH = maxHeight.value
 
-        val anchorCenterX = if (anchor != null && viewerWidthDp > 0f) {
-            ((anchor.x + anchor.w / 2f) / viewerWidthDp).coerceIn(0f, 1f)
-        } else 0.5f
-        val anchorCenterY = if (anchor != null && viewerHeightDp > 0f) {
-            ((anchor.y + anchor.h / 2f) / viewerHeightDp).coerceIn(0f, 1f)
-        } else 0.5f
+        val hasValidAnchor = anchor != null && viewerWidthDp > 0f && viewerHeightDp > 0f
+        val anchorLeftDp = if (hasValidAnchor) {
+            ((anchor!!.x / viewerWidthDp) * maxW - 5f).coerceIn(2f, (maxW - 24f).coerceAtLeast(2f))
+        } else maxW * 0.4f
+        val anchorTopDp = if (hasValidAnchor) {
+            ((anchor!!.y / viewerHeightDp) * maxH - 3f).coerceIn(2f, (maxH - 20f).coerceAtLeast(2f))
+        } else maxH * 0.4f
+        val anchorWidthDp = if (hasValidAnchor) {
+            ((anchor!!.w / viewerWidthDp) * maxW + 10f).coerceIn(24f, (maxW - anchorLeftDp - 2f).coerceAtLeast(24f))
+        } else 64f
+        val anchorHeightDp = if (hasValidAnchor) {
+            ((anchor!!.h / viewerHeightDp) * maxH + 6f).coerceIn(18f, (maxH - anchorTopDp - 2f).coerceAtLeast(18f))
+        } else 22f
 
-        val placeOnRight = anchorCenterX <= 0.5f
-        val placeBelow = anchorCenterY <= 0.45f
+        val anchorCenterXDp = anchorLeftDp + anchorWidthDp / 2f
+        val anchorCenterYDp = anchorTopDp + anchorHeightDp / 2f
 
-        val anchorScreenX = anchorCenterX * maxW
-        val anchorScreenY = anchorCenterY * maxH
+        val placeOnRight = anchorCenterXDp <= maxW * 0.52f
+        val placeBelow = anchorCenterYDp <= maxH * 0.46f
 
-        val cardWidthDp = if (maxW >= 600f) 312.dp else 276.dp
+        val cardWidthDp = if (maxW >= 600f) 304.dp else 264.dp
+        val cascadeOffsetX = (staggerIndex % 3) * 14f * if (placeOnRight) -1f else 1f
+        val cascadeOffsetY = (staggerIndex % 4) * 20f
+
         val baseOffsetX = if (placeOnRight) {
-            (anchorScreenX + 26f).coerceIn(12f, (maxW - cardWidthDp.value - 12f).coerceAtLeast(12f))
+            (anchorLeftDp + anchorWidthDp + 20f + cascadeOffsetX).coerceIn(10f, (maxW - cardWidthDp.value - 10f).coerceAtLeast(10f))
         } else {
-            (anchorScreenX - cardWidthDp.value - 26f).coerceIn(12f, (maxW - cardWidthDp.value - 12f).coerceAtLeast(12f))
+            (anchorLeftDp - cardWidthDp.value - 20f + cascadeOffsetX).coerceIn(10f, (maxW - cardWidthDp.value - 10f).coerceAtLeast(10f))
         }
 
         val baseOffsetY = if (placeBelow) {
-            (anchorScreenY - 12f).coerceIn(14f, (maxH - 250f).coerceAtLeast(14f))
+            (anchorTopDp - 6f + cascadeOffsetY).coerceIn(12f, (maxH - 220f).coerceAtLeast(12f))
         } else {
-            (anchorScreenY - 175f).coerceIn(14f, (maxH - 250f).coerceAtLeast(14f))
+            (anchorTopDp - 145f - cascadeOffsetY).coerceIn(12f, (maxH - 220f).coerceAtLeast(12f))
         }
 
         val effectiveX = (baseOffsetX + userOffsetXDp).coerceIn(8f, (maxW - cardWidthDp.value - 8f).coerceAtLeast(8f))
-        val effectiveY = (baseOffsetY + userOffsetYDp).coerceIn(8f, (maxH - 180f).coerceAtLeast(8f))
+        val effectiveY = (baseOffsetY + userOffsetYDp).coerceIn(8f, (maxH - 150f).coerceAtLeast(8f))
         val isMoved = abs(userOffsetXDp) > 2f || abs(userOffsetYDp) > 2f || abs(userScale - 1f) > 0.04f
 
-        // Outside tap dismisses the note card
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-        )
-
-        // Animated silk-thread curved arrow from highlighted word anchor to the note card
-        if (anchor != null) {
+        // Non-obscuring rounded focus frame around the highlighted word + animated red silk thread
+        if (hasValidAnchor) {
             val threadMeasure = remember { PathMeasure() }
             val fullPath = remember { Path() }
             val animatedPath = remember { Path() }
 
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val startX = anchorScreenX * density.density
-                val startY = anchorScreenY * density.density
-                val cardCenterX = (effectiveX + cardWidthDp.value / 2f) * density.density
-                val targetX = if (cardCenterX >= startX) {
-                    (effectiveX + 4f) * density.density
-                } else {
-                    (effectiveX + cardWidthDp.value - 4f) * density.density
-                }
-                val targetY = (effectiveY + 56f) * density.density
+                val pxPerDp = density.density
+                val boxLeft = anchorLeftDp * pxPerDp
+                val boxTop = anchorTopDp * pxPerDp
+                val boxW = anchorWidthDp * pxPerDp
+                val boxH = anchorHeightDp * pxPerDp
+                val boxRight = boxLeft + boxW
+                val boxCenterX = boxLeft + boxW / 2f
+                val boxCenterY = boxTop + boxH / 2f
+                val cornerPx = minOf(boxH * 0.42f, 10.dp.toPx())
 
-                // Organic gentle S-curve thread hanging softly between word & card
+                val threadColor = Color(0xFFE53935)
+
+                // Expanding subtle outer halo ring around the highlighted box (never covers word inside!)
+                val expandPx = pulseRing * 5.dp.toPx()
+                drawRoundRect(
+                    color = threadColor.copy(alpha = (1f - pulseRing) * 0.34f),
+                    topLeft = Offset(boxLeft - expandPx, boxTop - expandPx),
+                    size = Size(boxW + expandPx * 2f, boxH + expandPx * 2f),
+                    cornerRadius = CornerRadius(cornerPx + expandPx, cornerPx + expandPx),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+
+                // Faint warm outer glow behind border
+                drawRoundRect(
+                    color = threadColor.copy(alpha = 0.16f),
+                    topLeft = Offset(boxLeft, boxTop),
+                    size = Size(boxW, boxH),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    style = Stroke(width = 4.2.dp.toPx())
+                )
+
+                // Crisp border frame leaving interior clear so highlighted text stays 100% legible
+                drawRoundRect(
+                    color = threadColor.copy(alpha = 0.92f),
+                    topLeft = Offset(boxLeft, boxTop),
+                    size = Size(boxW, boxH),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    style = Stroke(width = 1.9.dp.toPx())
+                )
+
+                // Compute thread anchor point strictly on the perimeter of the highlight frame
+                val cardLeftPx = effectiveX * pxPerDp
+                val cardRightPx = (effectiveX + cardWidthDp.value) * pxPerDp
+                val cardCenterX = (cardLeftPx + cardRightPx) / 2f
+                val targetX = if (cardCenterX >= boxCenterX) {
+                    cardLeftPx + 3.dp.toPx()
+                } else {
+                    cardRightPx - 3.dp.toPx()
+                }
+                val targetY = (effectiveY + 34f) * pxPerDp
+
+                val (startX, startY) = when {
+                    cardLeftPx > boxRight - 6.dp.toPx() -> boxRight to boxCenterY
+                    cardRightPx < boxLeft + 6.dp.toPx() -> boxLeft to boxCenterY
+                    else -> boxCenterX to if (targetY >= boxCenterY) boxTop + boxH else boxTop
+                }
+
+                // Organic gentle S-curve silk thread between highlight box edge & note card
                 val dx = targetX - startX
                 val ctrl1X = startX + dx * 0.35f
-                val ctrl1Y = startY - 34f * density.density
+                val ctrl1Y = startY - 26f * pxPerDp
                 val ctrl2X = startX + dx * 0.70f
-                val ctrl2Y = targetY + 18f * density.density
+                val ctrl2Y = targetY + 14f * pxPerDp
 
                 fullPath.reset()
                 fullPath.moveTo(startX, startY)
@@ -235,35 +284,28 @@ fun RedPinHighlightNotePopup(
                 animatedPath.reset()
                 threadMeasure.getSegment(0f, segEnd, animatedPath, true)
 
-                val threadColor = Color(0xFFE53935)
-
-                // Soft glowing anchor pulse on highlighted word
-                drawCircle(
-                    color = threadColor.copy(alpha = (1f - pulseRing) * 0.35f),
-                    radius = (6f + 10f * pulseRing) * density.density,
-                    center = Offset(startX, startY)
-                )
+                // Tiny knot bead right on the perimeter border (outside the word)
                 drawCircle(
                     color = threadColor,
-                    radius = 4.2.dp.toPx(),
+                    radius = 3.2.dp.toPx(),
                     center = Offset(startX, startY)
                 )
                 drawCircle(
                     color = Color.White,
-                    radius = 1.8.dp.toPx(),
+                    radius = 1.2.dp.toPx(),
                     center = Offset(startX, startY)
                 )
 
-                // Soft thread shadow / halo + crisp fine silk thread
+                // Soft thread halo + crisp fine red silk thread
                 drawPath(
                     path = animatedPath,
                     color = threadColor.copy(alpha = 0.22f),
-                    style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    style = Stroke(width = 4.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
                 drawPath(
                     path = animatedPath,
                     color = threadColor.copy(alpha = 0.92f),
-                    style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
 
                 // Arrowhead fades & scales in smoothly at the end of the thread
@@ -271,7 +313,7 @@ fun RedPinHighlightNotePopup(
                 if (p > 0.72f) {
                     val headAlpha = ((p - 0.72f) / 0.28f).coerceIn(0f, 1f)
                     val angle = atan2((targetY - ctrl2Y).toDouble(), (targetX - ctrl2X).toDouble()).toFloat()
-                    val headLen = 7.5.dp.toPx() * (0.6f + 0.4f * headAlpha)
+                    val headLen = 7.dp.toPx() * (0.6f + 0.4f * headAlpha)
                     val wingAngle = 0.48f
                     val headPath = Path().apply {
                         moveTo(targetX, targetY)
@@ -294,7 +336,7 @@ fun RedPinHighlightNotePopup(
             }
         }
 
-        // Clean Floating Stationery Note Card
+        // Clean Floating Stationery Note Card (Pin layered ON TOP of card via Box + zIndex)
         AnimatedVisibility(
             visible = true,
             enter = scaleIn(
@@ -302,7 +344,7 @@ fun RedPinHighlightNotePopup(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 ),
-                initialScale = 0.82f
+                initialScale = 0.84f
             ) + fadeIn(tween(220)),
             exit = scaleOut(targetScale = 0.9f) + fadeOut(),
             modifier = Modifier
@@ -318,7 +360,7 @@ fun RedPinHighlightNotePopup(
                 }
         ) {
             val highlightTint = Color(highlight.color)
-            Column(
+            Box(
                 modifier = Modifier
                     .width(cardWidthDp)
                     .pointerInput(highlight.id, density.density, maxW, maxH) {
@@ -337,7 +379,7 @@ fun RedPinHighlightNotePopup(
                                     )
                                     userOffsetYDp = (userOffsetYDp + dyDp).coerceIn(
                                         8f - baseOffsetY,
-                                        (maxH - 180f) - baseOffsetY
+                                        (maxH - 150f) - baseOffsetY
                                     )
                                     userScale = (userScale * zoom).coerceIn(0.8f, 1.55f)
                                     event.changes.forEach { if (it.positionChanged()) it.consume() }
@@ -349,49 +391,30 @@ fun RedPinHighlightNotePopup(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = { displayedCharCount = noteText.length }
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    )
             ) {
-                // 3D Red Push-Pin drag handle
-                RedPushPinHeader(
-                    modifier = Modifier
-                        .offset(y = 13.dp)
-                        .pointerInput(highlight.id, density.density, maxW, maxH) {
-                            detectDragGestures { change, dragAmount ->
-                                change.consume()
-                                userOffsetXDp = (userOffsetXDp + dragAmount.x / density.density).coerceIn(
-                                    8f - baseOffsetX,
-                                    (maxW - cardWidthDp.value - 8f) - baseOffsetX
-                                )
-                                userOffsetYDp = (userOffsetYDp + dragAmount.y / density.density).coerceIn(
-                                    8f - baseOffsetY,
-                                    (maxH - 180f) - baseOffsetY
-                                )
-                            }
-                        }
-                )
-
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = Color(0xFFFFFCF5),
                     border = BorderStroke(1.dp, Color(0xFFE7DEC8)),
                     shadowElevation = 14.dp,
                     tonalElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = 13.dp)
                         .shadow(
-                            elevation = 16.dp,
-                            shape = RoundedCornerShape(18.dp),
+                            elevation = 14.dp,
+                            shape = RoundedCornerShape(16.dp),
                             ambientColor = Color(0x28000000),
                             spotColor = Color(0x38D32F2F)
                         )
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Subtle accent bar matching the highlight color
+                        // Slim 3.dp color accent bar matching the highlight color
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(4.dp)
+                                .height(3.dp)
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
@@ -402,128 +425,122 @@ fun RedPinHighlightNotePopup(
                                 )
                         )
 
-                        Column(
-                            modifier = Modifier.padding(
-                                top = 6.dp,
-                                bottom = 12.dp,
-                                start = 12.dp,
-                                end = 6.dp
-                            )
-                        ) {
-                            // Ultra-clean draggable micro-action strip (no redundant labels)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .pointerInput(highlight.id, density.density, maxW, maxH) {
-                                        detectDragGestures { change, dragAmount ->
-                                            change.consume()
-                                            userOffsetXDp = (userOffsetXDp + dragAmount.x / density.density).coerceIn(
-                                                8f - baseOffsetX,
-                                                (maxW - cardWidthDp.value - 8f) - baseOffsetX
-                                            )
-                                            userOffsetYDp = (userOffsetYDp + dragAmount.y / density.density).coerceIn(
-                                                8f - baseOffsetY,
-                                                (maxH - 180f) - baseOffsetY
-                                            )
-                                        }
-                                    },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                // Tiny color indicator dot only
-                                Box(
-                                    modifier = Modifier
-                                        .padding(start = 2.dp)
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(highlightTint)
-                                )
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (isMoved) {
-                                        IconButton(
-                                            onClick = {
-                                                userOffsetXDp = 0f
-                                                userOffsetYDp = 0f
-                                                userScale = 1f
-                                            },
-                                            modifier = Modifier.testTag("note_popup_reset_pos")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Refresh,
-                                                contentDescription = stringResource(R.string.reset),
-                                                tint = Color(0xFF6B7280),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-
-                                    if (onSpeakNote != null) {
-                                        IconButton(
-                                            onClick = { onSpeakNote(noteText) },
-                                            modifier = Modifier.testTag("note_popup_speak")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                                contentDescription = stringResource(R.string.listen_note),
-                                                tint = Color(0xFF0284C7),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-
-                                    if (highlight.isEditable) {
-                                        IconButton(
-                                            onClick = { onEditNote(highlight) },
-                                            modifier = Modifier.testTag("note_popup_edit")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Edit,
-                                                contentDescription = stringResource(R.string.edit_note),
-                                                tint = Color(0xFF4B5563),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-
-                                        IconButton(
-                                            onClick = { onDeleteNote(highlight) },
-                                            modifier = Modifier.testTag("note_popup_delete")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = stringResource(R.string.delete_note),
-                                                tint = Color(0xFFEF4444),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-
-                                    IconButton(
-                                        onClick = onDismiss,
-                                        modifier = Modifier.testTag("note_popup_close")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = stringResource(R.string.close),
-                                            tint = Color(0xFF6B7280),
-                                            modifier = Modifier.size(18.dp)
+                        // Compact Box so action strip overlaps gently & text starts right under the pin rim
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pointerInput(highlight.id, density.density, maxW, maxH) {
+                                    detectDragGestures { change, dragAmount ->
+                                        change.consume()
+                                        userOffsetXDp = (userOffsetXDp + dragAmount.x / density.density).coerceIn(
+                                            8f - baseOffsetX,
+                                            (maxW - cardWidthDp.value - 8f) - baseOffsetX
+                                        )
+                                        userOffsetYDp = (userOffsetYDp + dragAmount.y / density.density).coerceIn(
+                                            8f - baseOffsetY,
+                                            (maxH - 150f) - baseOffsetY
                                         )
                                     }
                                 }
+                        ) {
+                            // Subtle color dot in top-left corner
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(start = 11.dp, top = 10.dp)
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(highlightTint)
+                            )
+
+                            // Micro action controls pinned in top-right (preserving accessible IconButton targets)
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(end = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isMoved) {
+                                    IconButton(
+                                        onClick = {
+                                            userOffsetXDp = 0f
+                                            userOffsetYDp = 0f
+                                            userScale = 1f
+                                        },
+                                        modifier = Modifier.testTag("note_popup_reset_pos")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = stringResource(R.string.reset),
+                                            tint = Color(0xFF6B7280),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+
+                                if (onSpeakNote != null) {
+                                    IconButton(
+                                        onClick = { onSpeakNote(noteText) },
+                                        modifier = Modifier.testTag("note_popup_speak")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                            contentDescription = stringResource(R.string.listen_note),
+                                            tint = Color(0xFF0284C7),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+
+                                if (highlight.isEditable) {
+                                    IconButton(
+                                        onClick = { onEditNote(highlight) },
+                                        modifier = Modifier.testTag("note_popup_edit")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = stringResource(R.string.edit_note),
+                                            tint = Color(0xFF4B5563),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = { onDeleteNote(highlight) },
+                                        modifier = Modifier.testTag("note_popup_delete")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = stringResource(R.string.delete_note),
+                                            tint = Color(0xFFEF4444),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = onDismiss,
+                                    modifier = Modifier.testTag("note_popup_close")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.close),
+                                        tint = Color(0xFF6B7280),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
                             }
 
-                            // Ruled notebook body showing ONLY the saved note content
+                            // Ruled notebook body starting neatly right below the compact top bar
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(end = 6.dp)
-                                    .heightIn(min = 52.dp, max = 210.dp)
+                                    .padding(start = 10.dp, end = 10.dp, top = 34.dp, bottom = 10.dp)
+                                    .heightIn(min = 36.dp, max = 200.dp)
                                     .verticalScroll(rememberScrollState())
                             ) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
-                                    val lineSpacing = 23.sp.toPx()
+                                    val lineSpacing = 22.sp.toPx()
                                     var y = lineSpacing
                                     while (y < size.height) {
                                         drawLine(
@@ -545,19 +562,39 @@ fun RedPinHighlightNotePopup(
                                     text = noteText.take(displayedCharCount),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 15.sp,
-                                        lineHeight = 23.sp,
+                                        lineHeight = 22.sp,
                                         fontWeight = FontWeight.Normal,
                                         color = Color(0xFF1F2937)
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 10.dp, end = 4.dp, bottom = 4.dp)
+                                        .padding(start = 10.dp, end = 2.dp, bottom = 2.dp)
                                         .testTag("note_popup_text")
                                 )
                             }
                         }
                     }
                 }
+
+                // 3D Red Push-Pin always rendered ON TOP of the card edge via Box layering + zIndex
+                RedPushPinHeader(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(4f)
+                        .pointerInput(highlight.id, density.density, maxW, maxH) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                userOffsetXDp = (userOffsetXDp + dragAmount.x / density.density).coerceIn(
+                                    8f - baseOffsetX,
+                                    (maxW - cardWidthDp.value - 8f) - baseOffsetX
+                                )
+                                userOffsetYDp = (userOffsetYDp + dragAmount.y / density.density).coerceIn(
+                                    8f - baseOffsetY,
+                                    (maxH - 150f) - baseOffsetY
+                                )
+                            }
+                        }
+                )
             }
         }
     }
@@ -570,13 +607,13 @@ fun RedPinHighlightNotePopup(
 private fun RedPushPinHeader(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(32.dp)
+            .size(28.dp)
             .shadow(elevation = 6.dp, shape = CircleShape, spotColor = Color(0x66B71C1C)),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(30.dp)) {
+        Canvas(modifier = Modifier.size(26.dp)) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = size.width / 2.4f
+            val radius = size.width / 2.3f
 
             drawCircle(
                 color = Color.Black.copy(alpha = 0.28f),
@@ -592,7 +629,7 @@ private fun RedPushPinHeader(modifier: Modifier = Modifier) {
                         Color(0xFFC62828),
                         Color(0xFF8E0000)
                     ),
-                    center = center.copy(x = center.x - 3f, y = center.y - 3f),
+                    center = center.copy(x = center.x - 2.5f, y = center.y - 2.5f),
                     radius = radius
                 ),
                 radius = radius,
@@ -601,13 +638,13 @@ private fun RedPushPinHeader(modifier: Modifier = Modifier) {
 
             drawCircle(
                 color = Color.White.copy(alpha = 0.55f),
-                radius = radius * 0.32f,
-                center = center.copy(x = center.x - radius * 0.35f, y = center.y - radius * 0.35f)
+                radius = radius * 0.30f,
+                center = center.copy(x = center.x - radius * 0.34f, y = center.y - radius * 0.34f)
             )
 
             drawCircle(
                 color = Color(0xFFD32F2F),
-                radius = radius * 0.45f,
+                radius = radius * 0.44f,
                 center = center
             )
         }

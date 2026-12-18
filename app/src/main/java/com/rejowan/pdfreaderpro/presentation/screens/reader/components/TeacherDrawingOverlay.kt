@@ -24,15 +24,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -42,6 +46,8 @@ import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.AutoFixNormal
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -50,14 +56,16 @@ import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -215,66 +223,131 @@ fun TeacherDrawingOverlay(
 
     textDialog?.let { state ->
         var value by remember(state) { mutableStateOf(state.initialText) }
-        AlertDialog(
+        val editingId = state.editingId
+        Dialog(
             onDismissRequest = { textDialog = null },
-            title = { Text(stringResource(R.string.teacher_text_dialog_title)) },
-            text = {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it.take(300) },
-                    placeholder = { Text(stringResource(R.string.teacher_text_hint)) },
-                    minLines = 1,
-                    maxLines = 5,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = value.isNotBlank(),
-                    onClick = {
-                        val clean = value.trim()
-                        val editingId = state.editingId
-                        val updated = if (editingId != null) {
-                            latestPointerShapes.map { if (it.id == editingId) it.copy(text = clean) else it }
-                        } else {
-                            latestPointerShapes + TeacherPointerShape(
-                                pageNumber = currentPage,
-                                type = PointerShapeType.TEXT,
-                                startX = state.xFrac,
-                                startY = state.yFrac,
-                                endX = state.xFrac,
-                                endY = state.yFrac,
-                                color = latestColor,
-                                strokeWidthDp = latestWidthDp,
-                                text = clean
-                            )
-                        }
-                        onUpdatePointerShapes?.invoke(updated)
-                        textDialog = null
-                    }
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 18.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
                 ) {
-                    Text(
-                        stringResource(
-                            if (state.editingId != null) R.string.teacher_text_update else R.string.teacher_text_add
-                        )
-                    )
-                }
-            },
-            dismissButton = {
-                Row {
-                    val editingId = state.editingId
-                    if (editingId != null) {
-                        TextButton(
-                            onClick = {
-                                onUpdatePointerShapes?.invoke(latestPointerShapes.filterNot { it.id == editingId })
-                                textDialog = null
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Top bar with Close + Title + Delete + prominent Add/Update button always visible above keyboard
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            IconButton(
+                                onClick = { textDialog = null },
+                                modifier = Modifier.testTag("teacher_text_cancel_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.cancel)
+                                )
                             }
-                        ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+
+                            Text(
+                                text = stringResource(R.string.teacher_text_dialog_title),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            if (editingId != null) {
+                                IconButton(
+                                    onClick = {
+                                        onUpdatePointerShapes?.invoke(latestPointerShapes.filterNot { it.id == editingId })
+                                        textDialog = null
+                                    },
+                                    modifier = Modifier.testTag("teacher_text_delete_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = stringResource(R.string.delete),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+
+                            Button(
+                                enabled = value.isNotBlank(),
+                                shape = RoundedCornerShape(12.dp),
+                                onClick = {
+                                    val clean = value.trim()
+                                    val updated = if (editingId != null) {
+                                        latestPointerShapes.map { if (it.id == editingId) it.copy(text = clean) else it }
+                                    } else {
+                                        latestPointerShapes + TeacherPointerShape(
+                                            pageNumber = currentPage,
+                                            type = PointerShapeType.TEXT,
+                                            startX = state.xFrac,
+                                            startY = state.yFrac,
+                                            endX = state.xFrac,
+                                            endY = state.yFrac,
+                                            color = latestColor,
+                                            strokeWidthDp = latestWidthDp,
+                                            text = clean
+                                        )
+                                    }
+                                    onUpdatePointerShapes?.invoke(updated)
+                                    textDialog = null
+                                },
+                                modifier = Modifier.testTag("teacher_text_add_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (editingId != null) R.string.teacher_text_update else R.string.teacher_text_add
+                                    ),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = { value = it.take(300) },
+                            placeholder = { Text(stringResource(R.string.teacher_text_hint)) },
+                            minLines = 2,
+                            maxLines = 4,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("teacher_text_input")
+                        )
                     }
-                    TextButton(onClick = { textDialog = null }) { Text(stringResource(R.string.cancel)) }
                 }
             }
-        )
+        }
     }
 
     val density = LocalDensity.current

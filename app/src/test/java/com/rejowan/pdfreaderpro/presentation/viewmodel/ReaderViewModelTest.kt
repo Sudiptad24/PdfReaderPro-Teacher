@@ -3119,5 +3119,17 @@ class ReaderViewModelTest {
         assertEquals(TeacherDrawTool.LASER, vm.state.value.activeDrawTool)
         assertFalse(vm.state.value.isClassControlsVisible)
     }
+
+    @Test
+    fun `getAnnotatedFileName appends - by Sudipta Dey without duplicating it`() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+        assertEquals("test - by Sudipta Dey.pdf", vm.getAnnotatedFileName())
+
+        savedStateHandle["path"] = "/tmp/test - by Sudipta Dey.pdf"
+        val vmAlreadyNamed = createViewModel()
+        advanceUntilIdle()
+        assertEquals("test - by Sudipta Dey.pdf", vmAlreadyNamed.getAnnotatedFileName())
+    }
     // endregion
 }

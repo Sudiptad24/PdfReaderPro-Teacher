@@ -2729,8 +2729,13 @@ class ReaderViewModel(
 
     /** Suggested name for the exported annotated copy (highlights + ink + notes). */
     fun getAnnotatedFileName(): String {
-        val file = File(pdfPath)
-        return "${file.nameWithoutExtension}-annotated.pdf"
+        val base = File(pdfPath).nameWithoutExtension
+        val suffix = " - by Sudipta Dey"
+        return if (base.endsWith(suffix, ignoreCase = true)) {
+            "$base.pdf"
+        } else {
+            "$base$suffix.pdf"
+        }
     }
 
     suspend fun extractCurrentPageText(): String {
