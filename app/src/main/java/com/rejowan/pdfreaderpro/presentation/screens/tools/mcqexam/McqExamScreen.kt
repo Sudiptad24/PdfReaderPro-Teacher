@@ -120,15 +120,22 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
+import com.rejowan.pdfreaderpro.data.local.GradeAudioConfig
+import com.rejowan.pdfreaderpro.data.local.GradeAudioStore
 import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqJsonCodec
+import com.rejowan.pdfreaderpro.presentation.components.GradeAudioConfigSheet
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
+import com.rejowan.pdfreaderpro.util.GradeAudioPlayer
 import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
 import com.rejowan.pdfreaderpro.util.findActivity
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LibraryMusic
 import java.util.Locale
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 private val ExamAccent = Color(0xFF26C6DA)
 private val PracticeAccent = Color(0xFF4CAF50)
@@ -157,13 +164,21 @@ fun McqExamScreen(
     }
     var isLifecycleResumed by remember { mutableStateOf(true) }
     var isTtsSpeaking by remember { mutableStateOf(false) }
+    var isCustomAudioPlaying by remember { mutableStateOf(false) }
+    var showGradeAudioSheet by remember { mutableStateOf(false) }
     var lastHandledSpeakTrigger by remember { mutableLongStateOf(0L) }
-    var lastSpokenResultFxId by remember { mutableLongStateOf(0L) }
-    var lastHandledTeacherReplayId by remember { mutableLongStateOf(0L) }
+    var lastHandledResultAudioFxId by remember { mutableLongStateOf(0L) }
     var greetingSpokenForSession by remember(state.activeQuestions) { mutableStateOf(false) }
 
     val latestState by rememberUpdatedState(state)
+    val gradeAudioStore: GradeAudioStore = koinInject()
+    val gradeAudioConfig by gradeAudioStore.configFlow.collectAsState(initial = GradeAudioConfig())
     val ttsHelper = remember(context) { TextToSpeechHelper(context) }
+    val gradeAudioPlayer = remember { GradeAudioPlayer() }
+
+    LaunchedEffect(Unit) {
+        viewModel.setResultAudioHandledExternally(true)
+    }
     val voiceCoordinator = remember(context) {
         McqVoiceCoordinator(
             context = context,
@@ -244,6 +259,8 @@ fun McqExamScreen(
                 Lifecycle.Event.ON_STOP -> {
                     isLifecycleResumed = false
                     ttsHelper.stop()
+                    gradeAudioPlayer.stop()
+                    isCustomAudioPlaying = false
                     isTtsSpeaking = false
                 }
                 else -> Unit
@@ -257,6 +274,7 @@ fun McqExamScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            gradeAudioPlayer.release()
             ttsHelper.shutdown()
             voiceCoordinator.destroy()
         }
@@ -323,32 +341,86 @@ fun McqExamScreen(
         }
     }
 
-    // Warm human-teacher Bengali commentary TTS on Result screen (auto-speaks once per result entry & on replay tap)
+    // Offline per-grade custom device audio playback on solo Result screen & Battle Winner Podium
+    val currentResultGradeInfo = remember(
+        state.phase,
+        state.isBattleMode,
+        state.correctCount,
+        state.activeQuestions.size,
+        state.battlePlayers
+    ) {
+        if (state.isBattleMode) {
+            state.rankedBattlePlayers.firstOrNull()?.gradeInfo ?: computeMcqGrade(0, 1)
+        } else {
+            computeMcqGrade(state.correctCount, state.activeQuestions.size.coerceAtLeast(1))
+        }
+    }
+    val customSlotForResult = gradeAudioConfig.slotFor(currentResultGradeInfo.grade)
+
+    val playOrStopResultCustomAudio: () -> Unit = {
+        val slot = gradeAudioConfig.slotFor(currentResultGradeInfo.grade)
+        if (isCustomAudioPlaying) {
+            gradeAudioPlayer.stop()
+            isCustomAudioPlaying = false
+            isTtsSpeaking = false
+        } else if (slot != null) {
+            gradeAudioPlayer.playFile(
+                filePath = slot.filePath,
+                onPlayingChanged = { playing ->
+                    isCustomAudioPlaying = playing
+                    isTtsSpeaking = playing
+                },
+                onError = { msg ->
+                    isCustomAudioPlaying = false
+                    isTtsSpeaking = false
+                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                }
+            )
+        } else {
+            // Fall back to built-in celebratory / sad-ice tone if no custom file assigned
+            viewModel.playResultFallbackTone(isPositive = currentResultGradeInfo.percentage >= 50 || state.isBattleMode)
+        }
+    }
+
     LaunchedEffect(
         state.phase,
         state.resultFxTriggerId,
-        state.manualTeacherSpeakTriggerId,
         state.isMuted,
         isLifecycleResumed
     ) {
-        if (state.phase != McqExamPhase.RESULT || !isLifecycleResumed) return@LaunchedEffect
-        val advice = state.teacherAdviceText
-        if (advice.isBlank()) return@LaunchedEffect
-        val autoSpeak = state.resultFxTriggerId > lastSpokenResultFxId && !state.isMuted
-        val manualReplay = state.manualTeacherSpeakTriggerId > lastHandledTeacherReplayId
-        if (autoSpeak) lastSpokenResultFxId = state.resultFxTriggerId
-        if (manualReplay) lastHandledTeacherReplayId = state.manualTeacherSpeakTriggerId
-        if (autoSpeak || manualReplay) {
-            isTtsSpeaking = true
-            ttsHelper.speak(
-                text = advice,
-                preferredLocale = Locale("bn", "BD"),
-                speechRate = 0.90f,
-                pitch = 0.98f,
-                onDone = {
-                    mainHandler.post { isTtsSpeaking = false }
+        if (state.phase != McqExamPhase.RESULT) {
+            gradeAudioPlayer.stop()
+            isCustomAudioPlaying = false
+            return@LaunchedEffect
+        }
+        if (!isLifecycleResumed) return@LaunchedEffect
+        if (state.resultFxTriggerId > lastHandledResultAudioFxId) {
+            lastHandledResultAudioFxId = state.resultFxTriggerId
+            if (!state.isMuted) {
+                val slot = gradeAudioConfig.slotFor(currentResultGradeInfo.grade)
+                if (slot != null && gradeAudioConfig.autoPlayOnResult) {
+                    gradeAudioPlayer.playFile(
+                        filePath = slot.filePath,
+                        onPlayingChanged = { playing ->
+                            isCustomAudioPlaying = playing
+                            isTtsSpeaking = playing
+                        },
+                        onError = {
+                            isCustomAudioPlaying = false
+                            isTtsSpeaking = false
+                            if (gradeAudioConfig.fallbackToBuiltInTone) {
+                                viewModel.playResultFallbackTone(
+                                    isPositive = currentResultGradeInfo.percentage >= 50 || state.isBattleMode
+                                )
+                            }
+                        }
+                    )
+                } else if (gradeAudioConfig.fallbackToBuiltInTone) {
+                    viewModel.playResultFallbackTone(
+                        isPositive = currentResultGradeInfo.percentage >= 50 || state.isBattleMode
+                    )
                 }
-            )
+            }
         }
     }
 
@@ -466,22 +538,35 @@ fun McqExamScreen(
                 onTogglePalette = viewModel::togglePalette,
                 onExitToSetup = viewModel::returnToSetup,
                 isTtsSpeaking = isTtsSpeaking,
-                onDismissHeroGreeting = viewModel::dismissHeroGreeting
+                onDismissHeroGreeting = viewModel::dismissHeroGreeting,
+                onDismissBattleHandoff = viewModel::dismissBattleHandoff
             )
         }
 
         McqExamPhase.RESULT -> {
-            QuizScorecardScreen(
-                state = state,
-                onToggleMistakesOnly = viewModel::setShowMistakesOnlyInReview,
-                onRetryMistakes = viewModel::retryMistakesOnly,
-                onRetakeFull = { viewModel.startQuiz() },
-                onBackToSetup = viewModel::returnToSetup,
-                isTtsSpeaking = isTtsSpeaking,
-                onToggleVoiceMic = onToggleActiveMic,
-                onToggleReviewFullscreen = viewModel::toggleReviewFullscreen,
-                onReplayTeacherAdvice = viewModel::replayTeacherAdvice
-            )
+            if (state.isBattleMode) {
+                BattlePodiumScreen(
+                    state = state,
+                    isCustomAudioPlaying = isCustomAudioPlaying,
+                    hasCustomAudioForChampion = customSlotForResult != null,
+                    onToggleChampionAudio = playOrStopResultCustomAudio,
+                    onRematch = viewModel::rematchBattle,
+                    onReturnToHub = viewModel::returnToSetup
+                )
+            } else {
+                QuizScorecardScreen(
+                    state = state,
+                    onToggleMistakesOnly = viewModel::setShowMistakesOnlyInReview,
+                    onRetryMistakes = viewModel::retryMistakesOnly,
+                    onRetakeFull = { viewModel.startQuiz() },
+                    onBackToSetup = viewModel::returnToSetup,
+                    isTtsSpeaking = isTtsSpeaking || isCustomAudioPlaying,
+                    hasCustomAudioForGrade = customSlotForResult != null,
+                    onToggleVoiceMic = onToggleActiveMic,
+                    onToggleReviewFullscreen = viewModel::toggleReviewFullscreen,
+                    onReplayTeacherAdvice = playOrStopResultCustomAudio
+                )
+            }
         }
 
         McqExamPhase.SETUP -> {
@@ -515,6 +600,15 @@ fun McqExamScreen(
                             }
                         },
                         actions = {
+                            IconButton(
+                                onClick = { showGradeAudioSheet = true },
+                                modifier = Modifier.testTag("mcq_setup_grade_audio_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LibraryMusic,
+                                    contentDescription = "গ্রেড অনুযায়ী কাস্টম অডিও"
+                                )
+                            }
                             IconButton(
                                 onClick = viewModel::toggleMute,
                                 modifier = Modifier.testTag("mcq_setup_sound_toggle")
@@ -612,7 +706,7 @@ fun McqExamScreen(
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     ModeOptionCard(
                                         title = stringResource(R.string.mcq_mode_practice),
@@ -632,6 +726,16 @@ fun McqExamScreen(
                                         selected = state.mode == ExamMode.EXAM,
                                         onClick = { viewModel.setMode(ExamMode.EXAM) },
                                         testTag = "mcq_mode_exam_card",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ModeOptionCard(
+                                        title = "ব্যাটেল (VS)",
+                                        subtitle = "২–৪ জন প্রতিযোগিতা",
+                                        icon = Icons.Rounded.EmojiEvents,
+                                        accent = Color(0xFFFFCA28),
+                                        selected = state.mode == ExamMode.BATTLE,
+                                        onClick = { viewModel.setMode(ExamMode.BATTLE) },
+                                        testTag = "mcq_mode_battle_card",
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -709,8 +813,21 @@ fun McqExamScreen(
                             }
                         }
 
-                        // Session Controls: Total MCQ Count Selector & Question/Option Shuffle Toggles
-                        if (state.selectedExam != null && state.availableQuestionCount > 0) {
+                        // Session Controls: Battle Setup OR Solo Session Config
+                        if (state.mode == ExamMode.BATTLE) {
+                            BattleSetupCard(
+                                state = state,
+                                onPlayerCountChange = viewModel::setBattlePlayerCount,
+                                onPlayerNameChange = viewModel::updateBattlePlayerName,
+                                onPlayerMascotChange = viewModel::updateBattlePlayerMascot,
+                                onPlayerPaletteCycle = viewModel::updateBattlePlayerPalette,
+                                onQuestionsPerPlayerChange = viewModel::setBattleQuestionsPerPlayer,
+                                onTurnTimerChange = viewModel::setBattleTurnTimerSeconds,
+                                onSpeedBonusChange = viewModel::setBattleSpeedBonus,
+                                onNegativeMarkingChange = viewModel::setBattleNegativeMarking,
+                                onStealOnMissChange = viewModel::setBattleStealOnMiss
+                            )
+                        } else if (state.selectedExam != null && state.availableQuestionCount > 0) {
                             SessionConfigCard(
                                 availableCount = state.availableQuestionCount,
                                 selectedCount = state.effectiveQuestionCount,
@@ -749,21 +866,27 @@ fun McqExamScreen(
                             onSelectLanguageMode = viewModel::setVoiceLanguageMode
                         )
 
-                        // Animated Mascot Character, Color Theme & Personalized Q1 Hero Greeting
-                        MascotSetupCard(
-                            config = state.mascotConfig,
-                            onSelectGender = viewModel::setMascotGender,
-                            onSelectPalette = viewModel::setMascotPalette,
-                            onStudentNameChange = viewModel::setMascotStudentName,
-                            onGreetingChange = viewModel::setMascotCustomGreeting
-                        )
+                        // Solo Animated Mascot Character, Color Theme & Personalized Q1 Hero Greeting
+                        if (state.mode != ExamMode.BATTLE) {
+                            MascotSetupCard(
+                                config = state.mascotConfig,
+                                onSelectGender = viewModel::setMascotGender,
+                                onSelectPalette = viewModel::setMascotPalette,
+                                onStudentNameChange = viewModel::setMascotStudentName,
+                                onGreetingChange = viewModel::setMascotCustomGreeting
+                            )
+                        }
 
                         // Big Landscape Teacher Mode Launch CTA
                         Button(
                             onClick = { viewModel.startQuiz() },
                             enabled = state.selectedExam != null,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.mode == ExamMode.EXAM) ExamAccent else PracticeAccent
+                                containerColor = when (state.mode) {
+                                    ExamMode.EXAM -> ExamAccent
+                                    ExamMode.BATTLE -> Color(0xFFFFCA28)
+                                    ExamMode.PRACTICE -> PracticeAccent
+                                }
                             ),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
@@ -772,20 +895,22 @@ fun McqExamScreen(
                                 .testTag("mcq_start_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
+                                imageVector = if (state.mode == ExamMode.BATTLE) {
+                                    Icons.Rounded.EmojiEvents
+                                } else {
+                                    Icons.Rounded.PlayArrow
+                                },
                                 contentDescription = null,
                                 tint = Color(0xFF061B1E),
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(
-                                    if (state.mode == ExamMode.EXAM) {
-                                        R.string.mcq_start_landscape_exam
-                                    } else {
-                                        R.string.mcq_start_landscape_practice
-                                    }
-                                ),
+                                text = when (state.mode) {
+                                    ExamMode.EXAM -> stringResource(R.string.mcq_start_landscape_exam)
+                                    ExamMode.BATTLE -> "ব্যাটেল শুরু করুন (${state.battleConfig.playerCount} জন VS)"
+                                    ExamMode.PRACTICE -> stringResource(R.string.mcq_start_landscape_practice)
+                                },
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color(0xFF061B1E)
                             )
@@ -794,6 +919,13 @@ fun McqExamScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
+            }
+
+            if (showGradeAudioSheet) {
+                GradeAudioConfigSheet(
+                    gradeAudioStore = gradeAudioStore,
+                    onDismiss = { showGradeAudioSheet = false }
+                )
             }
 
             if (state.isPasteDialogVisible) {

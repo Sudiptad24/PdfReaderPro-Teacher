@@ -21,7 +21,8 @@ import kotlin.random.Random
 
 enum class ExamMode {
     PRACTICE,
-    EXAM
+    EXAM,
+    BATTLE
 }
 
 @Serializable

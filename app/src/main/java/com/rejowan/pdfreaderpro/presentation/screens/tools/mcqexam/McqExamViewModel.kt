@@ -89,7 +89,18 @@ data class McqExamState(
     val resultVoiceBanner: VoiceFeedbackBanner? = null,
     val teacherAdviceText: String = "",
     val resultFxTriggerId: Long = 0L,
-    val manualTeacherSpeakTriggerId: Long = 0L
+    val manualTeacherSpeakTriggerId: Long = 0L,
+    val battleConfig: BattleConfig = BattleConfig(),
+    val battlePlayers: List<BattlePlayer> = defaultBattlePlayers(2),
+    val battleSubPhase: BattleSubPhase = BattleSubPhase.NONE,
+    val battleActivePlayerIndex: Int = 0,
+    val battleOriginalPlayerIndex: Int = 0,
+    val battleStealAttemptedForCurrentQ: Boolean = false,
+    val battleTurnRemainingSeconds: Int = 0,
+    val battleTurnStartedAtMs: Long = 0L,
+    val battleLastPointsBanner: String? = null,
+    val battleTurnRecords: List<BattleTurnRecord> = emptyList(),
+    val battleEliminatedOptionIndices: Set<Int> = emptySet()
 ) {
     val subjects: List<String>
         get() = allExams.map { it.subject.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
@@ -158,6 +169,30 @@ data class McqExamState(
 
     val skippedCount: Int
         get() = (activeQuestions.size - correctCount - wrongCount).coerceAtLeast(0)
+
+    val isBattleMode: Boolean
+        get() = mode == ExamMode.BATTLE
+
+    val activeBattlePlayer: BattlePlayer?
+        get() = battlePlayers.getOrNull(battleActivePlayerIndex)
+
+    val rankedBattlePlayers: List<BattlePlayer>
+        get() = rankBattlePlayers(battlePlayers)
+
+    val battleMaxQuestionsPerPlayer: Int
+        get() {
+            val players = battleConfig.playerCount.coerceIn(2, 4)
+            return (availableQuestionCount / players).coerceAtLeast(1)
+        }
+
+    val battleEffectiveQuestionsPerPlayer: Int
+        get() {
+            val max = battleMaxQuestionsPerPlayer
+            return battleConfig.questionsPerPlayer.coerceIn(1, max)
+        }
+
+    val battleTotalQuestions: Int
+        get() = battleConfig.playerCount.coerceIn(2, 4) * battleEffectiveQuestionsPerPlayer
 }
 
 class McqExamViewModel(
@@ -177,6 +212,21 @@ class McqExamViewModel(
     private var heroGreetingJob: Job? = null
     private var mascotPullJob: Job? = null
     private var idleWatchJob: Job? = null
+    private var battleHandoffJob: Job? = null
+    private var resultAudioHandledExternally: Boolean = false
+
+    fun setResultAudioHandledExternally(handled: Boolean) {
+        resultAudioHandledExternally = handled
+    }
+
+    fun playResultFallbackTone(isPositive: Boolean) {
+        if (_state.value.isMuted) return
+        if (isPositive) {
+            soundEngine.playCelebration()
+        } else {
+            soundEngine.playSadIceTone()
+        }
+    }
 
     init {
         val savedMascot = runCatching { store.loadMascotPrefs() }.getOrNull()
@@ -290,6 +340,205 @@ class McqExamViewModel(
 
     fun setMode(mode: ExamMode) {
         _state.update { it.copy(mode = mode) }
+    }
+
+    // --- Battle Mode setup mutators ---
+    fun setBattlePlayerCount(count: Int) {
+        val safeCount = count.coerceIn(2, 4)
+        _state.update { current ->
+            val existing = current.battlePlayers
+            val updatedPlayers = (0 until safeCount).map { idx ->
+                existing.getOrNull(idx) ?: BattlePlayer(
+                    id = "p_${idx + 1}",
+                    name = defaultBattlePlayerName(idx),
+                    mascotGender = MascotGender.entries[(idx + 2) % MascotGender.entries.size],
+                    paletteIndex = idx
+                )
+            }
+            val newMax = (current.availableQuestionCount / safeCount).coerceAtLeast(1)
+            current.copy(
+                battleConfig = current.battleConfig.copy(
+                    playerCount = safeCount,
+                    questionsPerPlayer = current.battleConfig.questionsPerPlayer.coerceIn(1, newMax)
+                ),
+                battlePlayers = updatedPlayers
+            )
+        }
+    }
+
+    fun updateBattlePlayerName(index: Int, name: String) {
+        _state.update { current ->
+            if (index !in current.battlePlayers.indices) return@update current
+            val updated = current.battlePlayers.toMutableList()
+            updated[index] = updated[index].copy(name = name.take(24))
+            current.copy(battlePlayers = updated)
+        }
+    }
+
+    fun updateBattlePlayerMascot(index: Int, gender: MascotGender) {
+        _state.update { current ->
+            if (index !in current.battlePlayers.indices) return@update current
+            val updated = current.battlePlayers.toMutableList()
+            updated[index] = updated[index].copy(mascotGender = gender)
+            current.copy(battlePlayers = updated)
+        }
+    }
+
+    fun updateBattlePlayerPalette(index: Int, paletteIndex: Int) {
+        _state.update { current ->
+            if (index !in current.battlePlayers.indices) return@update current
+            val updated = current.battlePlayers.toMutableList()
+            updated[index] = updated[index].copy(paletteIndex = paletteIndex.mod(battleTeamPalettes.size))
+            current.copy(battlePlayers = updated)
+        }
+    }
+
+    fun setBattleQuestionsPerPlayer(count: Int) {
+        _state.update { current ->
+            val max = current.battleMaxQuestionsPerPlayer
+            current.copy(
+                battleConfig = current.battleConfig.copy(
+                    questionsPerPlayer = count.coerceIn(1, max)
+                )
+            )
+        }
+    }
+
+    fun setBattleTurnTimerSeconds(seconds: Int) {
+        _state.update { current ->
+            current.copy(
+                battleConfig = current.battleConfig.copy(
+                    turnTimerSeconds = seconds.coerceAtLeast(0)
+                )
+            )
+        }
+    }
+
+    fun setBattleSpeedBonus(enabled: Boolean) {
+        _state.update { current ->
+            current.copy(battleConfig = current.battleConfig.copy(enableSpeedBonus = enabled))
+        }
+    }
+
+    fun setBattleNegativeMarking(enabled: Boolean) {
+        _state.update { current ->
+            current.copy(battleConfig = current.battleConfig.copy(enableNegativeMarking = enabled))
+        }
+    }
+
+    fun setBattleStealOnMiss(enabled: Boolean) {
+        _state.update { current ->
+            current.copy(battleConfig = current.battleConfig.copy(enableStealOnMiss = enabled))
+        }
+    }
+
+    fun dismissBattleHandoff() {
+        battleHandoffJob?.cancel()
+        val snap = _state.value
+        if (snap.mode != ExamMode.BATTLE || snap.phase != McqExamPhase.ACTIVE) return
+        if (snap.battleSubPhase != BattleSubPhase.HANDOFF && snap.battleSubPhase != BattleSubPhase.STEAL_OFFER) return
+        _state.update {
+            it.copy(
+                battleSubPhase = BattleSubPhase.QUESTION_ACTIVE,
+                battleTurnStartedAtMs = System.currentTimeMillis(),
+                battleTurnRemainingSeconds = it.battleConfig.turnTimerSeconds
+            )
+        }
+        startIdleWatchTimer()
+    }
+
+    fun startBattle() {
+        val snap = _state.value
+        val pool = snap.availableQuestionsForSelection
+        val playerCount = snap.battleConfig.playerCount.coerceIn(2, 4)
+        if (pool.size < playerCount) {
+            _state.update {
+                it.copy(errorMessage = "ব্যাটেল মোডের জন্য কমপক্ষে $playerCount টি প্রশ্ন প্রয়োজন।")
+            }
+            return
+        }
+        val perPlayer = snap.battleEffectiveQuestionsPerPlayer
+        val totalNeeded = (playerCount * perPlayer).coerceAtMost(pool.size)
+        val sessionQuestions = buildQuizSessionQuestions(
+            pool = pool,
+            shuffleQuestions = true,
+            shuffleOptions = snap.shuffleOptions,
+            maxCount = totalNeeded
+        )
+        val resetPlayers = snap.battlePlayers.take(playerCount).mapIndexed { idx, p ->
+            p.copy(
+                id = "p_${idx + 1}",
+                name = p.name.trim().ifBlank { defaultBattlePlayerName(idx) },
+                score = 0,
+                correctCount = 0,
+                wrongCount = 0,
+                skippedCount = 0,
+                stealCount = 0,
+                currentStreak = 0,
+                bestStreak = 0,
+                totalAnswerTimeMs = 0L,
+                answeredTurns = 0
+            )
+        }
+
+        timerJob?.cancel()
+        submitConfirmJob?.cancel()
+        mascotMoodJob?.cancel()
+        heroGreetingJob?.cancel()
+        mascotPullJob?.cancel()
+        battleHandoffJob?.cancel()
+        cancelIdleWatchTimer()
+
+        _state.update {
+            it.copy(
+                phase = McqExamPhase.ACTIVE,
+                mode = ExamMode.BATTLE,
+                activeQuestions = sessionQuestions,
+                currentQuestionIndex = 0,
+                selectedAnswers = emptyMap(),
+                revealedQuestionIds = emptySet(),
+                showAllOptionsInMistakeReview = false,
+                totalDurationSeconds = it.battleConfig.turnTimerSeconds,
+                remainingSeconds = it.battleConfig.turnTimerSeconds,
+                elapsedSeconds = 0,
+                isTimedOut = false,
+                scratchTool = ScratchTool.NONE,
+                isPaletteVisible = false,
+                isPendingSubmitConfirm = false,
+                voicePartialText = "",
+                voiceFeedbackBanner = null,
+                mascotMood = MascotMood.HERO_ENTRY,
+                showHeroGreeting = false,
+                isReviewFullscreen = false,
+                isMascotPulling = false,
+                resultVoiceBanner = null,
+                teacherAdviceText = "",
+                battlePlayers = resetPlayers,
+                battleSubPhase = BattleSubPhase.HANDOFF,
+                battleActivePlayerIndex = 0,
+                battleOriginalPlayerIndex = 0,
+                battleStealAttemptedForCurrentQ = false,
+                battleTurnRemainingSeconds = it.battleConfig.turnTimerSeconds,
+                battleTurnStartedAtMs = 0L,
+                battleLastPointsBanner = null,
+                battleTurnRecords = emptyList(),
+                battleEliminatedOptionIndices = emptySet()
+            )
+        }
+        scheduleBattleHandoffAutoDismiss(1600L)
+        startClock()
+    }
+
+    fun rematchBattle() {
+        startBattle()
+    }
+
+    private fun scheduleBattleHandoffAutoDismiss(delayMs: Long) {
+        battleHandoffJob?.cancel()
+        battleHandoffJob = viewModelScope.launch {
+            delay(delayMs)
+            dismissBattleHandoff()
+        }
     }
 
     fun setShuffleQuestions(enabled: Boolean) {
@@ -663,6 +912,10 @@ class McqExamViewModel(
 
     fun startQuiz(onlyQuestions: List<McqQuestion>? = null) {
         val snap = _state.value
+        if (onlyQuestions == null && snap.mode == ExamMode.BATTLE) {
+            startBattle()
+            return
+        }
         val exam = snap.selectedExam ?: return
         val pool = onlyQuestions ?: snap.availableQuestionsForSelection
 
@@ -743,7 +996,22 @@ class McqExamViewModel(
                 val snap = _state.value
                 if (snap.phase != McqExamPhase.ACTIVE) break
 
-                if (snap.mode == ExamMode.EXAM) {
+                if (snap.mode == ExamMode.BATTLE) {
+                    if (snap.battleSubPhase == BattleSubPhase.QUESTION_ACTIVE && snap.battleConfig.turnTimerSeconds > 0) {
+                        val nextTurnRem = (snap.battleTurnRemainingSeconds - 1).coerceAtLeast(0)
+                        _state.update {
+                            it.copy(
+                                battleTurnRemainingSeconds = nextTurnRem,
+                                elapsedSeconds = it.elapsedSeconds + 1
+                            )
+                        }
+                        if (nextTurnRem == 0) {
+                            handleBattleTurnTimeout()
+                        }
+                    } else {
+                        _state.update { it.copy(elapsedSeconds = it.elapsedSeconds + 1) }
+                    }
+                } else if (snap.mode == ExamMode.EXAM) {
                     val nextRemaining = (snap.remainingSeconds - 1).coerceAtLeast(0)
                     _state.update {
                         it.copy(
@@ -762,9 +1030,80 @@ class McqExamViewModel(
         }
     }
 
+    private fun handleBattleTurnTimeout() {
+        val snap = _state.value
+        val question = snap.currentQuestion ?: return
+        val playerIdx = snap.battleActivePlayerIndex
+        val player = snap.battlePlayers.getOrNull(playerIdx) ?: return
+        val isSteal = snap.battleStealAttemptedForCurrentQ
+        val elapsedMs = if (snap.battleTurnStartedAtMs > 0L) {
+            (System.currentTimeMillis() - snap.battleTurnStartedAtMs).coerceAtLeast(0L)
+        } else {
+            snap.battleConfig.turnTimerSeconds * 1000L
+        }
+        soundEngine.playWrong()
+
+        val updatedPlayers = snap.battlePlayers.toMutableList()
+        updatedPlayers[playerIdx] = player.copy(
+            skippedCount = player.skippedCount + 1,
+            currentStreak = 0,
+            totalAnswerTimeMs = player.totalAnswerTimeMs + elapsedMs,
+            answeredTurns = player.answeredTurns + 1
+        )
+        val record = BattleTurnRecord(
+            questionIndex = snap.currentQuestionIndex,
+            questionText = question.question,
+            options = question.options,
+            correctIndex = question.correctIndex,
+            explanation = question.explanation,
+            playerId = player.id,
+            playerName = player.displayName,
+            playerColor = player.palette.primary,
+            selectedOption = null,
+            isCorrect = false,
+            isStealAttempt = isSteal,
+            pointsDelta = 0,
+            answerTimeMs = elapsedMs
+        )
+
+        val canSteal = snap.battleConfig.enableStealOnMiss && !isSteal && snap.battlePlayers.size >= 2
+        if (canSteal) {
+            val nextStealerIdx = (playerIdx + 1) % snap.battlePlayers.size
+            val nextStealer = updatedPlayers[nextStealerIdx]
+            _state.update {
+                it.copy(
+                    battlePlayers = updatedPlayers,
+                    battleTurnRecords = it.battleTurnRecords + record,
+                    battleActivePlayerIndex = nextStealerIdx,
+                    battleStealAttemptedForCurrentQ = true,
+                    battleSubPhase = BattleSubPhase.STEAL_OFFER,
+                    battleLastPointsBanner = "সময় শেষ! স্টিল চান্স: ${nextStealer.displayName}",
+                    mascotMood = MascotMood.SAD_POUT
+                )
+            }
+            scheduleBattleHandoffAutoDismiss(1500L)
+        } else {
+            _state.update {
+                it.copy(
+                    battlePlayers = updatedPlayers,
+                    battleTurnRecords = it.battleTurnRecords + record,
+                    revealedQuestionIds = it.revealedQuestionIds + question.id,
+                    battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
+                    battleLastPointsBanner = "সময় শেষ!",
+                    mascotMood = MascotMood.SAD_POUT
+                )
+            }
+            triggerAnswerEmotion(isCorrect = false)
+        }
+    }
+
     fun selectAnswer(optionIndex: Int) {
         val snap = _state.value
         val question = snap.currentQuestion ?: return
+        if (snap.mode == ExamMode.BATTLE) {
+            handleBattleSelectAnswer(optionIndex)
+            return
+        }
         if (snap.mode == ExamMode.PRACTICE && question.id in snap.revealedQuestionIds) {
             return
         }
@@ -796,6 +1135,137 @@ class McqExamViewModel(
                     showHeroGreeting = false,
                     mascotMood = MascotMood.THINKING
                 )
+            }
+        }
+    }
+
+    private fun handleBattleSelectAnswer(optionIndex: Int) {
+        val snap = _state.value
+        val question = snap.currentQuestion ?: return
+        if (snap.battleSubPhase != BattleSubPhase.QUESTION_ACTIVE) return
+        if (optionIndex in snap.battleEliminatedOptionIndices) return
+        val playerIdx = snap.battleActivePlayerIndex
+        val player = snap.battlePlayers.getOrNull(playerIdx) ?: return
+        val isSteal = snap.battleStealAttemptedForCurrentQ
+        val isCorrect = optionIndex == question.correctIndex
+        val elapsedMs = if (snap.battleTurnStartedAtMs > 0L) {
+            (System.currentTimeMillis() - snap.battleTurnStartedAtMs).coerceAtLeast(250L)
+        } else {
+            1000L
+        }
+
+        cancelIdleWatchTimer()
+        val updatedPlayers = snap.battlePlayers.toMutableList()
+        val pointsDelta: Int
+        val banner: String
+
+        if (isCorrect) {
+            soundEngine.playCorrect()
+            pointsDelta = calculateBattleCorrectPoints(
+                isSteal = isSteal,
+                enableSpeedBonus = snap.battleConfig.enableSpeedBonus,
+                turnTimerSeconds = snap.battleConfig.turnTimerSeconds,
+                remainingTurnSeconds = snap.battleTurnRemainingSeconds
+            )
+            val newStreak = player.currentStreak + 1
+            updatedPlayers[playerIdx] = player.copy(
+                score = player.score + pointsDelta,
+                correctCount = player.correctCount + 1,
+                stealCount = if (isSteal) player.stealCount + 1 else player.stealCount,
+                currentStreak = newStreak,
+                bestStreak = maxOf(player.bestStreak, newStreak),
+                totalAnswerTimeMs = player.totalAnswerTimeMs + elapsedMs,
+                answeredTurns = player.answeredTurns + 1
+            )
+            banner = when {
+                isSteal -> "দারুণ স্টিল! +$pointsDelta পয়েন্ট (${player.displayName})"
+                pointsDelta > 10 -> "স্পিড বোনাসসহ +$pointsDelta পয়েন্ট!"
+                else -> "সঠিক উত্তর! +$pointsDelta পয়েন্ট!"
+            }
+            val record = BattleTurnRecord(
+                questionIndex = snap.currentQuestionIndex,
+                questionText = question.question,
+                options = question.options,
+                correctIndex = question.correctIndex,
+                explanation = question.explanation,
+                playerId = player.id,
+                playerName = player.displayName,
+                playerColor = player.palette.primary,
+                selectedOption = optionIndex,
+                isCorrect = true,
+                isStealAttempt = isSteal,
+                pointsDelta = pointsDelta,
+                answerTimeMs = elapsedMs
+            )
+            _state.update {
+                it.copy(
+                    battlePlayers = updatedPlayers,
+                    selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
+                    revealedQuestionIds = it.revealedQuestionIds + question.id,
+                    battleTurnRecords = it.battleTurnRecords + record,
+                    battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
+                    battleLastPointsBanner = banner,
+                    isPendingSubmitConfirm = false
+                )
+            }
+            triggerAnswerEmotion(isCorrect = true)
+        } else {
+            soundEngine.playWrong()
+            pointsDelta = if (snap.battleConfig.enableNegativeMarking && !isSteal) -2 else 0
+            updatedPlayers[playerIdx] = player.copy(
+                score = player.score + pointsDelta,
+                wrongCount = player.wrongCount + 1,
+                currentStreak = 0,
+                totalAnswerTimeMs = player.totalAnswerTimeMs + elapsedMs,
+                answeredTurns = player.answeredTurns + 1
+            )
+            val record = BattleTurnRecord(
+                questionIndex = snap.currentQuestionIndex,
+                questionText = question.question,
+                options = question.options,
+                correctIndex = question.correctIndex,
+                explanation = question.explanation,
+                playerId = player.id,
+                playerName = player.displayName,
+                playerColor = player.palette.primary,
+                selectedOption = optionIndex,
+                isCorrect = false,
+                isStealAttempt = isSteal,
+                pointsDelta = pointsDelta,
+                answerTimeMs = elapsedMs
+            )
+            val canSteal = snap.battleConfig.enableStealOnMiss && !isSteal && snap.battlePlayers.size >= 2
+            if (canSteal) {
+                val nextStealerIdx = (playerIdx + 1) % snap.battlePlayers.size
+                val nextStealer = updatedPlayers[nextStealerIdx]
+                val negText = if (pointsDelta < 0) " ($pointsDelta)" else ""
+                _state.update {
+                    it.copy(
+                        battlePlayers = updatedPlayers,
+                        battleTurnRecords = it.battleTurnRecords + record,
+                        battleEliminatedOptionIndices = it.battleEliminatedOptionIndices + optionIndex,
+                        battleActivePlayerIndex = nextStealerIdx,
+                        battleStealAttemptedForCurrentQ = true,
+                        battleSubPhase = BattleSubPhase.STEAL_OFFER,
+                        battleLastPointsBanner = "ভুল$negText! স্টিল চান্স: ${nextStealer.displayName}",
+                        mascotMood = MascotMood.SAD_POUT
+                    )
+                }
+                scheduleBattleHandoffAutoDismiss(1500L)
+            } else {
+                val negText = if (pointsDelta < 0) " ($pointsDelta পয়েন্ট)" else ""
+                _state.update {
+                    it.copy(
+                        battlePlayers = updatedPlayers,
+                        selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
+                        revealedQuestionIds = it.revealedQuestionIds + question.id,
+                        battleTurnRecords = it.battleTurnRecords + record,
+                        battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
+                        battleLastPointsBanner = "ভুল উত্তর$negText!",
+                        isPendingSubmitConfirm = false
+                    )
+                }
+                triggerAnswerEmotion(isCorrect = false)
             }
         }
     }
@@ -877,7 +1347,34 @@ class McqExamViewModel(
         submitConfirmJob?.cancel()
         heroGreetingJob?.cancel()
         mascotMoodJob?.cancel()
+        battleHandoffJob?.cancel()
         val snap = _state.value
+        if (snap.mode == ExamMode.BATTLE) {
+            if (snap.currentQuestionIndex < snap.activeQuestions.lastIndex) {
+                val nextQIdx = snap.currentQuestionIndex + 1
+                val nextOwnerIdx = nextQIdx % snap.battlePlayers.size.coerceAtLeast(1)
+                _state.update {
+                    it.copy(
+                        currentQuestionIndex = nextQIdx,
+                        battleActivePlayerIndex = nextOwnerIdx,
+                        battleOriginalPlayerIndex = nextOwnerIdx,
+                        battleStealAttemptedForCurrentQ = false,
+                        battleSubPhase = BattleSubPhase.HANDOFF,
+                        battleTurnRemainingSeconds = it.battleConfig.turnTimerSeconds,
+                        battleTurnStartedAtMs = 0L,
+                        battleLastPointsBanner = null,
+                        battleEliminatedOptionIndices = emptySet(),
+                        showAllOptionsInMistakeReview = false,
+                        isPendingSubmitConfirm = false,
+                        mascotMood = MascotMood.HERO_ENTRY
+                    )
+                }
+                scheduleBattleHandoffAutoDismiss(1500L)
+            } else {
+                finishQuiz(timedOut = false)
+            }
+            return
+        }
         if (snap.currentQuestionIndex < snap.activeQuestions.lastIndex) {
             _state.update {
                 it.copy(
@@ -927,13 +1424,45 @@ class McqExamViewModel(
         heroGreetingJob?.cancel()
         mascotMoodJob?.cancel()
         mascotPullJob?.cancel()
+        battleHandoffJob?.cancel()
         cancelIdleWatchTimer()
         val snap = _state.value
+        if (snap.mode == ExamMode.BATTLE) {
+            val champion = snap.rankedBattlePlayers.firstOrNull()
+            val champGrade = champion?.gradeInfo ?: computeMcqGrade(0, 1)
+            if (!resultAudioHandledExternally) {
+                if (champGrade.percentage >= 50) {
+                    soundEngine.playCelebration()
+                } else {
+                    soundEngine.playSadIceTone()
+                }
+            }
+            _state.update {
+                it.copy(
+                    phase = McqExamPhase.RESULT,
+                    battleSubPhase = BattleSubPhase.PODIUM,
+                    isTimedOut = timedOut,
+                    scratchTool = ScratchTool.NONE,
+                    isPaletteVisible = false,
+                    isPendingSubmitConfirm = false,
+                    voicePartialText = "",
+                    voiceFeedbackBanner = null,
+                    showHeroGreeting = false,
+                    isReviewFullscreen = false,
+                    isMascotPulling = false,
+                    mascotMood = MascotMood.RESULT_TROPHY,
+                    resultFxTriggerId = it.resultFxTriggerId + 1L
+                )
+            }
+            return
+        }
         val gradeInfo = computeMcqGrade(snap.correctCount, snap.activeQuestions.size)
-        if (gradeInfo.percentage >= 50) {
-            soundEngine.playCelebration()
-        } else {
-            soundEngine.playSadIceTone()
+        if (!resultAudioHandledExternally) {
+            if (gradeInfo.percentage >= 50) {
+                soundEngine.playCelebration()
+            } else {
+                soundEngine.playSadIceTone()
+            }
         }
         val advice = buildBengaliTeacherAdvice(
             grade = gradeInfo.grade,
@@ -982,10 +1511,14 @@ class McqExamViewModel(
         heroGreetingJob?.cancel()
         mascotMoodJob?.cancel()
         mascotPullJob?.cancel()
+        battleHandoffJob?.cancel()
         cancelIdleWatchTimer()
         _state.update {
             it.copy(
                 phase = McqExamPhase.SETUP,
+                battleSubPhase = BattleSubPhase.NONE,
+                battleLastPointsBanner = null,
+                battleEliminatedOptionIndices = emptySet(),
                 scratchTool = ScratchTool.NONE,
                 isPaletteVisible = false,
                 isPendingSubmitConfirm = false,
@@ -1094,6 +1627,7 @@ class McqExamViewModel(
         mascotMoodJob?.cancel()
         heroGreetingJob?.cancel()
         mascotPullJob?.cancel()
+        battleHandoffJob?.cancel()
         cancelIdleWatchTimer()
         soundEngine.release()
     }

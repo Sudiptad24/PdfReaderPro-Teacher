@@ -291,47 +291,54 @@ private fun DrawScope.drawHumanoidCharacter3D(
     val isGirl = gender == MascotGender.GIRL
 
     val skinLight = when {
-        isFoodie -> Color(0xFFFFDFC4)
-        isJester -> Color(0xFFFFD6B5)
+        isFoodie -> Color(0xFFFFD8B8)
+        isJester -> Color(0xFFFFCFA8)
+        isHero -> Color(0xFFFFD1A8)
         else -> Color(0xFFFFE7D4)
     }
     val skinMid = when {
-        isFoodie -> Color(0xFFF3BA92)
-        isJester -> Color(0xFFEEAD80)
+        isFoodie -> Color(0xFFF0B384)
+        isJester -> Color(0xFFE7A272)
+        isHero -> Color(0xFFEDA672)
         else -> Color(0xFFF6CAA8)
     }
-    val skinShadow = Color(0xFFD99A72)
+    val skinShadow = when {
+        isHero || isJester || isFoodie -> Color(0xFFC98052)
+        else -> Color(0xFFD99A72)
+    }
 
     val outfitMain = when {
         isNinja -> Color(0xFF1F2B47)
-        isFoodie -> Color(0xFFF8FAFC)
+        isFoodie -> Color(0xFFD32F2F) // Classic bright desi kurta red
+        isJester -> Color(0xFFFFF8E1) // Cream Bengali panjabi/dhoti base
+        isHero -> skinMid // Warm sun-kissed village kid hero torso
         else -> palette.primary
     }
     val outfitDark = when {
         isNinja -> Color(0xFF0E1526)
-        isFoodie -> Color(0xFFCBD5E1)
+        isFoodie -> Color(0xFF8E0000)
+        isJester -> Color(0xFFE6D5B8)
+        isHero -> skinShadow
         else -> palette.secondary
     }
-    val shoeColor = if (isNinja) Color(0xFF111827) else Color(0xFF222E46)
+    val shoeColor = when {
+        isNinja -> Color(0xFF111827)
+        isJester -> Color(0xFF6D4C41)
+        isHero -> Color(0xFF8D5524)
+        isFoodie -> Color(0xFF3E2723)
+        else -> Color(0xFF222E46)
+    }
 
-    // Back cape for Sky Hero or scarf tails for Ninja
+    // Flowing scarf tails for Ninja or festive sash flutter for Jester (no western cape for desi hero)
     if (isHero) {
-        val wave = sin(phase * 1.4f) * 4.5f * unit
-        val cape = Path().apply {
-            moveTo(cx - 16f * unit, cy + 10f * unit)
-            quadraticTo(cx - 28f * unit + wave * 0.6f, cy + 25f * unit, cx - 26f * unit + wave, cy + 37f * unit)
-            quadraticTo(cx, cy + 34f * unit, cx + 26f * unit + wave * 0.5f, cy + 36f * unit)
-            quadraticTo(cx + 26f * unit, cy + 22f * unit, cx + 16f * unit, cy + 10f * unit)
+        val sashWave = sin(phase * 1.3f) * 3.2f * unit
+        val waistKnot = Path().apply {
+            moveTo(cx + 12f * unit, cy + 22f * unit)
+            quadraticTo(cx + 22f * unit + sashWave, cy + 27f * unit, cx + 20f * unit + sashWave, cy + 33f * unit)
+            lineTo(cx + 15f * unit + sashWave * 0.6f, cy + 31f * unit)
             close()
         }
-        drawPath(
-            path = cape,
-            brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFFE53935), Color(0xFF8E0000)),
-                startY = cy + 10f * unit,
-                endY = cy + 37f * unit
-            )
-        )
+        drawPath(waistKnot, Color(0xFFFFB300))
     } else if (isNinja) {
         val sway = sin(fastPhase * 0.65f) * 4.5f * unit
         val tail1 = Path().apply {
@@ -428,36 +435,75 @@ private fun DrawScope.drawHumanoidCharacter3D(
     // Character-specific outfit details
     when {
         isFoodie -> {
-            // Theme-tinted apron pocket + chef buttons
+            // Classic jolly desi kurta vest: cream center placket, black sleeveless vest flaps & gold buttons
             drawRoundRect(
-                brush = Brush.verticalGradient(listOf(palette.primary, palette.secondary)),
-                topLeft = Offset(cx - 13f * unit, cy + 19f * unit),
-                size = Size(26f * unit, 13f * unit),
+                brush = Brush.verticalGradient(listOf(Color(0xFF263238), Color(0xFF102027))),
+                topLeft = Offset(cx - 20f * unit, cy + 11f * unit),
+                size = Size(12.5f * unit, 21f * unit),
                 cornerRadius = CornerRadius(4f * unit, 4f * unit)
             )
-            drawCircle(Color(0xFF455A64), 1.4f * unit, Offset(cx - 3.5f * unit, cy + 14.5f * unit))
-            drawCircle(Color(0xFF455A64), 1.4f * unit, Offset(cx + 3.5f * unit, cy + 14.5f * unit))
-            drawCircle(palette.hairAccent, 2.5f * unit, Offset(cx, cy + 25f * unit))
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(Color(0xFF263238), Color(0xFF102027))),
+                topLeft = Offset(cx + 7.5f * unit, cy + 11f * unit),
+                size = Size(12.5f * unit, 21f * unit),
+                cornerRadius = CornerRadius(4f * unit, 4f * unit)
+            )
+            // White kurta placket collar + gleaming buttons
+            drawRoundRect(
+                color = Color(0xFFFFF8E1),
+                topLeft = Offset(cx - 4.2f * unit, cy + 9f * unit),
+                size = Size(8.4f * unit, 13f * unit),
+                cornerRadius = CornerRadius(2f * unit, 2f * unit)
+            )
+            drawCircle(Color(0xFFFFCA28), 1.6f * unit, Offset(cx, cy + 13.5f * unit))
+            drawCircle(Color(0xFFFFCA28), 1.6f * unit, Offset(cx, cy + 18.2f * unit))
+            // Festive waist belt band
+            drawRoundRect(
+                color = palette.primary,
+                topLeft = Offset(cx - 21f * unit, cy + 28.5f * unit),
+                size = Size(42f * unit, 3.8f * unit),
+                cornerRadius = CornerRadius(1.8f * unit, 1.8f * unit)
+            )
         }
         isHero -> {
-            // Bold golden-rimmed diamond sky emblem
-            val em = Path().apply {
-                moveTo(cx, cy + 14.5f * unit)
-                lineTo(cx + 7.5f * unit, cy + 19.5f * unit)
-                lineTo(cx, cy + 27.5f * unit)
-                lineTo(cx - 7.5f * unit, cy + 19.5f * unit)
+            // Desi kid hero: strong rounded chest highlight, saffron dhoti-wrap with crisp gold border & armbands
+            drawArc(
+                color = Color.White.copy(alpha = 0.24f),
+                startAngle = 210f,
+                sweepAngle = 120f,
+                useCenter = false,
+                topLeft = Offset(cx - 10f * unit, cy + 12f * unit),
+                size = Size(20f * unit, 8f * unit),
+                style = Stroke(width = 1.6f * unit, cap = StrokeCap.Round)
+            )
+            // Saffron/orange dhoti wrap
+            val dhotiPath = Path().apply {
+                moveTo(cx - 17.5f * unit, cy + 21f * unit)
+                lineTo(cx + 17.5f * unit, cy + 21f * unit)
+                lineTo(cx + 19.5f * unit, cy + 32f * unit)
+                quadraticTo(cx, cy + 36f * unit, cx - 19.5f * unit, cy + 32f * unit)
                 close()
             }
-            drawPath(em, Color(0xFFFFD54F))
-            drawPath(em, Color(0xFFC62828), style = Stroke(width = 1.5f * unit, join = StrokeJoin.Round))
-            drawMiniStar(Offset(cx, cy + 20.5f * unit), 2.8f * unit, Color.White)
-            // Hero belt
+            drawPath(
+                dhotiPath,
+                Brush.verticalGradient(listOf(Color(0xFFFF8F00), Color(0xFFE65100)))
+            )
+            // Gold dhoti belt & lower trim border
             drawRoundRect(
                 color = Color(0xFFFFD54F),
-                topLeft = Offset(cx - 17.5f * unit, cy + 28.5f * unit),
-                size = Size(35f * unit, 3.6f * unit),
-                cornerRadius = CornerRadius(1.5f * unit, 1.5f * unit)
+                topLeft = Offset(cx - 18f * unit, cy + 20.5f * unit),
+                size = Size(36f * unit, 3.6f * unit),
+                cornerRadius = CornerRadius(1.6f * unit, 1.6f * unit)
             )
+            drawLine(
+                color = Color(0xFFFFE082),
+                start = Offset(cx - 18f * unit, cy + 30.2f * unit),
+                end = Offset(cx + 18f * unit, cy + 30.2f * unit),
+                strokeWidth = 2.0f * unit,
+                cap = StrokeCap.Round
+            )
+            // Central gold medallion dot
+            drawCircle(Color(0xFFFFF59D), 2.3f * unit, Offset(cx, cy + 22.3f * unit))
         }
         isNinja -> {
             // Diagonal sash + theme belt
@@ -477,16 +523,46 @@ private fun DrawScope.drawHumanoidCharacter3D(
             drawMiniStar(Offset(cx, cy + 28.5f * unit), 2.7f * unit, Color.White)
         }
         isJester -> {
-            // Embroidered vest collar + gold buttons
-            val vestV = Path().apply {
-                moveTo(cx - 7.5f * unit, cy + 10f * unit)
-                lineTo(cx, cy + 20f * unit)
-                lineTo(cx + 7.5f * unit, cy + 10f * unit)
-                close()
-            }
-            drawPath(vestV, Color(0xFFFFF3E0))
-            drawCircle(Color(0xFFFFD54F), 1.6f * unit, Offset(cx, cy + 22f * unit))
-            drawCircle(Color(0xFFFFD54F), 1.6f * unit, Offset(cx, cy + 27f * unit))
+            // Traditional Bengali dhoti-wrap + festive diagonal red/gold uttoriyo sash!
+            drawPath(
+                path = Path().apply {
+                    moveTo(cx - 19f * unit, cy + 22f * unit)
+                    lineTo(cx + 19f * unit, cy + 22f * unit)
+                    lineTo(cx + 21f * unit, cy + 32f * unit)
+                    quadraticTo(cx, cy + 36f * unit, cx - 21f * unit, cy + 32f * unit)
+                    close()
+                },
+                color = Color(0xFFFFF3E0)
+            )
+            // Crimson & gold uttoriyo sash diagonally across torso
+            drawLine(
+                color = Color(0xFFC62828),
+                start = Offset(cx - 14f * unit, cy + 10.5f * unit),
+                end = Offset(cx + 16.5f * unit, cy + 26.5f * unit),
+                strokeWidth = 5.4f * unit,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFFFCA28),
+                start = Offset(cx - 13.5f * unit, cy + 12f * unit),
+                end = Offset(cx + 16f * unit, cy + 27.8f * unit),
+                strokeWidth = 1.6f * unit,
+                cap = StrokeCap.Round
+            )
+            // Gold dhoti border & waistband
+            drawRoundRect(
+                color = Color(0xFFFFB300),
+                topLeft = Offset(cx - 19.5f * unit, cy + 22f * unit),
+                size = Size(39f * unit, 3.2f * unit),
+                cornerRadius = CornerRadius(1.6f * unit, 1.6f * unit)
+            )
+            drawLine(
+                color = Color(0xFFC62828),
+                start = Offset(cx - 19f * unit, cy + 30.8f * unit),
+                end = Offset(cx + 19f * unit, cy + 30.8f * unit),
+                strokeWidth = 2.0f * unit,
+                cap = StrokeCap.Round
+            )
         }
         else -> {
             // Stylish Girl & Boy hoodie drawstrings + star crest
@@ -575,21 +651,22 @@ private fun DrawScope.drawHumanoidCharacter3D(
         drawMascotFace(cx, cy, unit, palette, mood, isBlinking, fastPhase, isMaskFace = isNinja)
     }
 
-    // Playful witty curled moustache for Jester character
-    if (isJester && mood != MascotMood.SAD_POUT) {
-        val stacheColor = Color(0xFF2B1D1A)
+    // Playful witty curled black moustache for both Jester (Gopal Bhar-style) & Foodie Buddy (Motu-Patlu-style)
+    if ((isJester || isFoodie) && mood != MascotMood.SAD_POUT) {
+        val stacheColor = Color(0xFF1A120F)
+        val thick = if (isFoodie) 1.55f else 1.25f
         val stacheL = Path().apply {
             moveTo(cx, cy - 0.8f * unit)
-            quadraticTo(cx - 6f * unit, cy - 3.6f * unit, cx - 10.5f * unit, cy - 1.2f * unit)
-            quadraticTo(cx - 12f * unit, cy - 3.2f * unit, cx - 9.8f * unit, cy - 4.2f * unit)
-            quadraticTo(cx - 4.5f * unit, cy - 1.5f * unit, cx, cy + 1.0f * unit)
+            quadraticTo(cx - 6.5f * unit * thick, cy - 3.8f * unit * thick, cx - 10.2f * unit * thick, cy - 0.8f * unit)
+            quadraticTo(cx - 12f * unit * thick, cy - 3.4f * unit, cx - 9.2f * unit * thick, cy - 4.4f * unit)
+            quadraticTo(cx - 4.5f * unit * thick, cy - 1.5f * unit, cx, cy + 1.2f * unit)
             close()
         }
         val stacheR = Path().apply {
             moveTo(cx, cy - 0.8f * unit)
-            quadraticTo(cx + 6f * unit, cy - 3.6f * unit, cx + 10.5f * unit, cy - 1.2f * unit)
-            quadraticTo(cx + 12f * unit, cy - 3.2f * unit, cx + 9.8f * unit, cy - 4.2f * unit)
-            quadraticTo(cx + 4.5f * unit, cy - 1.5f * unit, cx, cy + 1.0f * unit)
+            quadraticTo(cx + 6.5f * unit * thick, cy - 3.8f * unit * thick, cx + 10.2f * unit * thick, cy - 0.8f * unit)
+            quadraticTo(cx + 12f * unit * thick, cy - 3.4f * unit, cx + 9.2f * unit * thick, cy - 4.4f * unit)
+            quadraticTo(cx + 4.5f * unit * thick, cy - 1.5f * unit, cx, cy + 1.2f * unit)
             close()
         }
         drawPath(stacheL, stacheColor)
@@ -748,10 +825,10 @@ private fun DrawScope.drawDrumBuddy3D(
         drawArticulatedMoodArms(cx, cy, unit, Color(0xFF795548), Color(0xFFFFD180), mood, fastPhase, phase)
     }
 
-    // 3D Carved Wooden Cylinder Drum Body!
-    val woodLight = Color(0xFFD7A86E)
-    val woodMid = Color(0xFF9E6235)
-    val woodDark = Color(0xFF5D3418)
+    // 3D Carved Mahogany Wooden Cylinder Drum Body (viral Tung-Tung rhythm buddy look!)
+    val woodLight = Color(0xFFE09F63)
+    val woodMid = Color(0xFF8D4925)
+    val woodDark = Color(0xFF421E0C)
     drawRoundRect(
         brush = Brush.horizontalGradient(
             colors = listOf(woodDark, woodLight, woodMid, woodDark),
@@ -762,19 +839,26 @@ private fun DrawScope.drawDrumBuddy3D(
         size = Size(42f * unit, 48f * unit),
         cornerRadius = CornerRadius(12f * unit, 12f * unit)
     )
-    // Cream top drum-head ellipse with theme rim
+    // Bright vertical wood-grain specular highlight streak
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.22f),
+        topLeft = Offset(cx - 11.5f * unit, cy - 14f * unit),
+        size = Size(5.5f * unit, 34f * unit),
+        cornerRadius = CornerRadius(3f * unit, 3f * unit)
+    )
+    // Cream top drum-head ellipse with gleaming golden rim
     drawOval(
-        brush = Brush.radialGradient(listOf(Color(0xFFFFF8E1), Color(0xFFEBD3A7)), Offset(cx - 6f * unit, cy - 22f * unit), 24f * unit),
+        brush = Brush.radialGradient(listOf(Color(0xFFFFF8E1), Color(0xFFEAD0A0)), Offset(cx - 6f * unit, cy - 22f * unit), 24f * unit),
         topLeft = Offset(cx - 20f * unit, cy - 26f * unit),
         size = Size(40f * unit, 11f * unit)
     )
     drawOval(
-        color = palette.primary,
+        color = Color(0xFFFFCA28),
         topLeft = Offset(cx - 20.5f * unit, cy - 26.5f * unit),
         size = Size(41f * unit, 11.5f * unit),
-        style = Stroke(width = 2.6f * unit)
+        style = Stroke(width = 2.8f * unit)
     )
-    // Decorative theme zig-zag lacing band around lower drum
+    // Sharp braided gold lacing band around lower drum
     val lace = Path().apply {
         moveTo(cx - 19f * unit, cy + 16f * unit)
         lineTo(cx - 10f * unit, cy + 24f * unit)
@@ -782,13 +866,16 @@ private fun DrawScope.drawDrumBuddy3D(
         lineTo(cx + 10f * unit, cy + 24f * unit)
         lineTo(cx + 19f * unit, cy + 16f * unit)
     }
-    drawPath(lace, palette.hairAccent, style = Stroke(width = 2.2f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(lace, Color(0xFFFFD54F), style = Stroke(width = 2.4f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-    // Expressive big cartoon eyes & smile on the wooden drum face
+    // Cute rosy cheeks & giant glossy 3D cartoon eyes on the polished drum body
+    drawOval(palette.cheekTint.copy(alpha = 0.45f), Offset(cx - 17.5f * unit, cy + 4.5f * unit), Size(7.4f * unit, 4.2f * unit))
+    drawOval(palette.cheekTint.copy(alpha = 0.45f), Offset(cx + 10.1f * unit, cy + 4.5f * unit), Size(7.4f * unit, 4.2f * unit))
+
     val glanceX = if (mood == MascotMood.CHECK_WATCH) -2.4f * unit else 0f
     val glanceY = if (mood == MascotMood.CHECK_WATCH) 1.8f * unit else 0f
     translate(left = glanceX, top = glanceY) {
-        drawMascotFace(cx, cy + 4f * unit, unit, palette, mood, isBlinking, fastPhase)
+        drawMascotFace(cx, cy + 3f * unit, unit * 1.12f, palette, mood, isBlinking, fastPhase, eyeOffsetCustom = 8.4f * unit)
     }
 
     if (!drawArmsBehind) {
@@ -946,82 +1033,107 @@ private fun DrawScope.drawNinjaHoodAndHeadband(cx: Float, cy: Float, unit: Float
 }
 
 private fun DrawScope.drawJesterTurban(cx: Float, cy: Float, unit: Float, palette: MascotPalette) {
-    // Plush sculpted royal scholar-jester turban with golden gem
+    // Classic Gopal Bhar-inspired Bengali wit: glossy bald dome with curly dark side hair tufts & tiny red tilak!
+    val hairDark = Color(0xFF1A151A)
+    val hairMid = Color(0xFF362C36)
+    // Side hair tufts framing the glossy bald head
     drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(lighten(palette.primary, 0.25f), palette.primary, palette.secondary),
-            center = Offset(cx - 8f * unit, cy - 30f * unit),
-            radius = 28f * unit
-        ),
-        topLeft = Offset(cx - 25f * unit, cy - 38f * unit),
-        size = Size(50f * unit, 24f * unit)
+        brush = Brush.radialGradient(listOf(hairMid, hairDark), Offset(cx - 21f * unit, cy - 11f * unit), 10f * unit),
+        topLeft = Offset(cx - 25.5f * unit, cy - 16.5f * unit),
+        size = Size(8.5f * unit, 13f * unit)
     )
-    // Pleated fold curve across turban
-    drawArc(
-        color = Color.White.copy(alpha = 0.28f),
-        startAngle = 195f,
-        sweepAngle = 145f,
-        useCenter = false,
-        topLeft = Offset(cx - 19f * unit, cy - 33f * unit),
-        size = Size(38f * unit, 15f * unit),
-        style = Stroke(width = 2.0f * unit, cap = StrokeCap.Round)
+    drawOval(
+        brush = Brush.radialGradient(listOf(hairMid, hairDark), Offset(cx + 18f * unit, cy - 11f * unit), 10f * unit),
+        topLeft = Offset(cx + 17f * unit, cy - 16.5f * unit),
+        size = Size(8.5f * unit, 13f * unit)
     )
-    // Golden jewel brooch & tiny feather plume
-    drawCircle(
-        brush = Brush.radialGradient(listOf(Color(0xFFFFF59D), Color(0xFFFF8F00))),
-        radius = 4.4f * unit,
-        center = Offset(cx, cy - 26f * unit)
+    // Glossy specular shine patch on top of smooth bald head
+    drawOval(
+        color = Color.White.copy(alpha = 0.44f),
+        topLeft = Offset(cx - 9.5f * unit, cy - 25.5f * unit),
+        size = Size(13f * unit, 6.2f * unit)
     )
-    drawCircle(Color(0xFFE53935), 2.3f * unit, Offset(cx, cy - 26f * unit))
+    // Iconic witty top-back hair curl tuft (tikki)
+    val tuft = Path().apply {
+        moveTo(cx - 2.5f * unit, cy - 28f * unit)
+        quadraticTo(cx, cy - 35.5f * unit, cx + 6.5f * unit, cy - 33.5f * unit)
+        quadraticTo(cx + 3f * unit, cy - 31f * unit, cx + 2.5f * unit, cy - 28f * unit)
+        close()
+    }
+    drawPath(tuft, hairDark)
+    // Crimson Bengali tilak dot on forehead
+    drawCircle(Color(0xFFD32F2F), 2.3f * unit, Offset(cx, cy - 17.5f * unit))
 }
 
 private fun DrawScope.drawSkyHeroHair(cx: Float, cy: Float, unit: Float) {
-    val hairDark = Color(0xFF131B31)
-    val hairMid = Color(0xFF28375E)
+    // Classic desi village kid hero (Chhota Bheem-style inspired): glossy spiky dark hair + curved golden forehead band
+    val hairDark = Color(0xFF1A1412)
+    val hairMid = Color(0xFF3E2E28)
     val path = Path().apply {
-        moveTo(cx - 22f * unit, cy - 12f * unit)
-        quadraticTo(cx - 24f * unit, cy - 35f * unit, cx, cy - 35.5f * unit)
-        quadraticTo(cx + 24f * unit, cy - 35f * unit, cx + 22f * unit, cy - 12f * unit)
-        quadraticTo(cx + 15f * unit, cy - 22f * unit, cx + 4f * unit, cy - 20f * unit)
-        quadraticTo(cx - 2f * unit, cy - 13f * unit, cx - 5f * unit, cy - 19f * unit) // classic hero curl
-        quadraticTo(cx - 15f * unit, cy - 22f * unit, cx - 22f * unit, cy - 12f * unit)
+        moveTo(cx - 22f * unit, cy - 11f * unit)
+        quadraticTo(cx - 24f * unit, cy - 28f * unit, cx - 14f * unit, cy - 34f * unit)
+        lineTo(cx - 8f * unit, cy - 31f * unit)
+        lineTo(cx - 2f * unit, cy - 38f * unit)
+        lineTo(cx + 4f * unit, cy - 31.5f * unit)
+        lineTo(cx + 11f * unit, cy - 36f * unit)
+        lineTo(cx + 15f * unit, cy - 30f * unit)
+        quadraticTo(cx + 24f * unit, cy - 27f * unit, cx + 22f * unit, cy - 11f * unit)
+        quadraticTo(cx + 14f * unit, cy - 20f * unit, cx + 6f * unit, cy - 17f * unit)
+        quadraticTo(cx, cy - 22f * unit, cx - 6f * unit, cy - 17f * unit)
+        quadraticTo(cx - 14f * unit, cy - 20f * unit, cx - 22f * unit, cy - 11f * unit)
         close()
     }
-    drawPath(path, Brush.radialGradient(listOf(hairMid, hairDark), Offset(cx - 8f * unit, cy - 30f * unit), 26f * unit))
+    drawPath(path, Brush.radialGradient(listOf(hairMid, hairDark), Offset(cx - 6f * unit, cy - 28f * unit), 26f * unit))
+    // Subtle glossy rim stroke on hair
     drawArc(
-        color = Color(0xFF90CAF9).copy(alpha = 0.45f),
+        color = Color(0xFFFFE082).copy(alpha = 0.25f),
         startAngle = 210f,
         sweepAngle = 55f,
         useCenter = false,
-        topLeft = Offset(cx - 13f * unit, cy - 31f * unit),
-        size = Size(24f * unit, 10f * unit),
-        style = Stroke(width = 2.2f * unit, cap = StrokeCap.Round)
+        topLeft = Offset(cx - 14f * unit, cy - 32f * unit),
+        size = Size(26f * unit, 10f * unit),
+        style = Stroke(width = 2.0f * unit, cap = StrokeCap.Round)
     )
+    // Iconic golden hero forehead tilak arc
+    drawArc(
+        color = Color(0xFFFFCA28),
+        startAngle = 195f,
+        sweepAngle = 150f,
+        useCenter = false,
+        topLeft = Offset(cx - 20f * unit, cy - 23f * unit),
+        size = Size(40f * unit, 10f * unit),
+        style = Stroke(width = 2.6f * unit, cap = StrokeCap.Round)
+    )
+    drawCircle(Color(0xFFFF6F00), 2.1f * unit, Offset(cx, cy - 17.5f * unit))
 }
 
 private fun DrawScope.drawChefHat3D(cx: Float, cy: Float, unit: Float, palette: MascotPalette) {
-    // Tall puffy tilted chef hat (original foodie buddy silhouette)
-    drawCircle(
-        brush = Brush.radialGradient(listOf(Color.White, Color(0xFFDCE4EC)), Offset(cx - 13f * unit, cy - 36f * unit), 13f * unit),
-        radius = 10.5f * unit,
-        center = Offset(cx - 11f * unit, cy - 33f * unit)
+    // Classic side-parted glossy black hair (jolly desi foodie buddy — Motu-Patlu-style inspired!)
+    val hairDark = Color(0xFF141114)
+    val hairMid = Color(0xFF342E38)
+    val hair = Path().apply {
+        moveTo(cx - 23f * unit, cy - 11f * unit)
+        quadraticTo(cx - 25f * unit, cy - 33f * unit, cx - 2f * unit, cy - 34f * unit)
+        quadraticTo(cx + 25f * unit, cy - 33f * unit, cx + 23f * unit, cy - 11f * unit)
+        quadraticTo(cx + 15f * unit, cy - 22f * unit, cx + 2f * unit, cy - 19f * unit)
+        quadraticTo(cx - 6f * unit, cy - 24f * unit, cx - 14f * unit, cy - 17f * unit)
+        quadraticTo(cx - 19f * unit, cy - 19f * unit, cx - 23f * unit, cy - 11f * unit)
+        close()
+    }
+    drawPath(hair, Brush.radialGradient(listOf(hairMid, hairDark), Offset(cx - 6f * unit, cy - 28f * unit), 26f * unit))
+    // Side-part highlight arc
+    drawArc(
+        color = Color.White.copy(alpha = 0.28f),
+        startAngle = 212f,
+        sweepAngle = 52f,
+        useCenter = false,
+        topLeft = Offset(cx - 15f * unit, cy - 29f * unit),
+        size = Size(30f * unit, 11f * unit),
+        style = Stroke(width = 2.2f * unit, cap = StrokeCap.Round)
     )
-    drawCircle(
-        brush = Brush.radialGradient(listOf(Color.White, Color(0xFFDCE4EC)), Offset(cx + 8f * unit, cy - 36f * unit), 13f * unit),
-        radius = 10.5f * unit,
-        center = Offset(cx + 11f * unit, cy - 33f * unit)
-    )
-    drawCircle(
-        brush = Brush.radialGradient(listOf(Color.White, Color(0xFFE2E8F0)), Offset(cx - 2f * unit, cy - 41f * unit), 15f * unit),
-        radius = 12.2f * unit,
-        center = Offset(cx, cy - 37.5f * unit)
-    )
-    drawRoundRect(
-        brush = Brush.verticalGradient(listOf(palette.primary, palette.secondary)),
-        topLeft = Offset(cx - 20f * unit, cy - 29.5f * unit),
-        size = Size(40f * unit, 6.4f * unit),
-        cornerRadius = CornerRadius(2.4f * unit, 2.4f * unit)
-    )
+    // Cute sideburn curls
+    drawRoundRect(hairDark, Offset(cx - 23.5f * unit, cy - 12f * unit), Size(3.6f * unit, 6.4f * unit), CornerRadius(1.5f * unit, 1.5f * unit))
+    drawRoundRect(hairDark, Offset(cx + 19.9f * unit, cy - 12f * unit), Size(3.6f * unit, 6.4f * unit), CornerRadius(1.5f * unit, 1.5f * unit))
 }
 
 private fun DrawScope.drawArticulatedMoodArms(

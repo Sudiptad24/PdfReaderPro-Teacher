@@ -134,6 +134,11 @@ import com.rejowan.pdfreaderpro.domain.model.UpdateCheckInterval
 import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.domain.model.UpdateState
 import com.rejowan.pdfreaderpro.presentation.components.AiApiConfigSheet
+import com.rejowan.pdfreaderpro.presentation.components.GradeAudioConfigSheet
+import com.rejowan.pdfreaderpro.data.local.GradeAudioConfig
+import com.rejowan.pdfreaderpro.data.local.GradeAudioStore
+import androidx.compose.material.icons.rounded.LibraryMusic
+import org.koin.compose.koinInject
 import com.rejowan.pdfreaderpro.presentation.components.DownloadProgressSheet
 import com.rejowan.pdfreaderpro.presentation.components.UpdateAvailableSheet
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
@@ -225,6 +230,9 @@ fun SettingsScreenContent(
     var showAppLicenseSheet by remember { mutableStateOf(false) }
     var showUpdateIntervalSheet by remember { mutableStateOf(false) }
     var showAiApiSheet by remember { mutableStateOf(false) }
+    var showGradeAudioSheet by remember { mutableStateOf(false) }
+    val gradeAudioStore: GradeAudioStore = koinInject()
+    val gradeAudioConfig by gradeAudioStore.configFlow.collectAsState(initial = GradeAudioConfig())
 
     Column(
         modifier = Modifier
@@ -452,6 +460,25 @@ fun SettingsScreenContent(
             accentColor = AccentPurple,
             onClick = { showAiApiSheet = true },
             animationDelay = 485
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Quiz & Grade Audio Section
+        SectionLabel(text = "কুইজ ও গ্রেড অডিও", delay = 490)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingsOptionItem(
+            icon = Icons.Rounded.LibraryMusic,
+            title = "গ্রেড অনুযায়ী কাস্টম অডিও",
+            subtitle = if (gradeAudioConfig.configuredCount > 0) {
+                "সেট করা আছে: ${gradeAudioConfig.configuredCount}/৭ গ্রেড • অফলাইনে প্লে হবে"
+            } else {
+                "A+, A, A-, B, C, D, F গ্রেডের জন্য ডিভাইস থেকে ভয়েস সেট করুন"
+            },
+            accentColor = AccentTeal,
+            onClick = { showGradeAudioSheet = true },
+            animationDelay = 495
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -905,6 +932,13 @@ fun SettingsScreenContent(
                 )
             },
             onDismiss = { showAiApiSheet = false }
+        )
+    }
+
+    if (showGradeAudioSheet) {
+        GradeAudioConfigSheet(
+            gradeAudioStore = gradeAudioStore,
+            onDismiss = { showGradeAudioSheet = false }
         )
     }
 }
