@@ -95,7 +95,10 @@ data class McqExamState(
     val battleSubPhase: BattleSubPhase = BattleSubPhase.NONE,
     val battleActivePlayerIndex: Int = 0,
     val battleOriginalPlayerIndex: Int = 0,
-    val battleStealAttemptedForCurrentQ: Boolean = false,
+    val battleIsChallengeTurn: Boolean = false,
+    val battleLockedPrimaryOption: Int? = null,
+    val battlePrimaryAnswerTimeMs: Long = 0L,
+    val battlePrimaryRemainingSec: Int = 0,
     val battleTurnRemainingSeconds: Int = 0,
     val battleTurnStartedAtMs: Long = 0L,
     val battleLastPointsBanner: String? = null,
@@ -426,17 +429,53 @@ class McqExamViewModel(
         }
     }
 
-    fun setBattleStealOnMiss(enabled: Boolean) {
+    fun setBattleChallengeMode(enabled: Boolean) {
         _state.update { current ->
-            current.copy(battleConfig = current.battleConfig.copy(enableStealOnMiss = enabled))
+            current.copy(battleConfig = current.battleConfig.copy(enableChallengeMode = enabled))
         }
+    }
+
+    fun setBattleChallengePenalty(points: Int) {
+        val safe = if (points >= 20) 20 else 10
+        _state.update { current ->
+            current.copy(battleConfig = current.battleConfig.copy(challengePenaltyPoints = safe))
+        }
+    }
+
+    fun acceptBattleChallenge(challengerIndex: Int) {
+        battleHandoffJob?.cancel()
+        val snap = _state.value
+        if (snap.mode != ExamMode.BATTLE || snap.phase != McqExamPhase.ACTIVE) return
+        if (snap.battleSubPhase != BattleSubPhase.CHALLENGE_DECISION) return
+        if (challengerIndex !in snap.battlePlayers.indices || challengerIndex == snap.battleOriginalPlayerIndex) return
+        val challenger = snap.battlePlayers[challengerIndex]
+        _state.update {
+            it.copy(
+                battleActivePlayerIndex = challengerIndex,
+                battleIsChallengeTurn = true,
+                battleSubPhase = BattleSubPhase.QUESTION_ACTIVE,
+                battleTurnRemainingSeconds = it.battleConfig.turnTimerSeconds,
+                battleTurnStartedAtMs = System.currentTimeMillis(),
+                battleLastPointsBanner = "চ্যালেঞ্জ: ${challenger.displayName}! (+২০ / −${it.battleConfig.challengePenaltyPoints})",
+                mascotMood = MascotMood.THINKING
+            )
+        }
+        startIdleWatchTimer()
+    }
+
+    fun declineBattleChallenge() {
+        battleHandoffJob?.cancel()
+        val snap = _state.value
+        if (snap.mode != ExamMode.BATTLE || snap.phase != McqExamPhase.ACTIVE) return
+        if (snap.battleSubPhase != BattleSubPhase.CHALLENGE_DECISION) return
+        resolveBattleRound(challengerIdx = null, challengerOption = null, challengerElapsedMs = 0L)
     }
 
     fun dismissBattleHandoff() {
         battleHandoffJob?.cancel()
         val snap = _state.value
         if (snap.mode != ExamMode.BATTLE || snap.phase != McqExamPhase.ACTIVE) return
-        if (snap.battleSubPhase != BattleSubPhase.HANDOFF && snap.battleSubPhase != BattleSubPhase.STEAL_OFFER) return
+        if (snap.battleSubPhase != BattleSubPhase.HANDOFF) return
         _state.update {
             it.copy(
                 battleSubPhase = BattleSubPhase.QUESTION_ACTIVE,
@@ -473,7 +512,7 @@ class McqExamViewModel(
                 correctCount = 0,
                 wrongCount = 0,
                 skippedCount = 0,
-                stealCount = 0,
+                challengeWinCount = 0,
                 currentStreak = 0,
                 bestStreak = 0,
                 totalAnswerTimeMs = 0L,
@@ -517,7 +556,10 @@ class McqExamViewModel(
                 battleSubPhase = BattleSubPhase.HANDOFF,
                 battleActivePlayerIndex = 0,
                 battleOriginalPlayerIndex = 0,
-                battleStealAttemptedForCurrentQ = false,
+                battleIsChallengeTurn = false,
+                battleLockedPrimaryOption = null,
+                battlePrimaryAnswerTimeMs = 0L,
+                battlePrimaryRemainingSec = it.battleConfig.turnTimerSeconds,
                 battleTurnRemainingSeconds = it.battleConfig.turnTimerSeconds,
                 battleTurnStartedAtMs = 0L,
                 battleLastPointsBanner = null,
@@ -1033,16 +1075,22 @@ class McqExamViewModel(
     private fun handleBattleTurnTimeout() {
         val snap = _state.value
         val question = snap.currentQuestion ?: return
-        val playerIdx = snap.battleActivePlayerIndex
-        val player = snap.battlePlayers.getOrNull(playerIdx) ?: return
-        val isSteal = snap.battleStealAttemptedForCurrentQ
+        val isChallenge = snap.battleIsChallengeTurn
         val elapsedMs = if (snap.battleTurnStartedAtMs > 0L) {
             (System.currentTimeMillis() - snap.battleTurnStartedAtMs).coerceAtLeast(0L)
         } else {
             snap.battleConfig.turnTimerSeconds * 1000L
         }
-        soundEngine.playWrong()
 
+        if (isChallenge) {
+            // Challenger ran out of time: resolve primary player's locked answer without penalizing challenger
+            resolveBattleRound(challengerIdx = null, challengerOption = null, challengerElapsedMs = 0L, extraBanner = "চ্যালেঞ্জারের সময় শেষ! ")
+            return
+        }
+
+        soundEngine.playWrong()
+        val playerIdx = snap.battleActivePlayerIndex
+        val player = snap.battlePlayers.getOrNull(playerIdx) ?: return
         val updatedPlayers = snap.battlePlayers.toMutableList()
         updatedPlayers[playerIdx] = player.copy(
             skippedCount = player.skippedCount + 1,
@@ -1061,40 +1109,21 @@ class McqExamViewModel(
             playerColor = player.palette.primary,
             selectedOption = null,
             isCorrect = false,
-            isStealAttempt = isSteal,
+            isChallengeAttempt = false,
             pointsDelta = 0,
             answerTimeMs = elapsedMs
         )
-
-        val canSteal = snap.battleConfig.enableStealOnMiss && !isSteal && snap.battlePlayers.size >= 2
-        if (canSteal) {
-            val nextStealerIdx = (playerIdx + 1) % snap.battlePlayers.size
-            val nextStealer = updatedPlayers[nextStealerIdx]
-            _state.update {
-                it.copy(
-                    battlePlayers = updatedPlayers,
-                    battleTurnRecords = it.battleTurnRecords + record,
-                    battleActivePlayerIndex = nextStealerIdx,
-                    battleStealAttemptedForCurrentQ = true,
-                    battleSubPhase = BattleSubPhase.STEAL_OFFER,
-                    battleLastPointsBanner = "সময় শেষ! স্টিল চান্স: ${nextStealer.displayName}",
-                    mascotMood = MascotMood.SAD_POUT
-                )
-            }
-            scheduleBattleHandoffAutoDismiss(1500L)
-        } else {
-            _state.update {
-                it.copy(
-                    battlePlayers = updatedPlayers,
-                    battleTurnRecords = it.battleTurnRecords + record,
-                    revealedQuestionIds = it.revealedQuestionIds + question.id,
-                    battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
-                    battleLastPointsBanner = "সময় শেষ!",
-                    mascotMood = MascotMood.SAD_POUT
-                )
-            }
-            triggerAnswerEmotion(isCorrect = false)
+        _state.update {
+            it.copy(
+                battlePlayers = updatedPlayers,
+                battleTurnRecords = it.battleTurnRecords + record,
+                revealedQuestionIds = it.revealedQuestionIds + question.id,
+                battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
+                battleLastPointsBanner = "সময় শেষ! (${player.displayName})",
+                mascotMood = MascotMood.SAD_POUT
+            )
         }
+        triggerAnswerEmotion(isCorrect = false)
     }
 
     fun selectAnswer(optionIndex: Int) {
@@ -1143,131 +1172,191 @@ class McqExamViewModel(
         val snap = _state.value
         val question = snap.currentQuestion ?: return
         if (snap.battleSubPhase != BattleSubPhase.QUESTION_ACTIVE) return
-        if (optionIndex in snap.battleEliminatedOptionIndices) return
-        val playerIdx = snap.battleActivePlayerIndex
-        val player = snap.battlePlayers.getOrNull(playerIdx) ?: return
-        val isSteal = snap.battleStealAttemptedForCurrentQ
-        val isCorrect = optionIndex == question.correctIndex
+
         val elapsedMs = if (snap.battleTurnStartedAtMs > 0L) {
             (System.currentTimeMillis() - snap.battleTurnStartedAtMs).coerceAtLeast(250L)
         } else {
             1000L
         }
 
-        cancelIdleWatchTimer()
-        val updatedPlayers = snap.battlePlayers.toMutableList()
-        val pointsDelta: Int
-        val banner: String
+        if (!snap.battleIsChallengeTurn) {
+            // PRIMARY TURN (Exam-style blind lock: do NOT reveal right/wrong yet!)
+            cancelIdleWatchTimer()
+            val primaryPlayer = snap.battlePlayers.getOrNull(snap.battleOriginalPlayerIndex) ?: return
+            val canOfferChallenge = snap.battleConfig.enableChallengeMode && snap.battlePlayers.size >= 2
+            if (canOfferChallenge) {
+                val letter = listOf("A", "B", "C", "D").getOrElse(optionIndex) { "${optionIndex + 1}" }
+                _state.update {
+                    it.copy(
+                        battleLockedPrimaryOption = optionIndex,
+                        battlePrimaryAnswerTimeMs = elapsedMs,
+                        battlePrimaryRemainingSec = it.battleTurnRemainingSeconds,
+                        battleSubPhase = BattleSubPhase.CHALLENGE_DECISION,
+                        battleLastPointsBanner = "${primaryPlayer.displayName} অপশন $letter লক করেছেন — চ্যালেঞ্জ করবেন?",
+                        isPendingSubmitConfirm = false,
+                        mascotMood = MascotMood.THINKING
+                    )
+                }
+            } else {
+                _state.update {
+                    it.copy(
+                        battleLockedPrimaryOption = optionIndex,
+                        battlePrimaryAnswerTimeMs = elapsedMs,
+                        battlePrimaryRemainingSec = it.battleTurnRemainingSeconds
+                    )
+                }
+                resolveBattleRound(challengerIdx = null, challengerOption = null, challengerElapsedMs = 0L)
+            }
+        } else {
+            // CHALLENGE TURN: Challenger MUST pick a different option from primary player's locked choice!
+            if (optionIndex == snap.battleLockedPrimaryOption) return
+            cancelIdleWatchTimer()
+            resolveBattleRound(
+                challengerIdx = snap.battleActivePlayerIndex,
+                challengerOption = optionIndex,
+                challengerElapsedMs = elapsedMs
+            )
+        }
+    }
 
-        if (isCorrect) {
-            soundEngine.playCorrect()
-            pointsDelta = calculateBattleCorrectPoints(
-                isSteal = isSteal,
+    private fun resolveBattleRound(
+        challengerIdx: Int?,
+        challengerOption: Int?,
+        challengerElapsedMs: Long,
+        extraBanner: String = ""
+    ) {
+        val snap = _state.value
+        val question = snap.currentQuestion ?: return
+        val primaryIdx = snap.battleOriginalPlayerIndex
+        val primaryOption = snap.battleLockedPrimaryOption ?: return
+        val primaryPlayer = snap.battlePlayers.getOrNull(primaryIdx) ?: return
+
+        val updatedPlayers = snap.battlePlayers.toMutableList()
+        val newRecords = mutableListOf<BattleTurnRecord>()
+
+        // 1) Score Primary player
+        val primaryCorrect = primaryOption == question.correctIndex
+        val primaryDelta = if (primaryCorrect) {
+            calculateBattleCorrectPoints(
+                isChallenge = false,
                 enableSpeedBonus = snap.battleConfig.enableSpeedBonus,
                 turnTimerSeconds = snap.battleConfig.turnTimerSeconds,
-                remainingTurnSeconds = snap.battleTurnRemainingSeconds
+                remainingTurnSeconds = snap.battlePrimaryRemainingSec
             )
-            val newStreak = player.currentStreak + 1
-            updatedPlayers[playerIdx] = player.copy(
-                score = player.score + pointsDelta,
-                correctCount = player.correctCount + 1,
-                stealCount = if (isSteal) player.stealCount + 1 else player.stealCount,
-                currentStreak = newStreak,
-                bestStreak = maxOf(player.bestStreak, newStreak),
-                totalAnswerTimeMs = player.totalAnswerTimeMs + elapsedMs,
-                answeredTurns = player.answeredTurns + 1
+        } else {
+            calculateBattleWrongPoints(
+                isChallenge = false,
+                enableNegativeMarking = snap.battleConfig.enableNegativeMarking,
+                challengePenaltyPoints = snap.battleConfig.challengePenaltyPoints
             )
-            banner = when {
-                isSteal -> "দারুণ স্টিল! +$pointsDelta পয়েন্ট (${player.displayName})"
-                pointsDelta > 10 -> "স্পিড বোনাসসহ +$pointsDelta পয়েন্ট!"
-                else -> "সঠিক উত্তর! +$pointsDelta পয়েন্ট!"
-            }
-            val record = BattleTurnRecord(
+        }
+        val pNewStreak = if (primaryCorrect) primaryPlayer.currentStreak + 1 else 0
+        updatedPlayers[primaryIdx] = primaryPlayer.copy(
+            score = primaryPlayer.score + primaryDelta,
+            correctCount = primaryPlayer.correctCount + if (primaryCorrect) 1 else 0,
+            wrongCount = primaryPlayer.wrongCount + if (!primaryCorrect) 1 else 0,
+            currentStreak = pNewStreak,
+            bestStreak = maxOf(primaryPlayer.bestStreak, pNewStreak),
+            totalAnswerTimeMs = primaryPlayer.totalAnswerTimeMs + snap.battlePrimaryAnswerTimeMs,
+            answeredTurns = primaryPlayer.answeredTurns + 1
+        )
+        newRecords.add(
+            BattleTurnRecord(
                 questionIndex = snap.currentQuestionIndex,
                 questionText = question.question,
                 options = question.options,
                 correctIndex = question.correctIndex,
                 explanation = question.explanation,
-                playerId = player.id,
-                playerName = player.displayName,
-                playerColor = player.palette.primary,
-                selectedOption = optionIndex,
-                isCorrect = true,
-                isStealAttempt = isSteal,
-                pointsDelta = pointsDelta,
-                answerTimeMs = elapsedMs
+                playerId = primaryPlayer.id,
+                playerName = primaryPlayer.displayName,
+                playerColor = primaryPlayer.palette.primary,
+                selectedOption = primaryOption,
+                isCorrect = primaryCorrect,
+                isChallengeAttempt = false,
+                pointsDelta = primaryDelta,
+                answerTimeMs = snap.battlePrimaryAnswerTimeMs
             )
-            _state.update {
-                it.copy(
-                    battlePlayers = updatedPlayers,
-                    selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
-                    revealedQuestionIds = it.revealedQuestionIds + question.id,
-                    battleTurnRecords = it.battleTurnRecords + record,
-                    battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
-                    battleLastPointsBanner = banner,
-                    isPendingSubmitConfirm = false
+        )
+
+        // 2) Score Challenger (if challenged)
+        var anyPositiveSound = primaryCorrect
+        val bannerParts = mutableListOf<String>()
+        if (primaryCorrect) {
+            bannerParts.add("${primaryPlayer.displayName} +$primaryDelta")
+        } else if (primaryDelta < 0) {
+            bannerParts.add("${primaryPlayer.displayName} $primaryDelta")
+        } else {
+            bannerParts.add("${primaryPlayer.displayName} ভুল (০)")
+        }
+
+        var highlightOption = primaryOption
+        if (challengerIdx != null && challengerOption != null && challengerIdx in updatedPlayers.indices) {
+            val challenger = updatedPlayers[challengerIdx]
+            val cCorrect = challengerOption == question.correctIndex
+            val cDelta = if (cCorrect) {
+                calculateBattleCorrectPoints(
+                    isChallenge = true,
+                    enableSpeedBonus = false,
+                    turnTimerSeconds = 0,
+                    remainingTurnSeconds = 0
+                )
+            } else {
+                calculateBattleWrongPoints(
+                    isChallenge = true,
+                    enableNegativeMarking = false,
+                    challengePenaltyPoints = snap.battleConfig.challengePenaltyPoints
                 )
             }
-            triggerAnswerEmotion(isCorrect = true)
-        } else {
-            soundEngine.playWrong()
-            pointsDelta = if (snap.battleConfig.enableNegativeMarking && !isSteal) -2 else 0
-            updatedPlayers[playerIdx] = player.copy(
-                score = player.score + pointsDelta,
-                wrongCount = player.wrongCount + 1,
-                currentStreak = 0,
-                totalAnswerTimeMs = player.totalAnswerTimeMs + elapsedMs,
-                answeredTurns = player.answeredTurns + 1
+            val cNewStreak = if (cCorrect) challenger.currentStreak + 1 else 0
+            updatedPlayers[challengerIdx] = challenger.copy(
+                score = challenger.score + cDelta,
+                correctCount = challenger.correctCount + if (cCorrect) 1 else 0,
+                wrongCount = challenger.wrongCount + if (!cCorrect) 1 else 0,
+                challengeWinCount = challenger.challengeWinCount + if (cCorrect) 1 else 0,
+                currentStreak = cNewStreak,
+                bestStreak = maxOf(challenger.bestStreak, cNewStreak),
+                totalAnswerTimeMs = challenger.totalAnswerTimeMs + challengerElapsedMs,
+                answeredTurns = challenger.answeredTurns + 1
             )
-            val record = BattleTurnRecord(
-                questionIndex = snap.currentQuestionIndex,
-                questionText = question.question,
-                options = question.options,
-                correctIndex = question.correctIndex,
-                explanation = question.explanation,
-                playerId = player.id,
-                playerName = player.displayName,
-                playerColor = player.palette.primary,
-                selectedOption = optionIndex,
-                isCorrect = false,
-                isStealAttempt = isSteal,
-                pointsDelta = pointsDelta,
-                answerTimeMs = elapsedMs
+            newRecords.add(
+                BattleTurnRecord(
+                    questionIndex = snap.currentQuestionIndex,
+                    questionText = question.question,
+                    options = question.options,
+                    correctIndex = question.correctIndex,
+                    explanation = question.explanation,
+                    playerId = challenger.id,
+                    playerName = challenger.displayName,
+                    playerColor = challenger.palette.primary,
+                    selectedOption = challengerOption,
+                    isCorrect = cCorrect,
+                    isChallengeAttempt = true,
+                    pointsDelta = cDelta,
+                    answerTimeMs = challengerElapsedMs
+                )
             )
-            val canSteal = snap.battleConfig.enableStealOnMiss && !isSteal && snap.battlePlayers.size >= 2
-            if (canSteal) {
-                val nextStealerIdx = (playerIdx + 1) % snap.battlePlayers.size
-                val nextStealer = updatedPlayers[nextStealerIdx]
-                val negText = if (pointsDelta < 0) " ($pointsDelta)" else ""
-                _state.update {
-                    it.copy(
-                        battlePlayers = updatedPlayers,
-                        battleTurnRecords = it.battleTurnRecords + record,
-                        battleEliminatedOptionIndices = it.battleEliminatedOptionIndices + optionIndex,
-                        battleActivePlayerIndex = nextStealerIdx,
-                        battleStealAttemptedForCurrentQ = true,
-                        battleSubPhase = BattleSubPhase.STEAL_OFFER,
-                        battleLastPointsBanner = "ভুল$negText! স্টিল চান্স: ${nextStealer.displayName}",
-                        mascotMood = MascotMood.SAD_POUT
-                    )
-                }
-                scheduleBattleHandoffAutoDismiss(1500L)
+            anyPositiveSound = cCorrect
+            highlightOption = challengerOption
+            if (cCorrect) {
+                bannerParts.add("চ্যালেঞ্জ জয়! ${challenger.displayName} +$cDelta")
             } else {
-                val negText = if (pointsDelta < 0) " ($pointsDelta পয়েন্ট)" else ""
-                _state.update {
-                    it.copy(
-                        battlePlayers = updatedPlayers,
-                        selectedAnswers = it.selectedAnswers + (question.id to optionIndex),
-                        revealedQuestionIds = it.revealedQuestionIds + question.id,
-                        battleTurnRecords = it.battleTurnRecords + record,
-                        battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
-                        battleLastPointsBanner = "ভুল উত্তর$negText!",
-                        isPendingSubmitConfirm = false
-                    )
-                }
-                triggerAnswerEmotion(isCorrect = false)
+                bannerParts.add("চ্যালেঞ্জ ব্যর্থ! ${challenger.displayName} $cDelta")
             }
         }
+
+        if (anyPositiveSound) soundEngine.playCorrect() else soundEngine.playWrong()
+        _state.update {
+            it.copy(
+                battlePlayers = updatedPlayers,
+                selectedAnswers = it.selectedAnswers + (question.id to highlightOption),
+                revealedQuestionIds = it.revealedQuestionIds + question.id,
+                battleTurnRecords = it.battleTurnRecords + newRecords,
+                battleSubPhase = BattleSubPhase.ANSWER_FEEDBACK,
+                battleLastPointsBanner = extraBanner + bannerParts.joinToString(" • "),
+                isPendingSubmitConfirm = false
+            )
+        }
+        triggerAnswerEmotion(isCorrect = anyPositiveSound)
     }
 
     private fun triggerAnswerEmotion(isCorrect: Boolean) {
@@ -1358,7 +1447,10 @@ class McqExamViewModel(
                         currentQuestionIndex = nextQIdx,
                         battleActivePlayerIndex = nextOwnerIdx,
                         battleOriginalPlayerIndex = nextOwnerIdx,
-                        battleStealAttemptedForCurrentQ = false,
+                        battleIsChallengeTurn = false,
+                        battleLockedPrimaryOption = null,
+                        battlePrimaryAnswerTimeMs = 0L,
+                        battlePrimaryRemainingSec = it.battleConfig.turnTimerSeconds,
                         battleSubPhase = BattleSubPhase.HANDOFF,
                         battleTurnRemainingSeconds = it.battleConfig.turnTimerSeconds,
                         battleTurnStartedAtMs = 0L,

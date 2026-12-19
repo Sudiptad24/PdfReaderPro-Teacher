@@ -539,7 +539,9 @@ fun McqExamScreen(
                 onExitToSetup = viewModel::returnToSetup,
                 isTtsSpeaking = isTtsSpeaking,
                 onDismissHeroGreeting = viewModel::dismissHeroGreeting,
-                onDismissBattleHandoff = viewModel::dismissBattleHandoff
+                onDismissBattleHandoff = viewModel::dismissBattleHandoff,
+                onAcceptBattleChallenge = viewModel::acceptBattleChallenge,
+                onDeclineBattleChallenge = viewModel::declineBattleChallenge
             )
         }
 
@@ -825,7 +827,8 @@ fun McqExamScreen(
                                 onTurnTimerChange = viewModel::setBattleTurnTimerSeconds,
                                 onSpeedBonusChange = viewModel::setBattleSpeedBonus,
                                 onNegativeMarkingChange = viewModel::setBattleNegativeMarking,
-                                onStealOnMissChange = viewModel::setBattleStealOnMiss
+                                onChallengeModeChange = viewModel::setBattleChallengeMode,
+                                onChallengePenaltyChange = viewModel::setBattleChallengePenalty
                             )
                         } else if (state.selectedExam != null && state.availableQuestionCount > 0) {
                             SessionConfigCard(

@@ -112,7 +112,8 @@ fun BattleSetupCard(
     onTurnTimerChange: (Int) -> Unit,
     onSpeedBonusChange: (Boolean) -> Unit,
     onNegativeMarkingChange: (Boolean) -> Unit,
-    onStealOnMissChange: (Boolean) -> Unit,
+    onChallengeModeChange: (Boolean) -> Unit,
+    onChallengePenaltyChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val config = state.battleConfig
@@ -372,12 +373,37 @@ fun BattleSetupCard(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     BattleRuleSwitchRow(
-                        title = "স্টিল চান্স",
-                        subtitle = "একজন ভুল করলে পরের প্রতিযোগী উত্তর দেওয়ার সুযোগ পাবে",
-                        checked = config.enableStealOnMiss,
-                        onCheckedChange = onStealOnMissChange,
-                        testTag = "battle_steal_switch"
+                        title = "চ্যালেঞ্জ মোড (Exam)",
+                        subtitle = "১ম জনের উত্তর গোপন লক থাকবে; অন্যজন ভিন্ন অপশনে চ্যালেঞ্জ করতে পারবে",
+                        checked = config.enableChallengeMode,
+                        onCheckedChange = onChallengeModeChange,
+                        testTag = "battle_challenge_switch"
                     )
+                    if (config.enableChallengeMode) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = config.challengePenaltyPoints == 10,
+                                onClick = { onChallengePenaltyChange(10) },
+                                label = { Text("ব্যালান্সড (+২০ / −১০)", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("battle_penalty_balanced")
+                            )
+                            FilterChip(
+                                selected = config.challengePenaltyPoints == 20,
+                                onClick = { onChallengePenaltyChange(20) },
+                                label = { Text("ডাবল রিস্ক (+২০ / −২০)", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("battle_penalty_double")
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -509,7 +535,7 @@ fun BattleScoreboardStrip(
     activePlayerIndex: Int,
     turnRemainingSeconds: Int,
     turnTimerEnabled: Boolean,
-    isStealTurn: Boolean,
+    isChallengeTurn: Boolean,
     lastBanner: String?,
     modifier: Modifier = Modifier
 ) {
@@ -573,13 +599,13 @@ fun BattleScoreboardStrip(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (isActive && isStealTurn) {
+                            if (isActive && isChallengeTurn) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
                                     color = Color(0xFFFF6B9D)
                                 ) {
                                     Text(
-                                        text = "স্টিল",
+                                        text = "চ্যালেঞ্জ",
                                         color = Color.White,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -923,6 +949,7 @@ fun BattlePodiumScreen(
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
+                    val stageH = maxHeight
                     val isWide = maxWidth >= 600.dp
                     val podiumOrder = remember(ranked) {
                         buildList {
@@ -931,6 +958,13 @@ fun BattlePodiumScreen(
                             if (ranked.size >= 3) add(2 to ranked[2]) // Right: 3rd
                         }
                     }
+
+                    // Dynamic proportions so crown + mascot + labels + pedestal NEVER clip or invert in landscape!
+                    val firstPedestalH = (stageH * 0.43f).coerceIn(72.dp, 126.dp)
+                    val secondPedestalH = (stageH * 0.34f).coerceIn(60.dp, 98.dp)
+                    val thirdPedestalH = (stageH * 0.27f).coerceIn(52.dp, 78.dp)
+                    val firstMascotSize = (stageH * 0.27f).coerceIn(48.dp, 76.dp)
+                    val otherMascotSize = (stageH * 0.22f).coerceIn(42.dp, 62.dp)
 
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -947,9 +981,9 @@ fun BattlePodiumScreen(
                         ) {
                             podiumOrder.forEach { (rankIdx, player) ->
                                 val targetHeight = when (rankIdx) {
-                                    0 -> 132.dp
-                                    1 -> 96.dp
-                                    else -> 72.dp
+                                    0 -> firstPedestalH
+                                    1 -> secondPedestalH
+                                    else -> thirdPedestalH
                                 }
                                 val animatedHeight by animateDpAsState(
                                     targetValue = if (animateIn) targetHeight else 16.dp,
@@ -970,7 +1004,9 @@ fun BattlePodiumScreen(
                                     else -> "৩য়"
                                 }
                                 Column(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Bottom
                                 ) {
@@ -981,8 +1017,8 @@ fun BattlePodiumScreen(
                                             contentDescription = "চ্যাম্পিয়ন",
                                             tint = GoldColor,
                                             modifier = Modifier
-                                                .size(28.dp)
-                                                .graphicsLayer { translationY = crownFloat }
+                                                .size(20.dp)
+                                                .graphicsLayer { translationY = crownFloat * 0.6f }
                                         )
                                     }
                                     McqMascotAvatar(
@@ -993,12 +1029,12 @@ fun BattlePodiumScreen(
                                             rankIdx == 1 -> MascotMood.RESULT_CLAP
                                             else -> MascotMood.RESULT_CHEER
                                         },
-                                        size = if (rankIdx == 0) 92.dp else 72.dp
+                                        size = if (rankIdx == 0) firstMascotSize else otherMascotSize
                                     )
                                     Text(
                                         text = player.displayName,
                                         color = Color.White,
-                                        fontSize = if (rankIdx == 0) 15.sp else 13.sp,
+                                        fontSize = if (rankIdx == 0) 13.sp else 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1007,51 +1043,50 @@ fun BattlePodiumScreen(
                                         text = "${player.score} পয়েন্ট • ${player.gradeInfo.grade}",
                                         color = medalColor,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     // Rising pedestal
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(animatedHeight),
-                                        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                                         color = medalColor.copy(alpha = 0.22f),
-                                        border = BorderStroke(2.dp, medalColor.copy(alpha = 0.8f))
+                                        border = BorderStroke(2.dp, medalColor.copy(alpha = 0.85f))
                                     ) {
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .padding(8.dp),
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Text(
                                                 text = rankText,
                                                 color = medalColor,
-                                                fontSize = if (rankIdx == 0) 24.sp else 18.sp,
-                                                fontWeight = FontWeight.Black
+                                                fontSize = if (rankIdx == 0) 19.sp else 16.sp,
+                                                fontWeight = FontWeight.Black,
+                                                lineHeight = 20.sp
                                             )
                                             Text(
                                                 text = "সঠিক ${player.correctCount} | ভুল ${player.wrongCount}",
-                                                color = Color.White.copy(alpha = 0.9f),
-                                                fontSize = 11.sp,
+                                                color = Color.White.copy(alpha = 0.92f),
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                textAlign = TextAlign.Center
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1
                                             )
                                             if (player.answeredTurns > 0) {
                                                 Text(
-                                                    text = "গড় ${"%.1f".format(player.averageAnswerSeconds)}s",
-                                                    color = Color.White.copy(alpha = 0.72f),
-                                                    fontSize = 10.sp
-                                                )
-                                            }
-                                            if (player.stealCount > 0) {
-                                                Text(
-                                                    text = "স্টিল: ${player.stealCount}",
-                                                    color = Color(0xFFFF80AB),
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold
+                                                    text = "গড় ${"%.1f".format(player.averageAnswerSeconds)}s" +
+                                                        if (player.challengeWinCount > 0) " • চ্যালেঞ্জ ${player.challengeWinCount}" else "",
+                                                    color = Color.White.copy(alpha = 0.78f),
+                                                    fontSize = 9.5.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
@@ -1148,7 +1183,7 @@ fun BattlePodiumScreen(
                                         )
                                         Text(
                                             text = "প্রশ্ন ${rec.questionIndex + 1} • ${rec.playerName}" +
-                                                if (rec.isStealAttempt) " (স্টিল)" else "",
+                                                if (rec.isChallengeAttempt) " (চ্যালেঞ্জ)" else "",
                                             color = rec.playerColor,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
@@ -1229,3 +1264,89 @@ fun BattlePodiumScreen(
         }
     }
 }
+
+/**
+ * Compact non-blocking Challenge Decision bar rendered on the Battle quiz stage after the primary
+ * player blindly locks an answer. Leaves the question & all 4 options visible (with the primary
+ * player's locked choice marked neutrally) so opponents can decide whether to Challenge (+20 / -penalty).
+ */
+@Composable
+fun BattleChallengeDecisionBar(
+    players: List<BattlePlayer>,
+    primaryPlayerIndex: Int,
+    penaltyPoints: Int,
+    onAcceptChallenge: (challengerIndex: Int) -> Unit,
+    onDeclineChallenge: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val primaryPlayer = players.getOrNull(primaryPlayerIndex) ?: return
+    val challengers = players.mapIndexedNotNull { idx, p ->
+        if (idx == primaryPlayerIndex) null else idx to p
+    }
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF1B2438),
+        border = BorderStroke(1.5.dp, Color(0xFFFFCA28).copy(alpha = 0.78f)),
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Bolt,
+                contentDescription = null,
+                tint = Color(0xFFFFCA28),
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = "${primaryPlayer.displayName} লক করেছেন • চ্যালেঞ্জ (+২০ / −$penaltyPoints)?",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            challengers.forEach { (idx, challenger) ->
+                Button(
+                    onClick = { onAcceptChallenge(idx) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = challenger.palette.primary,
+                        contentColor = Color(0xFF0A1219)
+                    ),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("battle_challenge_accept_$idx")
+                ) {
+                    Text(
+                        text = "${challenger.displayName} চ্যালেঞ্জ!",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onDeclineChallenge,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("battle_challenge_decline")
+            ) {
+                Text(
+                    text = "ছেড়ে দিন (উত্তর দেখুন)",
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+

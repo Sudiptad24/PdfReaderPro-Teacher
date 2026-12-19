@@ -17,7 +17,7 @@ class McqBattleModelsTest {
     }
 
     @Test
-    fun `calculateBattleCorrectPoints awards base, speed bonus, and steal points`() {
+    fun `calculateBattleCorrectPoints awards base, speed bonus, and double challenge points`() {
         assertEquals(10, calculateBattleCorrectPoints(false, false, 20, 19))
         assertEquals(10, calculateBattleCorrectPoints(false, true, 0, 10))
         assertEquals(10, calculateBattleCorrectPoints(false, true, 20, 10))
@@ -25,7 +25,16 @@ class McqBattleModelsTest {
         val fastBonus = calculateBattleCorrectPoints(false, true, 20, 18)
         assertTrue("Expected speed bonus > 10, got $fastBonus", fastBonus in 11..15)
         assertEquals(15, calculateBattleCorrectPoints(false, true, 20, 20))
-        assertEquals(8, calculateBattleCorrectPoints(true, true, 20, 20))
+        assertEquals(20, calculateBattleCorrectPoints(true, true, 20, 20))
+    }
+
+    @Test
+    fun `calculateBattleWrongPoints applies balanced or double challenge penalty`() {
+        assertEquals(0, calculateBattleWrongPoints(false, false, 10))
+        assertEquals(-2, calculateBattleWrongPoints(false, true, 10))
+        assertEquals(-10, calculateBattleWrongPoints(true, false, 10))
+        assertEquals(-20, calculateBattleWrongPoints(true, false, 20))
+        assertEquals(-20, calculateBattleWrongPoints(true, true, 20))
     }
 
     @Test

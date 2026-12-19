@@ -161,7 +161,9 @@ fun LandscapeTeacherQuizStage(
     onExitToSetup: () -> Unit,
     isTtsSpeaking: Boolean = false,
     onDismissHeroGreeting: () -> Unit = {},
-    onDismissBattleHandoff: () -> Unit = {}
+    onDismissBattleHandoff: () -> Unit = {},
+    onAcceptBattleChallenge: (Int) -> Unit = {},
+    onDeclineBattleChallenge: () -> Unit = {}
 ) {
     val question = state.currentQuestion ?: return
     val fontScale = state.fontScale.coerceIn(0.75f, 1.40f)
@@ -482,9 +484,18 @@ fun LandscapeTeacherQuizStage(
                     activePlayerIndex = state.battleActivePlayerIndex,
                     turnRemainingSeconds = state.battleTurnRemainingSeconds,
                     turnTimerEnabled = state.battleConfig.turnTimerSeconds > 0,
-                    isStealTurn = state.battleStealAttemptedForCurrentQ,
+                    isChallengeTurn = state.battleIsChallengeTurn,
                     lastBanner = state.battleLastPointsBanner
                 )
+                if (state.battleSubPhase == BattleSubPhase.CHALLENGE_DECISION) {
+                    BattleChallengeDecisionBar(
+                        players = state.battlePlayers,
+                        primaryPlayerIndex = state.battleOriginalPlayerIndex,
+                        penaltyPoints = state.battleConfig.challengePenaltyPoints,
+                        onAcceptChallenge = onAcceptBattleChallenge,
+                        onDeclineChallenge = onDeclineBattleChallenge
+                    )
+                }
             }
 
             // 2-Column Landscape Classroom Split Pane
@@ -981,18 +992,26 @@ fun LandscapeTeacherQuizStage(
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             nonBlankOptions.forEach { (idx, optionText) ->
-                                                val isEliminated = state.isBattleMode && idx in state.battleEliminatedOptionIndices
+                                                val primaryPlayer = state.battlePlayers.getOrNull(state.battleOriginalPlayerIndex)
+                                                val isLockedByPrimary = state.isBattleMode &&
+                                                    !isRevealed &&
+                                                    state.battleLockedPrimaryOption == idx &&
+                                                    (state.battleSubPhase == BattleSubPhase.CHALLENGE_DECISION || state.battleIsChallengeTurn)
+                                                val canClickOption = !isLockedByPrimary &&
+                                                    (!state.isBattleMode || state.battleSubPhase == BattleSubPhase.QUESTION_ACTIVE)
                                                 QuizOptionCard(
                                                     optionIndex = idx,
                                                     optionText = optionText,
                                                     isSelected = picked == idx,
                                                     isCorrectOption = question.correctIndex == idx,
                                                     isRevealed = isRevealed,
-                                                    isEliminated = isEliminated,
+                                                    isEliminated = false,
+                                                    lockedByPlayerName = if (isLockedByPrimary) primaryPlayer?.displayName else null,
+                                                    lockedByColor = if (isLockedByPrimary) primaryPlayer?.palette?.primary else null,
                                                     fontScale = fontScale,
                                                     compactMode = paneMaxHeight < 235.dp,
                                                     showBengaliVoiceHint = showBengaliHint,
-                                                    onClick = { if (!isEliminated) onSelectAnswer(idx) },
+                                                    onClick = { if (canClickOption) onSelectAnswer(idx) },
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .fillMaxWidth()
@@ -1007,18 +1026,26 @@ fun LandscapeTeacherQuizStage(
                                             verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             nonBlankOptions.forEach { (idx, optionText) ->
-                                                val isEliminated = state.isBattleMode && idx in state.battleEliminatedOptionIndices
+                                                val primaryPlayer = state.battlePlayers.getOrNull(state.battleOriginalPlayerIndex)
+                                                val isLockedByPrimary = state.isBattleMode &&
+                                                    !isRevealed &&
+                                                    state.battleLockedPrimaryOption == idx &&
+                                                    (state.battleSubPhase == BattleSubPhase.CHALLENGE_DECISION || state.battleIsChallengeTurn)
+                                                val canClickOption = !isLockedByPrimary &&
+                                                    (!state.isBattleMode || state.battleSubPhase == BattleSubPhase.QUESTION_ACTIVE)
                                                 QuizOptionCard(
                                                     optionIndex = idx,
                                                     optionText = optionText,
                                                     isSelected = picked == idx,
                                                     isCorrectOption = question.correctIndex == idx,
                                                     isRevealed = isRevealed,
-                                                    isEliminated = isEliminated,
+                                                    isEliminated = false,
+                                                    lockedByPlayerName = if (isLockedByPrimary) primaryPlayer?.displayName else null,
+                                                    lockedByColor = if (isLockedByPrimary) primaryPlayer?.palette?.primary else null,
                                                     fontScale = fontScale,
                                                     compactMode = false,
                                                     showBengaliVoiceHint = showBengaliHint,
-                                                    onClick = { if (!isEliminated) onSelectAnswer(idx) },
+                                                    onClick = { if (canClickOption) onSelectAnswer(idx) },
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 50.dp)
@@ -1270,13 +1297,12 @@ fun LandscapeTeacherQuizStage(
                 .testTag("mcq_hero_greeting_overlay")
         )
 
-        // Battle Mode Turn Handoff / Steal Chance Overlay
+        // Battle Mode Turn Handoff Overlay
         if (state.isBattleMode) {
             BattleTurnHandoffOverlay(
-                visible = state.battleSubPhase == BattleSubPhase.HANDOFF ||
-                    state.battleSubPhase == BattleSubPhase.STEAL_OFFER,
+                visible = state.battleSubPhase == BattleSubPhase.HANDOFF,
                 player = state.activeBattlePlayer,
-                isStealOffer = state.battleSubPhase == BattleSubPhase.STEAL_OFFER,
+                isStealOffer = false,
                 questionNumber = state.currentQuestionIndex + 1,
                 totalQuestions = state.activeQuestions.size,
                 onReadyClick = onDismissBattleHandoff,
@@ -2183,13 +2209,18 @@ private fun QuizOptionCard(
     isCorrectOption: Boolean,
     isRevealed: Boolean,
     isEliminated: Boolean = false,
+    lockedByPlayerName: String? = null,
+    lockedByColor: Color? = null,
     fontScale: Float,
     compactMode: Boolean,
     showBengaliVoiceHint: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isLocked = !lockedByPlayerName.isNullOrBlank()
+    val lockAccent = lockedByColor ?: QuizAmber
     val containerTarget = when {
+        isLocked -> lockAccent.copy(alpha = 0.16f)
         isEliminated -> ClassroomCard.copy(alpha = 0.42f)
         isRevealed && isCorrectOption -> QuizGreen.copy(alpha = 0.22f)
         isRevealed && isSelected && !isCorrectOption -> QuizCoral.copy(alpha = 0.24f)
@@ -2197,6 +2228,7 @@ private fun QuizOptionCard(
         else -> ClassroomCard
     }
     val borderTarget = when {
+        isLocked -> lockAccent
         isEliminated -> QuizCoral.copy(alpha = 0.35f)
         isRevealed && isCorrectOption -> QuizGreen
         isRevealed && isSelected && !isCorrectOption -> QuizCoral
@@ -2204,6 +2236,7 @@ private fun QuizOptionCard(
         else -> Color.White.copy(alpha = 0.12f)
     }
     val badgeTarget = when {
+        isLocked -> lockAccent
         isEliminated -> QuizCoral.copy(alpha = 0.3f)
         isRevealed && isCorrectOption -> QuizGreen
         isRevealed && isSelected && !isCorrectOption -> QuizCoral
@@ -2218,10 +2251,10 @@ private fun QuizOptionCard(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = containerColor,
-        border = BorderStroke(1.5.dp, borderColor),
+        border = BorderStroke(if (isLocked) 2.dp else 1.5.dp, borderColor),
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = !isEliminated, onClick = onClick)
+            .clickable(enabled = !isEliminated && !isLocked, onClick = onClick)
             .testTag("mcq_option_card_$optionIndex")
             .graphicsLayer { alpha = if (isEliminated) 0.5f else 1f }
     ) {
@@ -2280,7 +2313,22 @@ private fun QuizOptionCard(
                     modifier = Modifier.weight(1f)
                 )
 
-                if (isRevealed && isCorrectOption) {
+                if (isLocked && !lockedByPlayerName.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = lockAccent.copy(alpha = 0.26f),
+                        border = BorderStroke(1.dp, lockAccent.copy(alpha = 0.8f))
+                    ) {
+                        Text(
+                            text = "🔒 $lockedByPlayerName",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                } else if (isRevealed && isCorrectOption) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = stringResource(R.string.mcq_correct_badge),

@@ -61,7 +61,7 @@ data class BattlePlayer(
     val correctCount: Int = 0,
     val wrongCount: Int = 0,
     val skippedCount: Int = 0,
-    val stealCount: Int = 0,
+    val challengeWinCount: Int = 0,
     val currentStreak: Int = 0,
     val bestStreak: Int = 0,
     val totalAnswerTimeMs: Long = 0L,
@@ -105,14 +105,16 @@ data class BattleConfig(
     val turnTimerSeconds: Int = 20, // 0 = Off
     val enableSpeedBonus: Boolean = true,
     val enableNegativeMarking: Boolean = false,
-    val enableStealOnMiss: Boolean = true
+    val enableChallengeMode: Boolean = true,
+    /** Penalty when a challenger picks wrong: 10 (balanced classroom) or 20 (strict double-risk). */
+    val challengePenaltyPoints: Int = 10
 )
 
 enum class BattleSubPhase {
     NONE,
     HANDOFF,
     QUESTION_ACTIVE,
-    STEAL_OFFER,
+    CHALLENGE_DECISION,
     ANSWER_FEEDBACK,
     PODIUM
 }
@@ -128,7 +130,7 @@ data class BattleTurnRecord(
     val playerColor: Color,
     val selectedOption: Int?,
     val isCorrect: Boolean,
-    val isStealAttempt: Boolean = false,
+    val isChallengeAttempt: Boolean = false,
     val pointsDelta: Int = 0,
     val answerTimeMs: Long = 0L
 )
@@ -181,17 +183,16 @@ fun rankBattlePlayers(players: List<BattlePlayer>): List<BattlePlayer> {
 
 /**
  * Computes points earned for a correct Battle Mode answer:
- * Base = +10 points.
- * Speed bonus (if enabled and timer > 0): +1..+5 when answered in first half of timer.
- * Steal bonus: +8 flat on steal success.
+ * - Normal primary answer: Base +10 (+1..+5 speed bonus in first half of timer).
+ * - Successful Challenge: Double points (+20)!
  */
 fun calculateBattleCorrectPoints(
-    isSteal: Boolean,
+    isChallenge: Boolean,
     enableSpeedBonus: Boolean,
     turnTimerSeconds: Int,
     remainingTurnSeconds: Int
 ): Int {
-    if (isSteal) return 8
+    if (isChallenge) return 20
     val base = 10
     if (!enableSpeedBonus || turnTimerSeconds <= 0) return base
     val half = turnTimerSeconds / 2f
@@ -199,4 +200,23 @@ fun calculateBattleCorrectPoints(
     val ratio = ((remainingTurnSeconds - half) / half).coerceIn(0f, 1f)
     val bonus = kotlin.math.ceil(ratio * 5f).toInt().coerceIn(1, 5)
     return base + bonus
+}
+
+/**
+ * Computes points deducted for a wrong Battle Mode answer:
+ * - Failed Challenge: -challengePenaltyPoints (-10 balanced or -20 strict double-risk).
+ * - Wrong primary answer: -2 if negative marking is enabled, otherwise 0.
+ */
+fun calculateBattleWrongPoints(
+    isChallenge: Boolean,
+    enableNegativeMarking: Boolean,
+    challengePenaltyPoints: Int
+): Int {
+    return if (isChallenge) {
+        -kotlin.math.abs(challengePenaltyPoints).coerceAtLeast(1)
+    } else if (enableNegativeMarking) {
+        -2
+    } else {
+        0
+    }
 }
