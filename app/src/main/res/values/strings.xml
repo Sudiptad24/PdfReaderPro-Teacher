@@ -1869,6 +1869,8 @@
     <string name="tool_mcq_exam_desc">Landscape teacher presentation quiz with JSON timer, sound &amp; auto-explanation</string>
     <string name="tool_mcq_creator">MCQ JSON Creator</string>
     <string name="tool_mcq_creator_desc">Build, paste JSON auto-fill, or open &amp; re-edit MCQ exam files</string>
+    <string name="tool_flashcard_cq">Flashcards &amp; CQ</string>
+    <string name="tool_flashcard_cq_desc">Tap-to-flip short, comprehension &amp; creative (CQ) cards with JSON import/download</string>
     <string name="mcq_exam_hub_subtitle">Practice or timed exam in landscape Teacher Mode</string>
     <string name="mcq_questions_count_format">%d questions</string>
     <string name="mcq_preview_json">Preview JSON</string>

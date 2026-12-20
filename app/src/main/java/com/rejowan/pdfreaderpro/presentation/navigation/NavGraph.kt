@@ -24,6 +24,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.rotate.RotateScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.watermark.WatermarkScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pagenumbers.PageNumbersScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.imagetopdf.ImageToPdfScreen
+import com.rejowan.pdfreaderpro.presentation.screens.tools.flashcard.FlashcardScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreatorScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageScreen
@@ -246,6 +247,11 @@ fun PdfReaderNavHost(
             )
         }
 
+        // Tool: Flashcards & Creative Questions (CQ)
+        composable<ToolFlashcardCq> {
+            FlashcardScreen(navController = navController)
+        }
+
         // Tool Result Screen
         composable<ToolResult> { backStackEntry ->
             val toolResult: ToolResult = backStackEntry.toRoute()
@@ -404,4 +410,8 @@ fun NavController.navigateToStudyTimerTool() {
 
 fun NavController.navigateToStudyNotesTool() {
     navigate(ToolStudyNotes)
+}
+
+fun NavController.navigateToFlashcardCqTool() {
+    navigate(ToolFlashcardCq)
 }

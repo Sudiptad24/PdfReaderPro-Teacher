@@ -16,6 +16,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.rotate.RotateViewMode
 import com.rejowan.pdfreaderpro.presentation.screens.tools.watermark.WatermarkViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pagenumbers.PageNumbersViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.imagetopdf.ImageToPdfViewModel
+import com.rejowan.pdfreaderpro.presentation.screens.tools.flashcard.FlashcardViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreatorViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageViewModel
@@ -48,6 +49,7 @@ val viewModelModule = module {
     viewModel { PdfToImageViewModel(get(), androidApplication()) }
     viewModel { McqCreatorViewModel(get(), androidApplication()) }
     viewModel { McqExamViewModel(get(), get(), androidApplication()) }
+    viewModel { FlashcardViewModel(get(), androidApplication()) }
     viewModel { StudyTimerViewModel(androidApplication()) }
     viewModel { AiStudyViewModel(get(), get(), get(), get(), get()) }
     viewModel { com.rejowan.pdfreaderpro.presentation.screens.tools.studynotes.StudyNotesViewModel(get(), get(), androidApplication()) }

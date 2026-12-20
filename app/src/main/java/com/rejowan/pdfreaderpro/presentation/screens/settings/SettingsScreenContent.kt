@@ -134,9 +134,13 @@ import com.rejowan.pdfreaderpro.domain.model.UpdateCheckInterval
 import com.rejowan.pdfreaderpro.data.local.AiProvider
 import com.rejowan.pdfreaderpro.domain.model.UpdateState
 import com.rejowan.pdfreaderpro.presentation.components.AiApiConfigSheet
+import com.rejowan.pdfreaderpro.presentation.components.CustomFontConfigSheet
 import com.rejowan.pdfreaderpro.presentation.components.GradeAudioConfigSheet
+import com.rejowan.pdfreaderpro.data.local.CustomFontConfig
+import com.rejowan.pdfreaderpro.data.local.CustomFontStore
 import com.rejowan.pdfreaderpro.data.local.GradeAudioConfig
 import com.rejowan.pdfreaderpro.data.local.GradeAudioStore
+import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.LibraryMusic
 import org.koin.compose.koinInject
 import com.rejowan.pdfreaderpro.presentation.components.DownloadProgressSheet
@@ -231,8 +235,11 @@ fun SettingsScreenContent(
     var showUpdateIntervalSheet by remember { mutableStateOf(false) }
     var showAiApiSheet by remember { mutableStateOf(false) }
     var showGradeAudioSheet by remember { mutableStateOf(false) }
+    var showCustomFontSheet by remember { mutableStateOf(false) }
     val gradeAudioStore: GradeAudioStore = koinInject()
     val gradeAudioConfig by gradeAudioStore.configFlow.collectAsState(initial = GradeAudioConfig())
+    val customFontStore: CustomFontStore = koinInject()
+    val customFontConfig by customFontStore.configFlow.collectAsState(initial = CustomFontConfig())
 
     Column(
         modifier = Modifier
@@ -275,6 +282,26 @@ fun SettingsScreenContent(
             accentColor = AccentPurple,
             onClick = { showLanguageSheet = true },
             animationDelay = 60
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingsOptionItem(
+            icon = Icons.Rounded.FontDownload,
+            title = "কাস্টম ফন্ট (বাংলা ও ইংরেজি)",
+            subtitle = buildString {
+                val bn = customFontConfig.validBengaliSlot?.displayName
+                val en = customFontConfig.validEnglishSlot?.displayName
+                when {
+                    bn != null && en != null -> append("বাং: $bn • EN: $en")
+                    bn != null -> append("বাংলা: $bn • ইংরেজি: ডিফল্ট")
+                    en != null -> append("বাংলা: ডিফল্ট • ইংরেজি: $en")
+                    else -> append("Hind Siliguri (ডিফল্ট) — আলাদা .ttf/.otf যোগ করুন")
+                }
+            },
+            accentColor = AccentTeal,
+            onClick = { showCustomFontSheet = true },
+            animationDelay = 68
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -939,6 +966,13 @@ fun SettingsScreenContent(
         GradeAudioConfigSheet(
             gradeAudioStore = gradeAudioStore,
             onDismiss = { showGradeAudioSheet = false }
+        )
+    }
+
+    if (showCustomFontSheet) {
+        CustomFontConfigSheet(
+            customFontStore = customFontStore,
+            onDismiss = { showCustomFontSheet = false }
         )
     }
 }

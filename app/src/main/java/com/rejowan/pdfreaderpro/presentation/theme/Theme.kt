@@ -16,10 +16,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
+import java.util.Locale
+
 /**
  * CompositionLocal to access the current dark mode state throughout the app.
  */
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
+
+/**
+ * Separate custom fonts configured by the user in Settings for Bengali and English text.
+ */
+val LocalBengaliFontFamily = staticCompositionLocalOf<FontFamily> { HindSiliguriFontFamily }
+val LocalEnglishFontFamily = staticCompositionLocalOf<FontFamily> { HindSiliguriFontFamily }
+
+@Composable
+fun resolveFontFamilyForText(text: String): FontFamily {
+    val hasBengali = remember(text) {
+        text.any { ch -> ch in '\u0980'..'\u09FF' }
+    }
+    return if (hasBengali) LocalBengaliFontFamily.current else LocalEnglishFontFamily.current
+}
 
 /**
  * Available theme modes for the app.
@@ -164,6 +182,9 @@ private val lightColorScheme = lightColorScheme(
 fun PdfReaderProTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     dynamicColor: Boolean = false,
+    bengaliFontFamily: FontFamily = HindSiliguriFontFamily,
+    englishFontFamily: FontFamily = HindSiliguriFontFamily,
+    applyCustomFontsGlobally: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val systemInDarkTheme = isSystemInDarkTheme()
@@ -188,6 +209,16 @@ fun PdfReaderProTheme(
         else -> lightColorScheme
     }
 
+    val isBengaliLocale = Locale.getDefault().language.equals("bn", ignoreCase = true)
+    val activeTypography = remember(bengaliFontFamily, englishFontFamily, applyCustomFontsGlobally, isBengaliLocale) {
+        if (!applyCustomFontsGlobally) {
+            AppTypography
+        } else {
+            val target = if (isBengaliLocale) bengaliFontFamily else englishFontFamily
+            if (target == HindSiliguriFontFamily) AppTypography else buildAppTypography(target)
+        }
+    }
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -198,10 +229,14 @@ fun PdfReaderProTheme(
         }
     }
 
-    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme) {
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides isDarkTheme,
+        LocalBengaliFontFamily provides bengaliFontFamily,
+        LocalEnglishFontFamily provides englishFontFamily
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = AppTypography,
+            typography = activeTypography,
             content = content
         )
     }

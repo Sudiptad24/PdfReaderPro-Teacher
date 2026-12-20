@@ -12,6 +12,8 @@ import com.rejowan.pdfreaderpro.domain.repository.PdfToolsRepository
 import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
 import com.rejowan.pdfreaderpro.domain.repository.RecentRepository
 import com.rejowan.pdfreaderpro.domain.repository.UpdateRepository
+import com.rejowan.pdfreaderpro.data.local.CustomFontStore
+import com.rejowan.pdfreaderpro.data.local.FlashcardStore
 import com.rejowan.pdfreaderpro.data.local.McqExamStore
 import com.rejowan.pdfreaderpro.data.local.StudyNoteStore
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
@@ -38,6 +40,8 @@ val repositoryModule = module {
     }
     single { ApkDownloadManager(androidContext()) }
     single { McqExamStore(androidContext()) }
+    single { FlashcardStore(androidContext()) }
+    single { CustomFontStore(androidContext()) }
     single { StudyNoteStore(androidContext()) }
     factory { QuizSoundEngine() }
 }

@@ -26,77 +26,79 @@ val displayFontFamily = HindSiliguriFontFamily
 
 private val baseline = Typography()
 
-val AppTypography = Typography(
+fun buildAppTypography(fontFamily: FontFamily): Typography = Typography(
     displayLarge = baseline.displayLarge.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         lineHeight = 66.sp
     ),
     displayMedium = baseline.displayMedium.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         lineHeight = 54.sp
     ),
     displaySmall = baseline.displaySmall.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         lineHeight = 46.sp
     ),
     headlineLarge = baseline.headlineLarge.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
         lineHeight = 42.sp
     ),
     headlineMedium = baseline.headlineMedium.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.SemiBold,
         lineHeight = 38.sp
     ),
     headlineSmall = baseline.headlineSmall.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.SemiBold,
         lineHeight = 34.sp
     ),
     titleLarge = baseline.titleLarge.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
         lineHeight = 30.sp
     ),
     titleMedium = baseline.titleMedium.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.SemiBold,
         lineHeight = 26.sp
     ),
     titleSmall = baseline.titleSmall.copy(
-        fontFamily = displayFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.SemiBold,
         lineHeight = 22.sp
     ),
     bodyLarge = baseline.bodyLarge.copy(
-        fontFamily = bodyFontFamily,
+        fontFamily = fontFamily,
         lineHeight = 26.sp
     ),
     bodyMedium = baseline.bodyMedium.copy(
-        fontFamily = bodyFontFamily,
+        fontFamily = fontFamily,
         lineHeight = 22.sp
     ),
     bodySmall = baseline.bodySmall.copy(
-        fontFamily = bodyFontFamily,
+        fontFamily = fontFamily,
         lineHeight = 18.sp
     ),
     labelLarge = baseline.labelLarge.copy(
-        fontFamily = bodyFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         lineHeight = 22.sp
     ),
     labelMedium = baseline.labelMedium.copy(
-        fontFamily = bodyFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         lineHeight = 18.sp
     ),
     labelSmall = baseline.labelSmall.copy(
-        fontFamily = bodyFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         lineHeight = 17.sp
     ),
 )
+
+val AppTypography = buildAppTypography(HindSiliguriFontFamily)
 
 // Reader-specific typography
 object ReaderTypography {

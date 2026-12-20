@@ -58,6 +58,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Adjust
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -204,33 +205,33 @@ fun LandscapeTeacherQuizStage(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Compact Top Studio Header Bar to maximize vertical stage height
+            // Ultra-compact Top Studio Header Bar to maximize vertical stage height on short landscape screens
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = ClassroomSurface
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         IconButton(
                             onClick = onExitToSetup,
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(34.dp)
                                 .testTag("mcq_active_exit")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.go_back),
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -271,73 +272,98 @@ fun LandscapeTeacherQuizStage(
 
                         // Question Index Pill
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = QuizTeal.copy(alpha = 0.18f),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = onTogglePalette)
                                 .testTag("mcq_palette_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.GridView,
                                     contentDescription = stringResource(R.string.mcq_question_palette),
                                     tint = QuizTeal,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "${state.currentQuestionIndex + 1} / ${state.activeQuestions.size}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    text = "${state.currentQuestionIndex + 1}/${state.activeQuestions.size}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = QuizTeal
                                 )
                             }
                         }
 
-                        // Timer Badge (Exam Mode countdown or Practice Mode elapsed)
-                        if (state.mode == ExamMode.EXAM) {
+                        // Mode / Timer Badge (Battle Mode VS pill, Exam Mode countdown, or Practice Mode pill)
+                        if (state.isBattleMode) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = QuizAmber.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, QuizAmber.copy(alpha = 0.55f)),
+                                modifier = Modifier.testTag("mcq_battle_mode_badge")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bolt,
+                                        contentDescription = null,
+                                        tint = QuizAmber,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "ব্যাটেল (VS)",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = QuizAmber
+                                    )
+                                }
+                            }
+                        } else if (state.mode == ExamMode.EXAM) {
                             val timerColor = when {
                                 state.remainingSeconds <= 15 -> QuizCoral
                                 state.remainingSeconds <= 60 -> QuizAmber
                                 else -> Color(0xFF80DEEA)
                             }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = timerColor.copy(alpha = 0.16f),
                                 border = BorderStroke(1.dp, timerColor.copy(alpha = 0.45f)),
                                 modifier = Modifier.testTag("mcq_exam_timer_badge")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Timer,
                                         contentDescription = null,
                                         tint = timerColor,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = formatTimer(state.remainingSeconds),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = timerColor
                                     )
                                 }
                             }
                         } else {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = QuizGreen.copy(alpha = 0.16f)
                             ) {
                                 Text(
                                     text = stringResource(R.string.mcq_mode_practice),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = QuizGreen,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -389,12 +415,11 @@ fun LandscapeTeacherQuizStage(
                                 VoiceLanguageMode.BENGALI -> "বাং"
                             }
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 color = Color.White.copy(alpha = 0.09f),
                                 border = BorderStroke(1.dp, QuizTeal.copy(alpha = 0.35f)),
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(9.dp))
                                     .clickable(onClick = onCycleVoiceLanguage)
                                     .testTag("mcq_voice_lang_cycle")
                             ) {
@@ -402,7 +427,7 @@ fun LandscapeTeacherQuizStage(
                                     text = langChipLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = QuizTeal,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -410,8 +435,7 @@ fun LandscapeTeacherQuizStage(
                         IconButton(
                             onClick = onToggleReadAloud,
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(38.dp)
+                                .size(32.dp)
                                 .testTag("mcq_voice_tts_toggle")
                         ) {
                             Icon(
@@ -422,15 +446,14 @@ fun LandscapeTeacherQuizStage(
                                 },
                                 contentDescription = stringResource(R.string.mcq_voice_toggle_tts),
                                 tint = if (state.readQuestionsAloud) QuizAmber else Color.White.copy(alpha = 0.55f),
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
 
                         IconButton(
                             onClick = onToggleMute,
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(38.dp)
+                                .size(32.dp)
                                 .testTag("mcq_sound_toggle")
                         ) {
                             Icon(
@@ -441,22 +464,22 @@ fun LandscapeTeacherQuizStage(
                                 },
                                 contentDescription = stringResource(R.string.mcq_toggle_sound),
                                 tint = if (state.isMuted) Color.White.copy(alpha = 0.45f) else QuizTeal,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
 
                         Button(
                             onClick = onFinishNow,
                             colors = ButtonDefaults.buttonColors(containerColor = QuizTeal),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            shape = RoundedCornerShape(9.dp),
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .height(30.dp)
                                 .testTag("mcq_finish_top_button")
                         ) {
                             Text(
                                 text = stringResource(R.string.mcq_finish),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color(0xFF082026)
                             )
                         }
@@ -479,19 +502,24 @@ fun LandscapeTeacherQuizStage(
             }
 
             if (state.isBattleMode) {
+                val isChallengePromptOpen = state.battleSubPhase == BattleSubPhase.CHALLENGE_DECISION
                 BattleScoreboardStrip(
                     players = state.battlePlayers,
                     activePlayerIndex = state.battleActivePlayerIndex,
                     turnRemainingSeconds = state.battleTurnRemainingSeconds,
                     turnTimerEnabled = state.battleConfig.turnTimerSeconds > 0,
                     isChallengeTurn = state.battleIsChallengeTurn,
-                    lastBanner = state.battleLastPointsBanner
+                    lastBanner = if (isChallengePromptOpen) null else state.battleLastPointsBanner
                 )
-                if (state.battleSubPhase == BattleSubPhase.CHALLENGE_DECISION) {
+                if (isChallengePromptOpen) {
+                    val lockedLetter = state.battleLockedPrimaryOption?.let {
+                        OptionLetters.getOrNull(it)
+                    }
                     BattleChallengeDecisionBar(
                         players = state.battlePlayers,
                         primaryPlayerIndex = state.battleOriginalPlayerIndex,
                         penaltyPoints = state.battleConfig.challengePenaltyPoints,
+                        lockedOptionLetter = lockedLetter,
                         onAcceptChallenge = onAcceptBattleChallenge,
                         onDeclineChallenge = onDeclineBattleChallenge
                     )
@@ -530,68 +558,82 @@ fun LandscapeTeacherQuizStage(
                             }
                         }
 
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = QuizTeal.copy(alpha = 0.2f)
-                                ) {
-                                    Text(
-                                        text = "Q${state.currentQuestionIndex + 1}",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = QuizTeal,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
-                                val qChapter = question.chapter.ifBlank { state.selectedExam?.chapter.orEmpty() }
-                                if (qChapter.isNotBlank()) {
-                                    Text(
-                                        text = qChapter,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color.White.copy(alpha = 0.65f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.weight(1f))
-                                IconButton(
-                                    onClick = onSpeakCurrentQuestion,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(32.dp)
-                                        .testTag("mcq_speak_question_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = stringResource(R.string.mcq_voice_read_current),
-                                        tint = QuizTeal,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val leftPaneH = maxHeight
+                            val isCompactLeft = leftPaneH < 230.dp
+                            val mascotRowH = when {
+                                leftPaneH < 185.dp -> 46.dp
+                                leftPaneH < 245.dp -> 56.dp
+                                else -> 70.dp
                             }
+                            val mascotSize = (mascotRowH - 6.dp).coerceIn(38.dp, 64.dp)
 
-                            Text(
-                                text = question.question,
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = (20f * fontScale).sp,
-                                    lineHeight = (28f * fontScale).sp,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = Color.White
-                            )
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(
+                                            start = 10.dp,
+                                            end = 10.dp,
+                                            top = if (isCompactLeft) 6.dp else 10.dp,
+                                            bottom = 2.dp
+                                        ),
+                                    verticalArrangement = Arrangement.spacedBy(if (isCompactLeft) 4.dp else 7.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(7.dp),
+                                            color = QuizTeal.copy(alpha = 0.2f)
+                                        ) {
+                                            Text(
+                                                text = "Q${state.currentQuestionIndex + 1}",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = QuizTeal,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        val qChapter = question.chapter.ifBlank { state.selectedExam?.chapter.orEmpty() }
+                                        if (qChapter.isNotBlank()) {
+                                            Text(
+                                                text = qChapter,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White.copy(alpha = 0.65f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.weight(1f))
+                                        IconButton(
+                                            onClick = onSpeakCurrentQuestion,
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .testTag("mcq_speak_question_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                                contentDescription = stringResource(R.string.mcq_voice_read_current),
+                                                tint = QuizTeal,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = question.question,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = ((if (isCompactLeft) 16f else 18.5f) * fontScale).sp,
+                                            lineHeight = ((if (isCompactLeft) 22f else 25.5f) * fontScale).sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = Color.White
+                                    )
 
                             if (state.mode == ExamMode.EXAM && !isRevealed && picked != null) {
                                 OutlinedButton(
@@ -657,14 +699,14 @@ fun LandscapeTeacherQuizStage(
                             }
                             }
 
-                            // Zone 1: Expressive Animated Mascot Companion + non-shifting voice/mood bubble
+                            // Zone 1: Dynamically scaled Expressive Animated Mascot Companion + non-shifting voice/mood bubble
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(92.dp)
-                                    .padding(start = 10.dp, end = 12.dp, bottom = 6.dp),
+                                    .height(mascotRowH)
+                                    .padding(start = 8.dp, end = 8.dp, bottom = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 McqMascotAvatar(
                                     config = if (state.isBattleMode) {
@@ -673,7 +715,7 @@ fun LandscapeTeacherQuizStage(
                                         state.mascotConfig
                                     },
                                     mood = effectiveMascotMood,
-                                    size = 84.dp,
+                                    size = mascotSize,
                                     modifier = Modifier.testTag("mcq_zone1_mascot")
                                 )
 
@@ -782,17 +824,18 @@ fun LandscapeTeacherQuizStage(
                                             ) {
                                                 Text(
                                                     text = bubbleCaption,
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                                     color = Color.White.copy(alpha = 0.92f),
-                                                    maxLines = 2,
+                                                    maxLines = if (isCompactLeft) 1 else 2,
                                                     overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                 )
                                             }
                                         }
                                         else -> Spacer(modifier = Modifier.fillMaxWidth())
                                     }
                                 }
+                            }
                             }
                         }
 
@@ -979,9 +1022,9 @@ fun LandscapeTeacherQuizStage(
                                 ) {
                                     val paneMaxHeight = maxHeight
                                     val optCount = nonBlankOptions.size.coerceAtLeast(1)
-                                    val canFitZeroScroll = paneMaxHeight >= (optCount * 42).dp &&
-                                        fontScale <= 1.24f &&
-                                        nonBlankOptions.sumOf { it.second.length } <= 240
+                                    val canFitZeroScroll = paneMaxHeight >= (optCount * 32).dp &&
+                                        fontScale <= 1.30f &&
+                                        nonBlankOptions.sumOf { it.second.length } <= 260
 
                                     val showBengaliHint = state.voiceControlEnabled &&
                                         state.voiceLanguageMode != VoiceLanguageMode.ENGLISH
@@ -989,7 +1032,7 @@ fun LandscapeTeacherQuizStage(
                                     if (canFitZeroScroll) {
                                         Column(
                                             modifier = Modifier.fillMaxSize(),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             nonBlankOptions.forEach { (idx, optionText) ->
                                                 val primaryPlayer = state.battlePlayers.getOrNull(state.battleOriginalPlayerIndex)
@@ -1009,7 +1052,7 @@ fun LandscapeTeacherQuizStage(
                                                     lockedByPlayerName = if (isLockedByPrimary) primaryPlayer?.displayName else null,
                                                     lockedByColor = if (isLockedByPrimary) primaryPlayer?.palette?.primary else null,
                                                     fontScale = fontScale,
-                                                    compactMode = paneMaxHeight < 235.dp,
+                                                    compactMode = paneMaxHeight < 225.dp,
                                                     showBengaliVoiceHint = showBengaliHint,
                                                     onClick = { if (canClickOption) onSelectAnswer(idx) },
                                                     modifier = Modifier
@@ -1023,7 +1066,7 @@ fun LandscapeTeacherQuizStage(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .verticalScroll(rememberScrollState()),
-                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             nonBlankOptions.forEach { (idx, optionText) ->
                                                 val primaryPlayer = state.battlePlayers.getOrNull(state.battleOriginalPlayerIndex)
@@ -1043,12 +1086,12 @@ fun LandscapeTeacherQuizStage(
                                                     lockedByPlayerName = if (isLockedByPrimary) primaryPlayer?.displayName else null,
                                                     lockedByColor = if (isLockedByPrimary) primaryPlayer?.palette?.primary else null,
                                                     fontScale = fontScale,
-                                                    compactMode = false,
+                                                    compactMode = paneMaxHeight < 225.dp,
                                                     showBengaliVoiceHint = showBengaliHint,
                                                     onClick = { if (canClickOption) onSelectAnswer(idx) },
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .heightIn(min = 50.dp)
+                                                        .heightIn(min = 40.dp)
                                                 )
                                             }
                                         }
@@ -1058,64 +1101,71 @@ fun LandscapeTeacherQuizStage(
                         }
                     }
 
-                    // Compact Bottom Prev / Next Bar
+                    // Ultra-compact Bottom Prev / Next Bar
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = onPrevious,
                             enabled = state.currentQuestionIndex > 0,
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .height(34.dp)
                                 .testTag("mcq_prev_question")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(15.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(stringResource(R.string.teacher_prev), color = Color.White)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.teacher_prev),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White
+                            )
                         }
 
-                        if (picked != null && !isRevealed) {
+                        if (picked != null && !isRevealed && !state.isBattleMode) {
                             OutlinedButton(
                                 onClick = onClearAnswer,
                                 border = BorderStroke(1.dp, QuizAmber.copy(alpha = 0.55f)),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .heightIn(min = 42.dp)
+                                    .height(34.dp)
                                     .testTag("mcq_clear_answer")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Clear,
                                     contentDescription = null,
                                     tint = QuizAmber,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.mcq_clear_answer), color = QuizAmber)
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = stringResource(R.string.mcq_clear_answer),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = QuizAmber
+                                )
                             }
                         }
 
                         if (isCorrectPicked) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = QuizGreen.copy(alpha = 0.16f)
                             ) {
                                 Text(
                                     text = stringResource(R.string.mcq_correct_badge),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = QuizGreen,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -1128,10 +1178,10 @@ fun LandscapeTeacherQuizStage(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isLast) QuizGreen else QuizTeal
                             ),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .height(34.dp)
                                 .testTag("mcq_next_question")
                         ) {
                             Text(
@@ -1140,15 +1190,15 @@ fun LandscapeTeacherQuizStage(
                                 } else {
                                     stringResource(R.string.teacher_next)
                                 },
-                                color = Color(0xFF071B1E),
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF071B1E)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = null,
                                 tint = Color(0xFF071B1E),
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
@@ -2265,9 +2315,9 @@ private fun QuizOptionCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = if (compactMode) 4.dp else 7.dp),
+                    .padding(horizontal = if (compactMode) 9.dp else 12.dp, vertical = if (compactMode) 3.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compactMode) 8.dp else 10.dp)
             ) {
                 val enLetter = OptionLetters.getOrElse(optionIndex) { "${optionIndex + 1}" }
                 val bnLetter = OptionLettersBn.getOrElse(optionIndex) { "" }
@@ -2557,7 +2607,7 @@ private fun ScratchToggleChip(
 ) {
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(32.dp)
             .clip(CircleShape)
             .background(if (isSelected) activeColor.copy(alpha = 0.22f) else Color.Transparent)
             .border(
@@ -2573,7 +2623,7 @@ private fun ScratchToggleChip(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (isSelected) activeColor else Color.White.copy(alpha = 0.8f),
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(17.dp)
         )
     }
 }
@@ -2622,35 +2672,34 @@ internal fun VoiceMicHudPill(
         else -> Color.White.copy(alpha = 0.08f)
     }
 
-    // Constant border width + minimum width prevents horizontal top-bar jitter on status changes
+    // Constant border width + compact height keeps top-bar slim on short landscape screens
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = bgColor,
         border = BorderStroke(
             width = 1.2.dp,
             color = if (isListening) accent.copy(alpha = pulseAlpha) else accent.copy(alpha = 0.35f)
         ),
         modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .widthIn(min = 96.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .widthIn(min = 84.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .testTag("mcq_voice_mic_pill")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
         ) {
             Icon(
                 imageVector = if (isListening || isSpeakingTts) Icons.Rounded.Mic else Icons.Rounded.MicOff,
                 contentDescription = stringResource(R.string.mcq_voice_toggle_mic),
                 tint = if (isListening) accent.copy(alpha = pulseAlpha) else accent,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = accent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

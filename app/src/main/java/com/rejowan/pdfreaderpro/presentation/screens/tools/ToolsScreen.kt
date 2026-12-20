@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.WaterDrop
@@ -78,6 +79,7 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToRemovePagesToo
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToRotateTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSplitTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToImageToPdfTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToFlashcardCqTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyTimerTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyNotesTool
@@ -140,6 +142,14 @@ internal val pdfTools = listOf(
         R.string.tool_mcq_creator,
         R.string.tool_mcq_creator_desc,
         Icons.Default.DataObject,
+        ToolCategory.EXAM,
+        isEnabled = true
+    ),
+    PdfTool(
+        "flashcard_cq",
+        R.string.tool_flashcard_cq,
+        R.string.tool_flashcard_cq_desc,
+        Icons.Default.Style,
         ToolCategory.EXAM,
         isEnabled = true
     ),
@@ -301,6 +311,7 @@ fun ToolsScreen(
                                 "study_notes" -> navController.navigateToStudyNotesTool()
                                 "mcq_exam" -> navController.navigateToMcqExamTool()
                                 "mcq_creator" -> navController.navigateToMcqCreatorTool()
+                                "flashcard_cq" -> navController.navigateToFlashcardCqTool()
                                 "merge" -> navController.navigateToMergeTool()
                                 "split" -> navController.navigateToSplitTool("")
                                 "compress" -> navController.navigateToCompressTool("")

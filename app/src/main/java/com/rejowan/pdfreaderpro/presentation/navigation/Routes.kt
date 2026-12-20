@@ -112,6 +112,9 @@ object ToolStudyTimer
 object ToolStudyNotes
 
 @Serializable
+object ToolFlashcardCq
+
+@Serializable
 data class ToolResult(
     val toolType: String,
     val outputPath: String? = null,

@@ -1734,6 +1734,8 @@
     <string name="tool_mcq_exam_desc">JSON টাইমার, সাউন্ড ও ভুল উত্তরে অটো ব্যাখ্যাসহ ল্যান্ডস্কেপ টিচার কুইজ</string>
     <string name="tool_mcq_creator">MCQ JSON ক্রিয়েটর</string>
     <string name="tool_mcq_creator_desc">JSON পেস্টে অটো-ফিল বা আগের এক্সপোর্ট করা ফাইল খুলে রি-এডিট করুন</string>
+    <string name="tool_flashcard_cq">ফ্ল্যাশকার্ড ও সৃজনশীল (CQ)</string>
+    <string name="tool_flashcard_cq_desc">ট্যাপ-ফ্লিপ সংক্ষিপ্ত, অনুধাবন ও উদ্দীপকসহ সৃজনশীল প্রশ্ন — JSON ইমপোর্ট ও ডাউনলোড</string>
     <string name="mcq_exam_hub_subtitle">ল্যান্ডস্কেপ টিচার মোডে প্র্যাক্টিস অথবা টাইমড পরীক্ষা</string>
     <string name="mcq_questions_count_format">%d টি প্রশ্ন</string>
     <string name="mcq_preview_json">JSON প্রিভিউ</string>

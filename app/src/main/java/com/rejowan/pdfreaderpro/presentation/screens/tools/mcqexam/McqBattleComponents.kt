@@ -553,30 +553,30 @@ fun BattleScoreboardStrip(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(horizontal = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             players.forEachIndexed { idx, player ->
                 val isActive = idx == activePlayerIndex
                 val teamColor = player.palette.primary
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(9.dp),
                     color = if (isActive) teamColor.copy(alpha = 0.22f) else BattleCardDark.copy(alpha = 0.9f),
                     border = BorderStroke(
-                        width = if (isActive) 2.dp else 1.dp,
+                        width = if (isActive) 1.5.dp else 1.dp,
                         color = if (isActive) teamColor.copy(alpha = pulseAlpha) else BattleBorder
                     )
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -587,27 +587,27 @@ fun BattleScoreboardStrip(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
+                                    .size(8.dp)
                                     .clip(CircleShape)
                                     .background(teamColor)
                             )
                             Text(
                                 text = player.displayName,
                                 color = if (isActive) Color.White else Color.White.copy(alpha = 0.78f),
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (isActive && isChallengeTurn) {
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(5.dp),
                                     color = Color(0xFFFF6B9D)
                                 ) {
                                     Text(
                                         text = "চ্যালেঞ্জ",
                                         color = Color.White,
-                                        fontSize = 9.sp,
+                                        fontSize = 8.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                     )
@@ -616,20 +616,20 @@ fun BattleScoreboardStrip(
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             if (player.currentStreak >= 2) {
                                 Icon(
                                     imageVector = Icons.Rounded.LocalFireDepartment,
                                     contentDescription = null,
                                     tint = GoldColor,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(12.dp)
                                 )
                             }
                             Text(
                                 text = "${player.score}",
                                 color = if (isActive) player.palette.glow else Color.White,
-                                fontSize = 14.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Black
                             )
                         }
@@ -640,28 +640,28 @@ fun BattleScoreboardStrip(
             if (turnTimerEnabled) {
                 val urgent = turnRemainingSeconds in 1..5
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(9.dp),
                     color = if (urgent) Color(0xFFEF5350).copy(alpha = 0.25f) else BattleCardDark,
                     border = BorderStroke(
-                        1.5.dp,
+                        1.dp,
                         if (urgent) Color(0xFFEF5350) else Color(0xFF26C6DA).copy(alpha = 0.6f)
                     )
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = null,
                             tint = if (urgent) Color(0xFFFF8A80) else Color(0xFF80DEEA),
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = "${turnRemainingSeconds}s",
                             color = if (urgent) Color(0xFFFF8A80) else Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Black
                         )
                     }
@@ -671,7 +671,7 @@ fun BattleScoreboardStrip(
 
         if (!lastBanner.isNullOrBlank()) {
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(7.dp),
                 color = BattleCardDark.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, GoldColor.copy(alpha = 0.45f)),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -679,9 +679,11 @@ fun BattleScoreboardStrip(
                 Text(
                     text = lastBanner,
                     color = GoldColor,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
                 )
             }
         }
@@ -855,10 +857,10 @@ fun BattlePodiumScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Top bar
+            // Compact Top bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -866,14 +868,14 @@ fun BattlePodiumScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.EmojiEvents,
                         contentDescription = null,
                         tint = GoldColor,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                     Column {
                         Text(
@@ -883,7 +885,8 @@ fun BattlePodiumScreen(
                                 "ব্যাটেল ফলাফল"
                             },
                             color = Color.White,
-                            fontSize = 18.sp,
+                            fontSize = 15.sp,
+                            lineHeight = 18.sp,
                             fontWeight = FontWeight.Black,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -891,7 +894,8 @@ fun BattlePodiumScreen(
                         Text(
                             text = "${state.selectedExam?.title.orEmpty()} • ${ranked.size} জন প্রতিযোগী",
                             color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 12.sp,
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -900,12 +904,13 @@ fun BattlePodiumScreen(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (hasCustomAudioForChampion || champion != null) {
                         IconButton(
                             onClick = onToggleChampionAudio,
                             modifier = Modifier
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (isCustomAudioPlaying) GoldColor.copy(alpha = 0.25f)
@@ -916,29 +921,40 @@ fun BattlePodiumScreen(
                             Icon(
                                 imageVector = if (isCustomAudioPlaying) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
                                 contentDescription = if (isCustomAudioPlaying) "অডিও থামান" else "অডিও শুনুন",
-                                tint = if (isCustomAudioPlaying) GoldColor else Color.White
+                                tint = if (isCustomAudioPlaying) GoldColor else Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
 
-                    FilterChip(
-                        selected = showReview,
-                        onClick = { showReview = !showReview },
-                        leadingIcon = {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (showReview) GoldColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, if (showReview) GoldColor else BattleBorder),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showReview = !showReview }
+                            .testTag("battle_toggle_review_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Lightbulb,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                tint = if (showReview) GoldColor else Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(14.dp)
                             )
-                        },
-                        label = {
                             Text(
                                 text = if (showReview) "পোডিয়াম" else "ব্যাখ্যা (${state.battleTurnRecords.size})",
+                                color = if (showReview) GoldColor else Color.White,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                        },
-                        modifier = Modifier.testTag("battle_toggle_review_button")
-                    )
+                        }
+                    }
                 }
             }
 
@@ -959,16 +975,17 @@ fun BattlePodiumScreen(
                         }
                     }
 
-                    // Dynamic proportions so crown + mascot + labels + pedestal NEVER clip or invert in landscape!
-                    val firstPedestalH = (stageH * 0.43f).coerceIn(72.dp, 126.dp)
-                    val secondPedestalH = (stageH * 0.34f).coerceIn(60.dp, 98.dp)
-                    val thirdPedestalH = (stageH * 0.27f).coerceIn(52.dp, 78.dp)
-                    val firstMascotSize = (stageH * 0.27f).coerceIn(48.dp, 76.dp)
-                    val otherMascotSize = (stageH * 0.22f).coerceIn(42.dp, 62.dp)
+                    // Strict vertical budget so 1st > 2nd > 3rd ALWAYS holds without clipping crown/mascot/labels
+                    val firstPedestalH = (stageH * 0.40f).coerceIn(58.dp, 114.dp)
+                    val secondPedestalH = (stageH * 0.30f).coerceIn(44.dp, 86.dp)
+                    val thirdPedestalH = (stageH * 0.22f).coerceIn(34.dp, 64.dp)
+                    val firstMascotSize = (stageH * 0.23f).coerceIn(38.dp, 68.dp)
+                    val otherMascotSize = (stageH * 0.18f).coerceIn(32.dp, 54.dp)
+                    val ultraShort = stageH < 210.dp
 
                     Row(
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
                         // Top 3 Podium columns
@@ -976,7 +993,7 @@ fun BattlePodiumScreen(
                             modifier = Modifier
                                 .weight(if (ranked.size >= 4 && isWide) 0.72f else 1f)
                                 .fillMaxHeight(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.Bottom
                         ) {
                             podiumOrder.forEach { (rankIdx, player) ->
@@ -1010,15 +1027,14 @@ fun BattlePodiumScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Bottom
                                 ) {
-                                    // Champion floating crown
                                     if (rankIdx == 0) {
                                         Icon(
                                             imageVector = Icons.Rounded.EmojiEvents,
                                             contentDescription = "চ্যাম্পিয়ন",
                                             tint = GoldColor,
                                             modifier = Modifier
-                                                .size(20.dp)
-                                                .graphicsLayer { translationY = crownFloat * 0.6f }
+                                                .size(if (ultraShort) 14.dp else 18.dp)
+                                                .graphicsLayer { translationY = crownFloat * 0.5f }
                                         )
                                     }
                                     McqMascotAvatar(
@@ -1034,7 +1050,8 @@ fun BattlePodiumScreen(
                                     Text(
                                         text = player.displayName,
                                         color = Color.White,
-                                        fontSize = if (rankIdx == 0) 13.sp else 12.sp,
+                                        fontSize = if (rankIdx == 0) 12.sp else 11.sp,
+                                        lineHeight = 14.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1042,52 +1059,66 @@ fun BattlePodiumScreen(
                                     Text(
                                         text = "${player.score} পয়েন্ট • ${player.gradeInfo.grade}",
                                         color = medalColor,
-                                        fontSize = 11.sp,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     // Rising pedestal
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(animatedHeight),
-                                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                                        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
                                         color = medalColor.copy(alpha = 0.22f),
-                                        border = BorderStroke(2.dp, medalColor.copy(alpha = 0.85f))
+                                        border = BorderStroke(1.5.dp, medalColor.copy(alpha = 0.85f))
                                     ) {
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                                .padding(horizontal = 4.dp, vertical = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
-                                            Text(
-                                                text = rankText,
-                                                color = medalColor,
-                                                fontSize = if (rankIdx == 0) 19.sp else 16.sp,
-                                                fontWeight = FontWeight.Black,
-                                                lineHeight = 20.sp
-                                            )
-                                            Text(
-                                                text = "সঠিক ${player.correctCount} | ভুল ${player.wrongCount}",
-                                                color = Color.White.copy(alpha = 0.92f),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 1
-                                            )
-                                            if (player.answeredTurns > 0) {
+                                            if (ultraShort && rankIdx == 2) {
                                                 Text(
-                                                    text = "গড় ${"%.1f".format(player.averageAnswerSeconds)}s" +
-                                                        if (player.challengeWinCount > 0) " • চ্যালেঞ্জ ${player.challengeWinCount}" else "",
-                                                    color = Color.White.copy(alpha = 0.78f),
-                                                    fontSize = 9.5.sp,
+                                                    text = "$rankText • ঠিক ${player.correctCount}/${player.wrongCount}",
+                                                    color = medalColor,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
+                                            } else {
+                                                Text(
+                                                    text = rankText,
+                                                    color = medalColor,
+                                                    fontSize = if (rankIdx == 0) 17.sp else 14.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    lineHeight = 17.sp
+                                                )
+                                                Text(
+                                                    text = "সঠিক ${player.correctCount} | ভুল ${player.wrongCount}",
+                                                    color = Color.White.copy(alpha = 0.92f),
+                                                    fontSize = 9.5.sp,
+                                                    lineHeight = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1
+                                                )
+                                                if (player.answeredTurns > 0 && !ultraShort) {
+                                                    Text(
+                                                        text = "গড় ${"%.1f".format(player.averageAnswerSeconds)}s" +
+                                                            if (player.challengeWinCount > 0) " • চ্যালেঞ্জ ${player.challengeWinCount}" else "",
+                                                        color = Color.White.copy(alpha = 0.78f),
+                                                        fontSize = 9.sp,
+                                                        lineHeight = 11.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1226,39 +1257,41 @@ fun BattlePodiumScreen(
                 }
             }
 
-            // Bottom Action Bar
+            // Compact Bottom Action Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = onReturnToHub,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(38.dp)
                         .testTag("battle_hub_button"),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     border = BorderStroke(1.dp, BattleBorder)
                 ) {
-                    Icon(Icons.Rounded.Home, contentDescription = null, tint = Color.White)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("এক্সাম হাব", color = Color.White, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Rounded.Home, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("এক্সাম হাব", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Button(
                     onClick = onRematch,
                     modifier = Modifier
                         .weight(1.4f)
-                        .height(48.dp)
+                        .height(38.dp)
                         .testTag("battle_rematch_button"),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GoldColor,
                         contentColor = Color(0xFF1A1200)
                     )
                 ) {
-                    Icon(Icons.Rounded.Replay, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("আবার লড়াই (Rematch)", fontWeight = FontWeight.ExtraBold)
+                    Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("আবার লড়াই (Rematch)", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                 }
             }
         }
@@ -1275,6 +1308,7 @@ fun BattleChallengeDecisionBar(
     players: List<BattlePlayer>,
     primaryPlayerIndex: Int,
     penaltyPoints: Int,
+    lockedOptionLetter: String? = null,
     onAcceptChallenge: (challengerIndex: Int) -> Unit,
     onDeclineChallenge: () -> Unit,
     modifier: Modifier = Modifier
@@ -1283,67 +1317,75 @@ fun BattleChallengeDecisionBar(
     val challengers = players.mapIndexedNotNull { idx, p ->
         if (idx == primaryPlayerIndex) null else idx to p
     }
+    val lockLabel = if (!lockedOptionLetter.isNullOrBlank()) {
+        "${primaryPlayer.displayName} (অপশন $lockedOptionLetter) লক • চ্যালেঞ্জ (+২০/−$penaltyPoints)?"
+    } else {
+        "${primaryPlayer.displayName} লক • চ্যালেঞ্জ (+২০/−$penaltyPoints)?"
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(horizontal = 2.dp),
+        shape = RoundedCornerShape(10.dp),
         color = Color(0xFF1B2438),
-        border = BorderStroke(1.5.dp, Color(0xFFFFCA28).copy(alpha = 0.78f)),
-        shadowElevation = 6.dp
+        border = BorderStroke(1.2.dp, Color(0xFFFFCA28).copy(alpha = 0.78f)),
+        shadowElevation = 3.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.Bolt,
                 contentDescription = null,
                 tint = Color(0xFFFFCA28),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
             Text(
-                text = "${primaryPlayer.displayName} লক করেছেন • চ্যালেঞ্জ (+২০ / −$penaltyPoints)?",
+                text = lockLabel,
                 color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
             challengers.forEach { (idx, challenger) ->
                 Button(
                     onClick = { onAcceptChallenge(idx) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = challenger.palette.primary,
                         contentColor = Color(0xFF0A1219)
                     ),
                     modifier = Modifier
-                        .height(48.dp)
+                        .height(28.dp)
                         .testTag("battle_challenge_accept_$idx")
                 ) {
                     Text(
                         text = "${challenger.displayName} চ্যালেঞ্জ!",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp
+                        fontSize = 11.sp
                     )
                 }
             }
             OutlinedButton(
                 onClick = onDeclineChallenge,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                 modifier = Modifier
-                    .height(48.dp)
+                    .height(28.dp)
                     .testTag("battle_challenge_decline")
             ) {
                 Text(
-                    text = "ছেড়ে দিন (উত্তর দেখুন)",
+                    text = "ছেড়ে দিন",
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp
+                    fontSize = 11.sp
                 )
             }
         }

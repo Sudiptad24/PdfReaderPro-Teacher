@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -137,7 +138,23 @@ class MainActivity : AppCompatActivity() {
                 com.rejowan.pdfreaderpro.domain.model.ThemeMode.SYSTEM -> ThemeMode.SYSTEM
             }
 
-            PdfReaderProTheme(themeMode = themeMode) {
+            val customFontStore: com.rejowan.pdfreaderpro.data.local.CustomFontStore = org.koin.compose.koinInject()
+            val customFontConfig by customFontStore.configFlow.collectAsState(
+                initial = com.rejowan.pdfreaderpro.data.local.CustomFontConfig()
+            )
+            val bengaliFont = remember(customFontConfig.validBengaliSlot) {
+                customFontConfig.resolveFontFamily(com.rejowan.pdfreaderpro.data.local.CustomFontLanguage.BENGALI)
+            }
+            val englishFont = remember(customFontConfig.validEnglishSlot) {
+                customFontConfig.resolveFontFamily(com.rejowan.pdfreaderpro.data.local.CustomFontLanguage.ENGLISH)
+            }
+
+            PdfReaderProTheme(
+                themeMode = themeMode,
+                bengaliFontFamily = bengaliFont,
+                englishFontFamily = englishFont,
+                applyCustomFontsGlobally = customFontConfig.applyGlobally
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
