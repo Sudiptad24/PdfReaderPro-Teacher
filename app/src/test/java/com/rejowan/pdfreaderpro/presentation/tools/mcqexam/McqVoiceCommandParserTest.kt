@@ -184,5 +184,49 @@ class McqVoiceCommandParserTest {
             assertTrue(advice.contains("রাফি"))
         }
     }
-}
 
+    @Test
+    fun `parses elongated Bengali and English option variants and phonetic Bengali text`() {
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("বিই", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("বিইই", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(2), McqVoiceCommandParser.parseSingle("সিই", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(2), McqVoiceCommandParser.parseSingle("তিইন", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(2), McqVoiceCommandParser.parseSingle("তিইইন", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(3), McqVoiceCommandParser.parseSingle("ডিই", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(1), McqVoiceCommandParser.parseSingle("beeee", sampleQuestionEn, false))
+        assertEquals(McqVoiceCommand.SelectOption(2), McqVoiceCommandParser.parseSingle("tiiiin", sampleQuestionBn, false))
+        assertEquals(McqVoiceCommand.SelectOption(3), McqVoiceCommandParser.parseSingle("পাসকেল", sampleQuestionBn, false))
+    }
+
+    @Test
+    fun `partial mode matches clear answers quickly and rejects unrelated chatter sentences`() {
+        assertEquals(
+            McqVoiceCommand.SelectOption(0),
+            McqVoiceCommandParser.parseHypotheses(listOf("এ"), sampleQuestionBn, false, isPartial = true)?.command
+        )
+        assertEquals(
+            McqVoiceCommand.SelectOption(1),
+            McqVoiceCommandParser.parseHypotheses(listOf("B"), sampleQuestionEn, false, isPartial = true)?.command
+        )
+        assertEquals(
+            McqVoiceCommand.SelectOption(1),
+            McqVoiceCommandParser.parseHypotheses(listOf("Newton"), sampleQuestionEn, false, isPartial = true)?.command
+        )
+        assertNull(
+            McqVoiceCommandParser.parseHypotheses(
+                listOf("আমি আজকে বাড়ি গিয়ে এক গ্লাস জল খাব"),
+                sampleQuestionBn,
+                false,
+                isPartial = true
+            )
+        )
+        assertNull(
+            McqVoiceCommandParser.parseHypotheses(
+                listOf("আমি আজকে বাড়ি গিয়ে এক গ্লাস জল খাব"),
+                sampleQuestionBn,
+                false,
+                isPartial = false
+            )
+        )
+    }
+}

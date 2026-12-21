@@ -1,15 +1,19 @@
 package com.rejowan.pdfreaderpro.presentation.screens.tools.flashcard
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -271,24 +276,21 @@ internal fun CreativeQuestionStage(
         if (isLandscape) {
             Row(
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // LEFT PANE: উদ্দীপক (Stimulus)
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = palette.card,
                     border = BorderStroke(1.dp, palette.border),
                     modifier = Modifier
-                        .weight(0.42f)
+                        .weight(0.41f)
                         .fillMaxHeight()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                    ) {
+                    Row(modifier = Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier
-                                .width(4.dp)
+                                .width(3.5.dp)
                                 .fillMaxHeight()
                                 .background(palette.accent)
                         )
@@ -297,8 +299,8 @@ internal fun CreativeQuestionStage(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -308,14 +310,14 @@ internal fun CreativeQuestionStage(
                                 Text(
                                     text = "উদ্দীপক",
                                     color = palette.accent,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 if (item.chapter.isNotBlank()) {
                                     Text(
                                         text = item.chapter,
                                         color = palette.textSecondary,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -327,29 +329,59 @@ internal fun CreativeQuestionStage(
                                 fontFamily = stimulusFont,
                                 color = palette.textPrimary,
                                 fontSize = stimulusFontSp.sp,
-                                lineHeight = (stimulusFontSp * 1.52f).sp,
+                                lineHeight = (stimulusFontSp * 1.46f).sp,
                                 fontWeight = FontWeight.Normal
                             )
                         }
                     }
                 }
 
-                // RIGHT PANE: Uniform ক, খ, গ, ঘ question rows
-                Column(
+                // RIGHT PANE: Uniform ক, খ, গ, ঘ question rows distributed evenly so zero clipping occurs
+                BoxWithConstraints(
                     modifier = Modifier
-                        .weight(0.58f)
+                        .weight(0.59f)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    item.cqParts.forEachIndexed { idx, part ->
-                        CqUniformQuestionRow(
-                            part = part,
-                            partIndex = idx,
-                            questionFontSp = (questionFontSp * 0.84f).coerceIn(14f, 28f),
-                            palette = palette,
-                            onClick = { onPartClick(idx) }
-                        )
+                    val partCount = item.cqParts.size.coerceAtLeast(1)
+                    val fitEvenly = maxHeight >= (partCount * 44).dp
+                    if (fitEvenly) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            item.cqParts.forEachIndexed { idx, part ->
+                                CqUniformQuestionRow(
+                                    part = part,
+                                    partIndex = idx,
+                                    questionFontSp = (questionFontSp * 0.78f).coerceIn(13f, 24f),
+                                    compact = true,
+                                    palette = palette,
+                                    onClick = { onPartClick(idx) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                )
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            item.cqParts.forEachIndexed { idx, part ->
+                                CqUniformQuestionRow(
+                                    part = part,
+                                    partIndex = idx,
+                                    questionFontSp = (questionFontSp * 0.78f).coerceIn(13f, 24f),
+                                    compact = true,
+                                    palette = palette,
+                                    onClick = { onPartClick(idx) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -419,8 +451,10 @@ internal fun CreativeQuestionStage(
                         part = part,
                         partIndex = idx,
                         questionFontSp = (questionFontSp * 0.86f).coerceIn(14f, 28f),
+                        compact = false,
                         palette = palette,
-                        onClick = { onPartClick(idx) }
+                        onClick = { onPartClick(idx) },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -433,39 +467,41 @@ private fun CqUniformQuestionRow(
     part: CqPart,
     partIndex: Int,
     questionFontSp: Float,
+    compact: Boolean,
     palette: FlashPalette,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val qFont = resolveFontFamilyForText(part.question)
+    val badgeSize = if (compact) 28.dp else 34.dp
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(if (compact) 12.dp else 14.dp),
         color = palette.card,
         border = BorderStroke(1.dp, palette.border),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+        modifier = modifier
+            .clip(RoundedCornerShape(if (compact) 12.dp else 14.dp))
             .clickable(onClick = onClick)
             .testTag("cq_part_card_$partIndex")
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .fillMaxSize()
+                .padding(horizontal = if (compact) 11.dp else 14.dp, vertical = if (compact) 6.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp)
         ) {
             Surface(
                 shape = CircleShape,
                 color = palette.subtleSurface,
                 border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(badgeSize)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = part.label,
                         fontFamily = qFont,
                         color = palette.textPrimary,
-                        fontSize = 16.sp,
+                        fontSize = if (compact) 13.5.sp else 15.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -476,21 +512,23 @@ private fun CqUniformQuestionRow(
                 fontFamily = qFont,
                 color = palette.textPrimary,
                 fontSize = questionFontSp.sp,
-                lineHeight = (questionFontSp * 1.4f).sp,
+                lineHeight = (questionFontSp * 1.32f).sp,
                 fontWeight = FontWeight.Medium,
+                maxLines = if (compact) 3 else 4,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
 
             Surface(
-                shape = RoundedCornerShape(7.dp),
+                shape = RoundedCornerShape(6.dp),
                 color = palette.subtleSurface
             ) {
                 Text(
                     text = toBengaliDigits(part.marks),
                     color = palette.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = if (compact) 10.5.sp else 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 2.dp)
                 )
             }
         }
@@ -513,6 +551,9 @@ internal fun CqPartFullscreenAnswerOverlay(
     answerFontSp: Float,
     palette: FlashPalette,
     answerViewMode: CqAnswerViewMode,
+    controlsVisible: Boolean,
+    onUserInteraction: () -> Unit,
+    onToggleControls: () -> Unit,
     onSelectPart: (Int) -> Unit,
     onBack: () -> Unit,
     onAdjustAnswerFont: (Float) -> Unit,
@@ -531,165 +572,197 @@ internal fun CqPartFullscreenAnswerOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(palette.bg)
+            .pointerInput(Unit) {
+                detectTapGestures { onToggleControls() }
+            }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 10.dp, vertical = if (controlsVisible) 4.dp else 6.dp),
+            verticalArrangement = Arrangement.spacedBy(if (controlsVisible) 4.dp else 5.dp)
         ) {
-            // Ultra-clean TV-cast Answer Top Bar
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = palette.surface,
-                border = BorderStroke(1.dp, palette.border)
+            // Ultra-slim TV-cast Answer Top Bar (auto-hides after 3s)
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.border)
                 ) {
-                    IconButton(
-                        onClick = onBack,
+                    Row(
                         modifier = Modifier
-                            .size(36.dp)
-                            .testTag("cq_fullscreen_back")
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "প্রশ্নে ফিরুন",
-                            tint = palette.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Text(
-                        text = "${part.label}) পূর্ণমান ${toBengaliDigits(part.marks)}",
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // A- / A+ quick text size controls
-                    Surface(
-                        shape = RoundedCornerShape(9.dp),
-                        color = palette.subtleSurface,
-                        border = BorderStroke(1.dp, palette.border)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { onAdjustAnswerFont(-2f) },
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .testTag("cq_answer_font_minus")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.TextDecrease,
-                                    contentDescription = "ফন্ট ছোট",
-                                    tint = palette.textPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Text(
-                                text = "${answerFontSp.toInt()}",
-                                color = palette.textPrimary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            IconButton(
-                                onClick = { onAdjustAnswerFont(2f) },
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .testTag("cq_answer_font_plus")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.TextIncrease,
-                                    contentDescription = "ফন্ট বড়",
-                                    tint = palette.textPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // 1-Page / 2-Page / Auto view toggle chip
-                    Surface(
-                        shape = RoundedCornerShape(9.dp),
-                        color = palette.accent.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .clickable(onClick = onCycleViewMode)
-                            .testTag("cq_answer_view_mode_toggle")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        IconButton(
+                            onClick = {
+                                onUserInteraction()
+                                onBack()
+                            },
+                            modifier = Modifier
+                                .size(30.dp)
+                                .testTag("cq_fullscreen_back")
                         ) {
                             Icon(
-                                imageVector = when (answerViewMode) {
-                                    CqAnswerViewMode.SINGLE -> Icons.Rounded.ViewAgenda
-                                    CqAnswerViewMode.SPLIT -> Icons.Rounded.MenuBook
-                                    CqAnswerViewMode.AUTO -> Icons.Rounded.AutoAwesome
-                                },
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = answerViewMode.labelBn,
-                                color = palette.accent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "প্রশ্নে ফিরুন",
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
-                    }
 
-                    // Dark / Light mode toggle
-                    IconButton(
-                        onClick = onToggleDarkMode,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .testTag("cq_answer_theme_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (palette.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                            contentDescription = if (palette.isDark) "লাইট মোড" else "ডার্ক মোড",
-                            tint = palette.textPrimary,
-                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = "${part.label}) পূর্ণমান ${toBengaliDigits(part.marks)}",
+                            color = palette.textPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+
+                        // Ultra-compact A- / A+ quick text size controls
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = palette.subtleSurface,
+                            border = BorderStroke(1.dp, palette.border)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.height(26.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        onUserInteraction()
+                                        onAdjustAnswerFont(-2f)
+                                    },
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .testTag("cq_answer_font_minus")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.TextDecrease,
+                                        contentDescription = "ফন্ট ছোট",
+                                        tint = palette.textPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "${answerFontSp.toInt()}",
+                                    color = palette.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                IconButton(
+                                    onClick = {
+                                        onUserInteraction()
+                                        onAdjustAnswerFont(2f)
+                                    },
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .testTag("cq_answer_font_plus")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.TextIncrease,
+                                        contentDescription = "ফন্ট বড়",
+                                        tint = palette.textPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Compact 1-Page / 2-Page / Auto view toggle chip
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = palette.accent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onUserInteraction()
+                                    onCycleViewMode()
+                                }
+                                .testTag("cq_answer_view_mode_toggle")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when (answerViewMode) {
+                                        CqAnswerViewMode.SINGLE -> Icons.Rounded.ViewAgenda
+                                        CqAnswerViewMode.SPLIT -> Icons.Rounded.MenuBook
+                                        CqAnswerViewMode.AUTO -> Icons.Rounded.AutoAwesome
+                                    },
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = answerViewMode.labelBn,
+                                    color = palette.accent,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        // Dark / Light mode toggle
+                        IconButton(
+                            onClick = {
+                                onUserInteraction()
+                                onToggleDarkMode()
+                            },
+                            modifier = Modifier
+                                .size(28.dp)
+                                .testTag("cq_answer_theme_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (palette.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = if (palette.isDark) "লাইট মোড" else "ডার্ক মোড",
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Question Prompt Strip (clean, high-contrast)
+            // Ultra-compact Question Prompt Strip (sleek, minimal vertical footprint)
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = palette.surface,
                 border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggleControls)
             ) {
+                val promptFontSp = (questionFontSp * 0.72f).coerceIn(12.5f, 19f)
                 Text(
                     text = "${part.label}) ${part.question}",
                     fontFamily = qFont,
                     color = palette.accent,
-                    fontSize = (questionFontSp * 0.85f).coerceIn(14f, 26f).sp,
-                    lineHeight = ((questionFontSp * 0.85f).coerceIn(14f, 26f) * 1.35f).sp,
+                    fontSize = promptFontSp.sp,
+                    lineHeight = (promptFontSp * 1.28f).sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
+                    maxLines = if (controlsVisible) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                 )
             }
 
-            // Main Answer Surface: Auto/Forced 2-Page Split View or Single Page View
+            // Main Answer Surface: Exact-Height Balanced 2-Page Split View or Single Page View
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
@@ -702,21 +775,21 @@ internal fun CqPartFullscreenAnswerOverlay(
                     TextStyle(
                         fontFamily = aFont,
                         fontSize = answerFontSp.sp,
-                        lineHeight = (answerFontSp * 1.5f).sp,
+                        lineHeight = (answerFontSp * 1.46f).sp,
                         color = palette.textPrimary
                     )
                 }
 
-                // Measure whether the full answer fits in a single page cleanly
+                // Subtract generous padding & footer height explicitly so ZERO lines clip at the bottom!
                 val singleContentWPx = with(density) { (containerW - 44.dp).coerceAtLeast(120.dp).roundToPx() }
-                val contentHPx = with(density) { (containerH - 36.dp).coerceAtLeast(100.dp).roundToPx() }
-                val overflowsSinglePage = remember(part.answer, answerStyle, singleContentWPx, contentHPx) {
+                val singleContentHPx = with(density) { (containerH - 34.dp).coerceAtLeast(80.dp).roundToPx() }
+                val overflowsSinglePage = remember(part.answer, answerStyle, singleContentWPx, singleContentHPx) {
                     val result = textMeasurer.measure(
-                        text = part.answer,
+                        text = part.answer.trim(),
                         style = answerStyle,
                         constraints = Constraints(maxWidth = singleContentWPx)
                     )
-                    result.size.height > contentHPx
+                    result.size.height > singleContentHPx
                 }
 
                 val useSplitView = isWide && when (answerViewMode) {
@@ -726,13 +799,17 @@ internal fun CqPartFullscreenAnswerOverlay(
                 }
 
                 if (useSplitView) {
-                    val halfPageWPx = with(density) { ((containerW - 64.dp) / 2f).coerceAtLeast(120.dp).roundToPx() }
-                    val pages = remember(part.answer, answerStyle, halfPageWPx, contentHPx) {
+                    // Exact available text box inside each half-page:
+                    // Card border(2dp) + divider(1dp) + left/right padding(2*14+2*14=56dp) -> 62dp total width deduction
+                    // Card vertical padding(2*10=20dp) + footer row(18dp) + top gap(4dp) + safety buffer(14dp) -> 56dp height deduction
+                    val halfPageWPx = with(density) { ((containerW - 64.dp) / 2f).coerceAtLeast(100.dp).roundToPx() }
+                    val halfPageHPx = with(density) { (containerH - 58.dp).coerceAtLeast(60.dp).roundToPx() }
+                    val pages = remember(part.answer, answerStyle, halfPageWPx, halfPageHPx) {
                         paginateAnswerText(
                             text = part.answer,
                             style = answerStyle,
                             pageWidthPx = halfPageWPx,
-                            pageHeightPx = contentHPx,
+                            pageHeightPx = halfPageHPx,
                             textMeasurer = textMeasurer
                         )
                     }
@@ -743,12 +820,39 @@ internal fun CqPartFullscreenAnswerOverlay(
                     val leftText = pages.getOrElse(leftPageIdx) { "" }
                     val rightText = pages.getOrNull(rightPageIdx).orEmpty()
 
+                    // When >2 pages (multiple spreads), reserve compact pager height by tightening card slightly
+                    val showPager = totalSpreads > 1
+                    val finalHalfPageHPx = if (showPager) {
+                        with(density) { (containerH - 92.dp).coerceAtLeast(60.dp).roundToPx() }
+                    } else {
+                        halfPageHPx
+                    }
+                    val finalPages = remember(part.answer, answerStyle, halfPageWPx, finalHalfPageHPx, showPager) {
+                        if (showPager) {
+                            paginateAnswerText(
+                                text = part.answer,
+                                style = answerStyle,
+                                pageWidthPx = halfPageWPx,
+                                pageHeightPx = finalHalfPageHPx,
+                                textMeasurer = textMeasurer
+                            )
+                        } else {
+                            pages
+                        }
+                    }
+                    val finalTotalSpreads = ((finalPages.size + 1) / 2).coerceAtLeast(1)
+                    val finalSafeSpread = safeSpread.coerceIn(0, finalTotalSpreads - 1)
+                    val finalLeftIdx = finalSafeSpread * 2
+                    val finalRightIdx = finalLeftIdx + 1
+                    val finalLeftText = finalPages.getOrElse(finalLeftIdx) { leftText }
+                    val finalRightText = finalPages.getOrNull(finalRightIdx).orEmpty()
+
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = palette.card,
                             border = BorderStroke(1.dp, palette.border),
                             modifier = Modifier
@@ -756,120 +860,99 @@ internal fun CqPartFullscreenAnswerOverlay(
                                 .fillMaxWidth()
                         ) {
                             AnimatedContent(
-                                targetState = safeSpread,
-                                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
+                                targetState = finalSafeSpread,
+                                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(130)) },
                                 label = "cq_answer_spread"
                             ) { _ ->
                                 Row(modifier = Modifier.fillMaxSize()) {
-                                    // LEFT PAGE
-                                    Column(
+                                    // LEFT PAGE (zero clipping!)
+                                    CqSplitPageColumn(
+                                        text = finalLeftText,
+                                        pageNumber = finalLeftIdx + 1,
+                                        totalPages = finalPages.size,
+                                        answerStyle = answerStyle,
+                                        palette = palette,
+                                        onTap = onToggleControls,
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .padding(horizontal = 18.dp, vertical = 12.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxWidth()
-                                                .verticalScroll(rememberScrollState())
-                                        ) {
-                                            Text(
-                                                text = leftText,
-                                                style = answerStyle
-                                            )
-                                        }
-                                        Text(
-                                            text = "পৃষ্ঠা ${toBengaliDigits(leftPageIdx + 1)} / ${toBengaliDigits(pages.size)}",
-                                            color = palette.textSecondary,
-                                            fontSize = 10.5.sp,
-                                            modifier = Modifier
-                                                .align(Alignment.End)
-                                                .padding(top = 4.dp)
-                                        )
-                                    }
+                                    )
 
                                     VerticalDivider(
                                         thickness = 1.dp,
                                         color = palette.border,
-                                        modifier = Modifier.padding(vertical = 14.dp)
+                                        modifier = Modifier.padding(vertical = 10.dp)
                                     )
 
-                                    // RIGHT PAGE
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                            .padding(horizontal = 18.dp, vertical = 12.dp)
-                                    ) {
-                                        if (rightText.isNotBlank()) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxWidth()
-                                                    .verticalScroll(rememberScrollState())
-                                            ) {
-                                                Text(
-                                                    text = rightText,
-                                                    style = answerStyle
-                                                )
-                                            }
+                                    // RIGHT PAGE (zero clipping!)
+                                    if (finalRightText.isNotBlank()) {
+                                        CqSplitPageColumn(
+                                            text = finalRightText,
+                                            pageNumber = finalRightIdx + 1,
+                                            totalPages = finalPages.size,
+                                            answerStyle = answerStyle,
+                                            palette = palette,
+                                            onTap = onToggleControls,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .pointerInput(Unit) { detectTapGestures { onToggleControls() } },
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             Text(
-                                                text = "পৃষ্ঠা ${toBengaliDigits(rightPageIdx + 1)} / ${toBengaliDigits(pages.size)}",
-                                                color = palette.textSecondary,
-                                                fontSize = 10.5.sp,
-                                                modifier = Modifier
-                                                    .align(Alignment.End)
-                                                    .padding(top = 4.dp)
+                                                text = "— সমাপ্ত —",
+                                                color = palette.textSecondary.copy(alpha = 0.45f),
+                                                fontSize = 12.5.sp
                                             )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "— সমাপ্ত —",
-                                                    color = palette.textSecondary.copy(alpha = 0.5f),
-                                                    fontSize = 13.sp
-                                                )
-                                            }
                                         }
                                     }
                                 }
                             }
                         }
 
-                        if (totalSpreads > 1) {
+                        if (finalTotalSpreads > 1) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedButton(
-                                    onClick = { spreadIndex = (safeSpread - 1).coerceAtLeast(0) },
-                                    enabled = safeSpread > 0,
-                                    shape = RoundedCornerShape(9.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    onClick = {
+                                        onUserInteraction()
+                                        spreadIndex = (finalSafeSpread - 1).coerceAtLeast(0)
+                                    },
+                                    enabled = finalSafeSpread > 0,
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
                                     border = BorderStroke(1.dp, palette.border),
-                                    modifier = Modifier.height(30.dp)
+                                    modifier = Modifier.height(26.dp)
                                 ) {
-                                    Text("আগের পাতা", color = palette.textPrimary, fontSize = 11.sp)
+                                    Text("আগের পাতা", color = palette.textPrimary, fontSize = 10.5.sp)
                                 }
                                 Text(
-                                    text = "  ${toBengaliDigits(safeSpread + 1)} / ${toBengaliDigits(totalSpreads)}  ",
+                                    text = "  ${toBengaliDigits(finalSafeSpread + 1)} / ${toBengaliDigits(finalTotalSpreads)}  ",
                                     color = palette.textSecondary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 OutlinedButton(
-                                    onClick = { spreadIndex = (safeSpread + 1).coerceAtMost(totalSpreads - 1) },
-                                    enabled = safeSpread < totalSpreads - 1,
-                                    shape = RoundedCornerShape(9.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    onClick = {
+                                        onUserInteraction()
+                                        spreadIndex = (finalSafeSpread + 1).coerceAtMost(finalTotalSpreads - 1)
+                                    },
+                                    enabled = finalSafeSpread < finalTotalSpreads - 1,
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
                                     border = BorderStroke(1.dp, palette.border),
-                                    modifier = Modifier.height(30.dp)
+                                    modifier = Modifier.height(26.dp)
                                 ) {
-                                    Text("পরের পাতা", color = palette.textPrimary, fontSize = 11.sp)
+                                    Text("পরের পাতা", color = palette.textPrimary, fontSize = 10.5.sp)
                                 }
                             }
                         }
@@ -877,7 +960,7 @@ internal fun CqPartFullscreenAnswerOverlay(
                 } else {
                     // Clean Single-Page Reading View
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = palette.card,
                         border = BorderStroke(1.dp, palette.border),
                         modifier = Modifier.fillMaxSize()
@@ -885,17 +968,17 @@ internal fun CqPartFullscreenAnswerOverlay(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
                             contentAlignment = Alignment.TopCenter
                         ) {
                             Column(
                                 modifier = Modifier
-                                    .widthIn(max = 860.dp)
+                                    .widthIn(max = 880.dp)
                                     .fillMaxWidth()
                                     .verticalScroll(rememberScrollState())
                             ) {
                                 Text(
-                                    text = part.answer,
+                                    text = part.answer.trim(),
                                     style = answerStyle
                                 )
                             }
@@ -904,64 +987,119 @@ internal fun CqPartFullscreenAnswerOverlay(
                 }
             }
 
-            // Slim Bottom Part Switcher Bar (ক | খ | গ | ঘ)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Ultra-slim Bottom Part Switcher Bar (auto-hides after 3s)
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
             ) {
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    allParts.forEachIndexed { idx, p ->
-                        val active = idx == partIndex
-                        Surface(
-                            shape = RoundedCornerShape(9.dp),
-                            color = if (active) palette.accent else palette.surface,
-                            border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(9.dp))
-                                .clickable { onSelectPart(idx) }
-                                .testTag("cq_bottom_part_$idx")
-                        ) {
-                            Text(
-                                text = p.label,
-                                color = if (active) palette.onAccent else palette.textPrimary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        allParts.forEachIndexed { idx, p ->
+                            val active = idx == partIndex
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (active) palette.accent else palette.surface,
+                                border = BorderStroke(1.dp, if (active) palette.accent else palette.border),
+                                modifier = Modifier
+                                    .height(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        onUserInteraction()
+                                        onSelectPart(idx)
+                                    }
+                                    .testTag("cq_bottom_part_$idx")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                ) {
+                                    Text(
+                                        text = p.label,
+                                        color = if (active) palette.onAccent else palette.textPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.weight(1f))
 
-                OutlinedButton(
-                    onClick = onBack,
-                    shape = RoundedCornerShape(9.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    border = BorderStroke(1.dp, palette.border),
-                    modifier = Modifier.height(34.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Flip,
-                        contentDescription = null,
-                        tint = palette.textPrimary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("প্রশ্নে ফিরুন", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(
+                        onClick = {
+                            onUserInteraction()
+                            onBack()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Flip,
+                            contentDescription = null,
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("প্রশ্নে ফিরুন", color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
     }
 }
 
+@Composable
+private fun CqSplitPageColumn(
+    text: String,
+    pageNumber: Int,
+    totalPages: Int,
+    answerStyle: TextStyle,
+    palette: FlashPalette,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .pointerInput(Unit) { detectTapGestures { onTap() } }
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.TopStart
+        ) {
+            Text(
+                text = text,
+                style = answerStyle
+            )
+        }
+        Text(
+            text = "পৃষ্ঠা ${toBengaliDigits(pageNumber)} / ${toBengaliDigits(totalPages)}",
+            color = palette.textSecondary.copy(alpha = 0.78f),
+            fontSize = 10.sp,
+            modifier = Modifier
+                .align(Alignment.End)
+                .padding(top = 2.dp)
+        )
+    }
+}
+
 /**
- * Splits long text cleanly on line/paragraph boundaries using Compose TextMeasurer so
- * each page in the 2-page TV spread fits without mid-line clipping.
+ * Splits long text strictly on line/paragraph boundaries using Compose TextMeasurer so
+ * each page in the 2-page TV spread fits 100% inside its visible bounds without clipping
+ * AND 2-page spreads balance evenly across Left and Right pages.
  */
 private fun paginateAnswerText(
     text: String,
@@ -974,6 +1112,9 @@ private fun paginateAnswerText(
     if (clean.isEmpty()) return listOf("")
     if (pageWidthPx <= 0 || pageHeightPx <= 0) return listOf(clean)
 
+    // Safety factor accounts for Bengali glyph ascenders/descenders and font padding variance
+    val safeHeightPx = (pageHeightPx * 0.94f).toInt().coerceAtLeast(36)
+
     val layout = textMeasurer.measure(
         text = clean,
         style = style,
@@ -982,35 +1123,76 @@ private fun paginateAnswerText(
     val lineCount = layout.lineCount
     if (lineCount == 0) return listOf(clean)
 
+    fun sliceLines(startLine: Int, endLineInclusive: Int): String {
+        val startOffset = layout.getLineStart(startLine).coerceIn(0, clean.length)
+        val endOffset = layout.getLineEnd(endLineInclusive, visibleEnd = true).coerceIn(startOffset, clean.length)
+        return clean.substring(startOffset, endOffset).trim()
+    }
+
+    // 1. Greedy strict pagination guaranteed to fit each page inside safeHeightPx
     val pages = mutableListOf<String>()
     var startLine = 0
     while (startLine < lineCount) {
         val pageTopPx = layout.getLineTop(startLine)
         var endLine = startLine
-        while (endLine < lineCount && (layout.getLineBottom(endLine) - pageTopPx) <= pageHeightPx) {
+        while (endLine < lineCount && (layout.getLineBottom(endLine) - pageTopPx) <= safeHeightPx) {
             endLine++
         }
-        // Always advance at least 1 line to avoid infinite loop when font is huge
         val actualEndLine = if (endLine > startLine) endLine - 1 else startLine
-        val startOffset = layout.getLineStart(startLine).coerceIn(0, clean.length)
-        val endOffset = layout.getLineEnd(actualEndLine, visibleEnd = false).coerceIn(startOffset, clean.length)
-        val slice = clean.substring(startOffset, endOffset).trimEnd()
+        val slice = sliceLines(startLine, actualEndLine)
         if (slice.isNotBlank()) pages.add(slice)
         startLine = actualEndLine + 1
     }
 
-    // Balance 2-page spreads nicely so Left isn't completely full while Right has only 1 word
-    if (pages.size == 2 && pages[1].length < (pages[0].length * 0.28f)) {
-        val paragraphs = clean.split("\n\n").filter { it.isNotBlank() }
+    // 2. Always balance 2-page spreads cleanly around the middle line/paragraph boundary
+    // so both pages look like a symmetrical open textbook spread and BOTH still fit cleanly!
+    val totalHeightPx = layout.getLineBottom(lineCount - 1) - layout.getLineTop(0)
+    if (pages.size <= 2 && totalHeightPx <= safeHeightPx * 1.92f && lineCount >= 2) {
+        val candidates = mutableListOf<Int>()
+        // Prefer paragraph breaks (\n\n) near the middle
+        val paragraphs = clean.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
         if (paragraphs.size >= 2) {
-            val mid = paragraphs.size / 2
-            val balancedLeft = paragraphs.take(mid).joinToString("\n\n").trim()
-            val balancedRight = paragraphs.drop(mid).joinToString("\n\n").trim()
-            if (balancedLeft.isNotEmpty() && balancedRight.isNotEmpty()) {
-                return listOf(balancedLeft, balancedRight)
+            var bestLeft = ""
+            var bestRight = ""
+            var bestDiff = Int.MAX_VALUE
+            for (splitIdx in 1 until paragraphs.size) {
+                val left = paragraphs.take(splitIdx).joinToString("\n\n").trim()
+                val right = paragraphs.drop(splitIdx).joinToString("\n\n").trim()
+                val leftH = textMeasurer.measure(left, style, constraints = Constraints(maxWidth = pageWidthPx)).size.height
+                val rightH = textMeasurer.measure(right, style, constraints = Constraints(maxWidth = pageWidthPx)).size.height
+                if (leftH <= safeHeightPx && rightH <= safeHeightPx) {
+                    val diff = kotlin.math.abs(leftH - rightH)
+                    if (diff < bestDiff) {
+                        bestDiff = diff
+                        bestLeft = left
+                        bestRight = right
+                    }
+                }
+            }
+            if (bestLeft.isNotEmpty() && bestRight.isNotEmpty()) {
+                return listOf(bestLeft, bestRight)
+            }
+        }
+
+        // Fall back to balanced line split near the vertical midpoint
+        val midLine = lineCount / 2
+        for (delta in listOf(0, -1, 1, -2, 2)) {
+            val splitLine = midLine + delta
+            if (splitLine in 0 until lineCount - 1) candidates.add(splitLine)
+        }
+        for (splitLine in candidates) {
+            val left = sliceLines(0, splitLine)
+            val right = sliceLines(splitLine + 1, lineCount - 1)
+            if (left.isNotEmpty() && right.isNotEmpty()) {
+                val leftH = textMeasurer.measure(left, style, constraints = Constraints(maxWidth = pageWidthPx)).size.height
+                val rightH = textMeasurer.measure(right, style, constraints = Constraints(maxWidth = pageWidthPx)).size.height
+                if (leftH <= safeHeightPx && rightH <= safeHeightPx) {
+                    return listOf(left, right)
+                }
             }
         }
     }
+
     return pages.ifEmpty { listOf(clean) }
 }
 

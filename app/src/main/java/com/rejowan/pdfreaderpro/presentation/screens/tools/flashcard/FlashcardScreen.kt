@@ -12,11 +12,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +60,7 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.TextDecrease
 import androidx.compose.material.icons.rounded.TextIncrease
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,6 +100,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
 import androidx.navigation.NavController
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.FlashcardDeck
@@ -545,6 +553,36 @@ fun FlashcardScreen(
             val total = state.activeItems.size.coerceAtLeast(1)
             val progress = (state.currentIndex + 1).toFloat() / total.toFloat()
 
+            var controlsVisible by remember { mutableStateOf(true) }
+            var interactionTick by remember { mutableLongStateOf(0L) }
+
+            val resetAutoHideTimer: () -> Unit = {
+                controlsVisible = true
+                interactionTick += 1L
+            }
+            val toggleControlsVisibility: () -> Unit = {
+                if (controlsVisible) {
+                    controlsVisible = false
+                } else {
+                    controlsVisible = true
+                    interactionTick += 1L
+                }
+            }
+
+            // Reset bars briefly when switching card or opening/closing CQ answer page
+            LaunchedEffect(state.currentIndex, state.activeCqPartIndex) {
+                controlsVisible = true
+                interactionTick += 1L
+            }
+
+            // Auto-hide top & bottom toolbars after 3 seconds for unobstructed TV casting
+            LaunchedEffect(controlsVisible, interactionTick, state.showFontDialog) {
+                if (controlsVisible && !state.showFontDialog) {
+                    delay(3_000L)
+                    controlsVisible = false
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -554,162 +592,199 @@ fun FlashcardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 10.dp, vertical = if (controlsVisible) 4.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (controlsVisible) 4.dp else 0.dp)
                 ) {
-                    // Ultra-clean TV Cast Top Bar
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.surface,
-                        border = BorderStroke(1.dp, palette.border)
+                    // Ultra-slim TV Cast Top Bar (auto-hides after 3 seconds)
+                    AnimatedVisibility(
+                        visible = controlsVisible,
+                        enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                        exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                IconButton(
-                                    onClick = { viewModel.exitToHub() },
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.surface,
+                            border = BorderStroke(1.dp, palette.border)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
                                     modifier = Modifier
-                                        .size(34.dp)
-                                        .testTag("flashcard_study_back")
+                                        .fillMaxWidth()
+                                        .height(36.dp)
+                                        .padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = stringResource(R.string.go_back),
-                                        tint = palette.textPrimary,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
+                                    IconButton(
+                                        onClick = {
+                                            resetAutoHideTimer()
+                                            viewModel.exitToHub()
+                                        },
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .testTag("flashcard_study_back")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = stringResource(R.string.go_back),
+                                            tint = palette.textPrimary,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
 
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = state.activeDeck?.title.orEmpty(),
-                                        color = palette.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${toBengaliDigits(state.currentIndex + 1)} / ${toBengaliDigits(total)} • ${currentItem?.type?.labelBn.orEmpty()}",
-                                        color = palette.textSecondary,
-                                        fontSize = 10.5.sp
-                                    )
-                                }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = state.activeDeck?.title.orEmpty(),
+                                            color = palette.textPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            lineHeight = 14.sp
+                                        )
+                                        Text(
+                                            text = "${toBengaliDigits(state.currentIndex + 1)}/${toBengaliDigits(total)} • ${currentItem?.type?.labelBn.orEmpty()}",
+                                            color = palette.textSecondary,
+                                            fontSize = 9.5.sp,
+                                            maxLines = 1,
+                                            lineHeight = 11.sp
+                                        )
+                                    }
 
-                                // Quick A- / A+ font size adjustment for TV cast
-                                Surface(
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = palette.subtleSurface,
-                                    border = BorderStroke(1.dp, palette.border)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { viewModel.adjustActiveTextSize(-2f) },
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .testTag("flashcard_font_minus")
+                                    // Ultra-compact A- / A+ font size adjustment for TV cast
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = palette.subtleSurface,
+                                        border = BorderStroke(1.dp, palette.border)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.height(26.dp)
                                         ) {
-                                            Icon(
-                                                Icons.Rounded.TextDecrease,
-                                                contentDescription = "ফন্ট ছোট",
-                                                tint = palette.textPrimary,
-                                                modifier = Modifier.size(15.dp)
-                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    resetAutoHideTimer()
+                                                    viewModel.adjustActiveTextSize(-2f)
+                                                },
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .testTag("flashcard_font_minus")
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.TextDecrease,
+                                                    contentDescription = "ফন্ট ছোট",
+                                                    tint = palette.textPrimary,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    resetAutoHideTimer()
+                                                    viewModel.adjustActiveTextSize(2f)
+                                                },
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .testTag("flashcard_font_plus")
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.TextIncrease,
+                                                    contentDescription = "ফন্ট বড়",
+                                                    tint = palette.textPrimary,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
                                         }
-                                        IconButton(
-                                            onClick = { viewModel.adjustActiveTextSize(2f) },
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .testTag("flashcard_font_plus")
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.TextIncrease,
-                                                contentDescription = "ফন্ট বড়",
-                                                tint = palette.textPrimary,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            resetAutoHideTimer()
+                                            viewModel.toggleTvLandscapeLock()
+                                        },
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .testTag("flashcard_rotate_lock_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ScreenRotation,
+                                            contentDescription = "ল্যান্ডস্কেপ লক",
+                                            tint = if (state.tvLandscapeLock) palette.accent else palette.textSecondary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            resetAutoHideTimer()
+                                            viewModel.toggleShuffle()
+                                        },
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .testTag("flashcard_shuffle_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Shuffle,
+                                            contentDescription = "এলোমেলো করুন",
+                                            tint = if (state.isShuffled) palette.accent else palette.textSecondary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            resetAutoHideTimer()
+                                            viewModel.setShowFontDialog(true)
+                                        },
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .testTag("flashcard_font_dialog_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FormatSize,
+                                            contentDescription = "ফন্ট সেটিংস",
+                                            tint = palette.textPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            resetAutoHideTimer()
+                                            viewModel.toggleDarkMode()
+                                        },
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .testTag("flashcard_study_theme_toggle")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (palette.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                            contentDescription = if (palette.isDark) "লাইট মোড" else "ডার্ক মোড",
+                                            tint = palette.textPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                     }
                                 }
 
-                                IconButton(
-                                    onClick = { viewModel.toggleTvLandscapeLock() },
+                                LinearProgressIndicator(
+                                    progress = { progress },
                                     modifier = Modifier
-                                        .size(32.dp)
-                                        .testTag("flashcard_rotate_lock_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ScreenRotation,
-                                        contentDescription = "ল্যান্ডস্কেপ লক",
-                                        tint = if (state.tvLandscapeLock) palette.accent else palette.textSecondary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { viewModel.toggleShuffle() },
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .testTag("flashcard_shuffle_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shuffle,
-                                        contentDescription = "এলোমেলো করুন",
-                                        tint = if (state.isShuffled) palette.accent else palette.textSecondary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { viewModel.setShowFontDialog(true) },
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .testTag("flashcard_font_dialog_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FormatSize,
-                                        contentDescription = "ফন্ট সেটিংস",
-                                        tint = palette.textPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { viewModel.toggleDarkMode() },
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .testTag("flashcard_study_theme_toggle")
-                                ) {
-                                    Icon(
-                                        imageVector = if (palette.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                        contentDescription = if (palette.isDark) "লাইট মোড" else "ডার্ক মোড",
-                                        tint = palette.textPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                                        .fillMaxWidth()
+                                        .height(2.dp),
+                                    color = palette.accent,
+                                    trackColor = palette.border
+                                )
                             }
-
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.dp),
-                                color = palette.accent,
-                                trackColor = palette.border
-                            )
                         }
                     }
 
-                    // Active Card Content
+                    // Active Card Content (expands to fullscreen when bars auto-hide!)
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectTapGestures { toggleControlsVisibility() }
+                            }
                     ) {
                         if (currentItem != null) {
                             if (currentItem.type == FlashcardType.CREATIVE_CQ) {
@@ -718,7 +793,10 @@ fun FlashcardScreen(
                                     stimulusFontSp = state.stimulusFontSp,
                                     questionFontSp = state.questionFontSp,
                                     palette = palette,
-                                    onPartClick = { partIdx -> viewModel.openCqPartFullscreen(partIdx) }
+                                    onPartClick = { partIdx ->
+                                        resetAutoHideTimer()
+                                        viewModel.openCqPartFullscreen(partIdx)
+                                    }
                                 )
                             } else {
                                 FlippableQaCard(
@@ -727,61 +805,76 @@ fun FlashcardScreen(
                                     questionFontSp = state.questionFontSp,
                                     answerFontSp = state.answerFontSp,
                                     palette = palette,
-                                    onFlip = { viewModel.toggleFlip() },
+                                    onFlip = {
+                                        resetAutoHideTimer()
+                                        viewModel.toggleFlip()
+                                    },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
                         }
                     }
 
-                    // Slim Bottom Navigation Bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Ultra-slim Bottom Navigation Bar (auto-hides after 3 seconds)
+                    AnimatedVisibility(
+                        visible = controlsVisible,
+                        enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                        exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
                     ) {
-                        OutlinedButton(
-                            onClick = { viewModel.previousCard() },
-                            enabled = state.currentIndex > 0,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, palette.border),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .height(36.dp)
-                                .testTag("flashcard_prev_btn")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = null,
-                                tint = palette.textPrimary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("আগেরটি", color = palette.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        }
+                            OutlinedButton(
+                                onClick = {
+                                    resetAutoHideTimer()
+                                    viewModel.previousCard()
+                                },
+                                enabled = state.currentIndex > 0,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, palette.border),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .height(28.dp)
+                                    .testTag("flashcard_prev_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = null,
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("আগেরটি", color = palette.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                            }
 
-                        Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.weight(1f))
 
-                        Button(
-                            onClick = { viewModel.nextCard() },
-                            enabled = state.currentIndex < total - 1,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.accent,
-                                contentColor = palette.onAccent
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .height(36.dp)
-                                .testTag("flashcard_next_btn")
-                        ) {
-                            Text("পরেরটি", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
+                            Button(
+                                onClick = {
+                                    resetAutoHideTimer()
+                                    viewModel.nextCard()
+                                },
+                                enabled = state.currentIndex < total - 1,
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.accent,
+                                    contentColor = palette.onAccent
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .height(28.dp)
+                                    .testTag("flashcard_next_btn")
+                            ) {
+                                Text("পরেরটি", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -805,12 +898,69 @@ fun FlashcardScreen(
                             answerFontSp = state.answerFontSp,
                             palette = palette,
                             answerViewMode = state.answerViewMode,
-                            onSelectPart = { idx -> viewModel.openCqPartFullscreen(idx) },
-                            onBack = { viewModel.closeCqPartFullscreen() },
-                            onAdjustAnswerFont = viewModel::adjustAnswerFont,
-                            onCycleViewMode = viewModel::cycleAnswerViewMode,
-                            onToggleDarkMode = viewModel::toggleDarkMode
+                            controlsVisible = controlsVisible,
+                            onUserInteraction = resetAutoHideTimer,
+                            onToggleControls = toggleControlsVisibility,
+                            onSelectPart = { idx ->
+                                resetAutoHideTimer()
+                                viewModel.openCqPartFullscreen(idx)
+                            },
+                            onBack = {
+                                resetAutoHideTimer()
+                                viewModel.closeCqPartFullscreen()
+                            },
+                            onAdjustAnswerFont = { delta ->
+                                resetAutoHideTimer()
+                                viewModel.adjustAnswerFont(delta)
+                            },
+                            onCycleViewMode = {
+                                resetAutoHideTimer()
+                                viewModel.cycleAnswerViewMode()
+                            },
+                            onToggleDarkMode = {
+                                resetAutoHideTimer()
+                                viewModel.toggleDarkMode()
+                            }
                         )
+                    }
+                }
+
+                // Subtle floating reveal button when toolbars are auto-hidden
+                AnimatedVisibility(
+                    visible = !controlsVisible,
+                    enter = fadeIn(tween(200)),
+                    exit = fadeOut(tween(150)),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 6.dp, end = 10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.surface.copy(alpha = 0.68f),
+                        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = resetAutoHideTimer)
+                            .testTag("flashcard_reveal_controls_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.UnfoldMore,
+                                contentDescription = "মেনু দেখুন",
+                                tint = palette.textSecondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "মেনু",
+                                color = palette.textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
 

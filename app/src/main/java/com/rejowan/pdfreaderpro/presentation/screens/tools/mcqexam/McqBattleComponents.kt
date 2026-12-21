@@ -89,6 +89,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
 import kotlinx.coroutines.delay
 
 private val BattleBgDark = Color(0xFF0D1420)
@@ -593,6 +594,7 @@ fun BattleScoreboardStrip(
                             )
                             Text(
                                 text = player.displayName,
+                                fontFamily = resolveFontFamilyForText(player.displayName),
                                 color = if (isActive) Color.White else Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp,
                                 fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -678,6 +680,7 @@ fun BattleScoreboardStrip(
             ) {
                 Text(
                     text = lastBanner,
+                    fontFamily = resolveFontFamilyForText(lastBanner),
                     color = GoldColor,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -764,12 +767,14 @@ fun BattleTurnHandoffOverlay(
                             size = 104.dp
                         )
 
+                        val handoffHeading = if (isStealOffer) {
+                            "স্টিল করবে: ${player.displayName}!"
+                        } else {
+                            "এখন পালা: ${player.displayName}!"
+                        }
                         Text(
-                            text = if (isStealOffer) {
-                                "স্টিল করবে: ${player.displayName}!"
-                            } else {
-                                "এখন পালা: ${player.displayName}!"
-                            },
+                            text = handoffHeading,
+                            fontFamily = resolveFontFamilyForText(handoffHeading),
                             color = Color.White,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Black,
@@ -878,12 +883,14 @@ fun BattlePodiumScreen(
                         modifier = Modifier.size(22.dp)
                     )
                     Column {
+                        val championHeading = if (champion != null) {
+                            "চ্যাম্পিয়ন: ${champion.displayName}!"
+                        } else {
+                            "ব্যাটেল ফলাফল"
+                        }
                         Text(
-                            text = if (champion != null) {
-                                "চ্যাম্পিয়ন: ${champion.displayName}!"
-                            } else {
-                                "ব্যাটেল ফলাফল"
-                            },
+                            text = championHeading,
+                            fontFamily = resolveFontFamilyForText(championHeading),
                             color = Color.White,
                             fontSize = 15.sp,
                             lineHeight = 18.sp,
@@ -891,8 +898,10 @@ fun BattlePodiumScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val podiumSub = "${state.selectedExam?.title.orEmpty()} • ${ranked.size} জন প্রতিযোগী"
                         Text(
-                            text = "${state.selectedExam?.title.orEmpty()} • ${ranked.size} জন প্রতিযোগী",
+                            text = podiumSub,
+                            fontFamily = resolveFontFamilyForText(podiumSub),
                             color = Color.White.copy(alpha = 0.72f),
                             fontSize = 10.5.sp,
                             lineHeight = 13.sp,
@@ -1347,6 +1356,7 @@ fun BattleChallengeDecisionBar(
             )
             Text(
                 text = lockLabel,
+                fontFamily = resolveFontFamilyForText(lockLabel),
                 color = Color.White,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -1365,8 +1375,10 @@ fun BattleChallengeDecisionBar(
                         .height(28.dp)
                         .testTag("battle_challenge_accept_$idx")
                 ) {
+                    val btnLabel = "${challenger.displayName} চ্যালেঞ্জ!"
                     Text(
-                        text = "${challenger.displayName} চ্যালেঞ্জ!",
+                        text = btnLabel,
+                        fontFamily = resolveFontFamilyForText(btnLabel),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.sp
                     )

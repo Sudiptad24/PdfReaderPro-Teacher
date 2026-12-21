@@ -127,6 +127,7 @@ import com.rejowan.pdfreaderpro.domain.model.McqExamPaper
 import com.rejowan.pdfreaderpro.domain.model.McqJsonCodec
 import com.rejowan.pdfreaderpro.presentation.components.GradeAudioConfigSheet
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
+import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
 import com.rejowan.pdfreaderpro.util.GradeAudioPlayer
 import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
 import com.rejowan.pdfreaderpro.util.findActivity
@@ -179,20 +180,28 @@ fun McqExamScreen(
     LaunchedEffect(Unit) {
         viewModel.setResultAudioHandledExternally(true)
     }
+    val voiceCoordinatorHolder = remember { arrayOfNulls<McqVoiceCoordinator>(1) }
     val voiceCoordinator = remember(context) {
         McqVoiceCoordinator(
             context = context,
-            onHypotheses = { hypotheses, _ ->
+            onHypotheses = { hypotheses, isPartial ->
                 when (latestState.phase) {
-                    McqExamPhase.ACTIVE -> viewModel.onVoiceHypotheses(hypotheses)
-                    McqExamPhase.RESULT -> viewModel.onResultVoiceHypotheses(hypotheses)
+                    McqExamPhase.ACTIVE -> {
+                        val matched = viewModel.onVoiceHypotheses(hypotheses, isPartial)
+                        if (matched && isPartial) {
+                            voiceCoordinatorHolder[0]?.notifyCommandMatched()
+                        }
+                    }
+                    McqExamPhase.RESULT -> if (!isPartial) {
+                        viewModel.onResultVoiceHypotheses(hypotheses)
+                    }
                     McqExamPhase.SETUP -> Unit
                 }
             },
             onStatusChanged = { status, partial ->
                 viewModel.updateVoiceUiStatus(status, partial)
             }
-        )
+        ).also { voiceCoordinatorHolder[0] = it }
     }
 
     LaunchedEffect(voiceCoordinator.isRecognitionAvailable) {
@@ -445,7 +454,8 @@ fun McqExamScreen(
             ttsSpeaking = isTtsSpeaking,
             langMode = state.voiceLanguageMode,
             questionContainsBengali = state.phase == McqExamPhase.RESULT ||
-                McqVoiceCommandParser.hasBengaliScript(state.currentQuestion?.question.orEmpty())
+                McqVoiceCommandParser.hasBengaliScript(state.currentQuestion?.question.orEmpty()) ||
+                (state.currentQuestion?.options?.any { McqVoiceCommandParser.hasBengaliScript(it) } == true)
         )
     }
 
@@ -1481,6 +1491,7 @@ private fun FontScaleControlCard(
                     Text(
                         text = sampleQuestion,
                         style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = resolveFontFamilyForText(sampleQuestion),
                             fontSize = (18f * fontScale).sp,
                             lineHeight = (25f * fontScale).sp,
                             fontWeight = FontWeight.SemiBold
@@ -1503,6 +1514,7 @@ private fun FontScaleControlCard(
                                 Text(
                                     text = "$letter. $opt",
                                     style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = resolveFontFamilyForText(opt),
                                         fontSize = (14f * fontScale).sp,
                                         lineHeight = (19f * fontScale).sp,
                                         fontWeight = FontWeight.Medium

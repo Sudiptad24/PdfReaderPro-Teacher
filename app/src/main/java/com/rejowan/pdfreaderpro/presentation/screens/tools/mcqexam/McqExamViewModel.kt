@@ -868,30 +868,25 @@ class McqExamViewModel(
         showVoiceBanner(application.getString(R.string.mcq_voice_submit_cancelled), isSuccess = false)
     }
 
-    fun onVoiceHypotheses(hypotheses: List<String>) {
+    fun onVoiceHypotheses(hypotheses: List<String>, isPartial: Boolean = false): Boolean {
         val snap = _state.value
-        if (snap.phase != McqExamPhase.ACTIVE) return
+        if (snap.phase != McqExamPhase.ACTIVE) return false
         val match = McqVoiceCommandParser.parseHypotheses(
             hypotheses = hypotheses,
             currentQuestion = snap.currentQuestion,
-            isPendingSubmitConfirm = snap.isPendingSubmitConfirm
+            isPendingSubmitConfirm = snap.isPendingSubmitConfirm,
+            isPartial = isPartial
         )
         if (match == null) {
-            val heard = hypotheses.firstOrNull().orEmpty().trim().take(36)
-            if (heard.isNotBlank()) {
-                showVoiceBanner(
-                    application.getString(R.string.mcq_voice_feedback_unrecognized, heard),
-                    isSuccess = false
-                )
-            }
-            return
+            // Silently ignore unrelated chatter, side conversations, and background noise
+            return false
         }
 
         _state.update { it.copy(voicePartialText = "") }
 
         when (val cmd = match.command) {
             is McqVoiceCommand.SelectOption -> {
-                val question = snap.currentQuestion ?: return
+                val question = snap.currentQuestion ?: return false
                 if (snap.mode == ExamMode.PRACTICE && question.id in snap.revealedQuestionIds) {
                     showVoiceBanner(
                         application.getString(R.string.mcq_voice_feedback_locked_practice),
@@ -934,6 +929,7 @@ class McqExamViewModel(
                 showVoiceBanner(application.getString(R.string.mcq_voice_feedback_repeat), isSuccess = true)
             }
         }
+        return true
     }
 
     private fun showVoiceBanner(message: String, isSuccess: Boolean) {

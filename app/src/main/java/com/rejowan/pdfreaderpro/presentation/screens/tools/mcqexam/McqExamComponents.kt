@@ -123,6 +123,7 @@ import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.ExamMode
 import com.rejowan.pdfreaderpro.domain.model.McqQuestion
+import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
 import androidx.compose.material.icons.rounded.Stop
 import kotlinx.coroutines.delay
 
@@ -240,9 +241,13 @@ fun LandscapeTeacherQuizStage(
                                 .weight(1f)
                                 .widthIn(min = 96.dp)
                         ) {
+                            val examTitle = state.selectedExam?.title.orEmpty()
                             Text(
-                                text = state.selectedExam?.title.orEmpty(),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                text = examTitle,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = resolveFontFamilyForText(examTitle)
+                                ),
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -628,6 +633,7 @@ fun LandscapeTeacherQuizStage(
                                     Text(
                                         text = question.question,
                                         style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = resolveFontFamilyForText(question.question),
                                             fontSize = ((if (isCompactLeft) 16f else 18.5f) * fontScale).sp,
                                             lineHeight = ((if (isCompactLeft) 22f else 25.5f) * fontScale).sp,
                                             fontWeight = FontWeight.SemiBold
@@ -689,6 +695,7 @@ fun LandscapeTeacherQuizStage(
                                         Text(
                                             text = question.explanation,
                                             style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = resolveFontFamilyForText(question.explanation),
                                                 fontSize = (13.5f * fontScale).sp,
                                                 lineHeight = (19.5f * fontScale).sp
                                             ),
@@ -1536,9 +1543,13 @@ fun QuizScorecardScreen(
                         }
                     }
 
+                    val resultExamTitle = state.selectedExam?.title.orEmpty().ifBlank { "MCQ পরীক্ষা" }
                     Text(
-                        text = state.selectedExam?.title.orEmpty().ifBlank { "MCQ পরীক্ষা" },
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        text = resultExamTitle,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = resolveFontFamilyForText(resultExamTitle)
+                        ),
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -2096,6 +2107,7 @@ fun QuizScorecardScreen(
                                             Text(
                                                 text = q.question,
                                                 style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontFamily = resolveFontFamilyForText(q.question),
                                                     fontWeight = FontWeight.SemiBold,
                                                     fontSize = (14.5f + reviewFontBoost).sp,
                                                     lineHeight = (20.5f + reviewFontBoost * 1.2f).sp
@@ -2119,6 +2131,7 @@ fun QuizScorecardScreen(
                                                     Text(
                                                         text = stringResource(R.string.mcq_your_answer_format, pickedLabel),
                                                         style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontFamily = resolveFontFamilyForText(pickedLabel),
                                                             fontSize = (12.5f + reviewFontBoost * 0.7f).sp,
                                                             lineHeight = (18f + reviewFontBoost * 0.8f).sp
                                                         ),
@@ -2137,6 +2150,7 @@ fun QuizScorecardScreen(
                                                 Text(
                                                     text = stringResource(R.string.mcq_correct_answer_format, "$correctLetter: $correctText"),
                                                     style = MaterialTheme.typography.bodySmall.copy(
+                                                        fontFamily = resolveFontFamilyForText(correctText),
                                                         fontWeight = FontWeight.SemiBold,
                                                         fontSize = (12.5f + reviewFontBoost * 0.7f).sp,
                                                         lineHeight = (18f + reviewFontBoost * 0.8f).sp
@@ -2167,6 +2181,7 @@ fun QuizScorecardScreen(
                                                     Text(
                                                         text = q.explanation,
                                                         style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontFamily = resolveFontFamilyForText(q.explanation),
                                                             fontSize = (12.5f + reviewFontBoost * 0.8f).sp,
                                                             lineHeight = (18.5f + reviewFontBoost).sp
                                                         ),
@@ -2353,6 +2368,7 @@ private fun QuizOptionCard(
                 Text(
                     text = optionText,
                     style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = resolveFontFamilyForText(optionText),
                         fontSize = (14.5f * fontScale).sp,
                         lineHeight = (19.5f * fontScale).sp,
                         fontWeight = FontWeight.Medium
@@ -2446,6 +2462,7 @@ private fun FocusedMistakeExplanationPane(
                 Text(
                     text = pickedText,
                     style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = resolveFontFamilyForText(pickedText),
                         fontSize = (13.5f * fontScale).sp,
                         lineHeight = (18f * fontScale).sp,
                         fontWeight = FontWeight.Medium
@@ -2499,6 +2516,7 @@ private fun FocusedMistakeExplanationPane(
                 Text(
                     text = correctText,
                     style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = resolveFontFamilyForText(correctText),
                         fontSize = (13.5f * fontScale).sp,
                         lineHeight = (18f * fontScale).sp,
                         fontWeight = FontWeight.SemiBold
@@ -2580,11 +2598,13 @@ private fun FocusedMistakeExplanationPane(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                 ) {
+                    val mistakeExplanation = question.explanation.ifBlank {
+                        stringResource(R.string.mcq_default_explanation_fallback, "$correctLetter — $correctText")
+                    }
                     Text(
-                        text = question.explanation.ifBlank {
-                            stringResource(R.string.mcq_default_explanation_fallback, "$correctLetter — $correctText")
-                        },
+                        text = mistakeExplanation,
                         style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = resolveFontFamilyForText(mistakeExplanation),
                             fontSize = (14.5f * fontScale).sp,
                             lineHeight = (21.5f * fontScale).sp
                         ),

@@ -34,6 +34,8 @@ class McqVoiceCoordinator(
     private var isDestroyed = false
     private var lastEmittedStatus: VoiceListenStatus? = null
     private var lastEmittedPartial: String = ""
+    private var suppressCurrentUtteranceResults = false
+    private var lastMatchedAtMs = 0L
 
     val isRecognitionAvailable: Boolean = runCatching {
         SpeechRecognizer.isRecognitionAvailable(context)
@@ -42,6 +44,26 @@ class McqVoiceCoordinator(
     private val restartRunnable = Runnable {
         if (!isDestroyed && canListenNow() && !isListeningActive) {
             startListeningInternal()
+        }
+    }
+
+    /**
+     * Called by the host screen whenever a partial hypothesis immediately matched a valid command.
+     * Cancels the rest of the current utterance so it isn't double-dispatched on final onResults,
+     * and quickly restarts listening for the next command.
+     */
+    fun notifyCommandMatched() {
+        mainHandler.post {
+            if (isDestroyed) return@post
+            val now = System.currentTimeMillis()
+            lastMatchedAtMs = now
+            suppressCurrentUtteranceResults = true
+            isListeningActive = false
+            runCatching { speechRecognizer?.cancel() }
+            if (canListenNow()) {
+                emitStatus(VoiceListenStatus.LISTENING, "")
+                scheduleRestart(delayMs = 190L)
+            }
         }
     }
 
@@ -159,12 +181,15 @@ class McqVoiceCoordinator(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1100L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 850L)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 8)
+            // Snappy end-of-speech thresholds tuned for short option/command utterances
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 220L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 380L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 560L)
         }
 
         runCatching {
+            suppressCurrentUtteranceResults = false
             isListeningActive = true
             // Keep UI status calmly LISTENING without wiping or flipping layout during silent cycles.
             emitStatus(VoiceListenStatus.LISTENING, "")
@@ -220,27 +245,27 @@ class McqVoiceCoordinator(
                     if (languageMode == VoiceLanguageMode.AUTO && consecutiveFailures % 2 == 0) {
                         autoUseAlternateLocale = !autoUseAlternateLocale
                     }
-                    // Keep LISTENING calmly so the header/screen never shakes during normal pauses.
-                    val backoffMs = (420L * consecutiveFailures).coerceAtMost(1800L)
+                    // Keep restart crisp so voice commands stay responsive
+                    val backoffMs = (200L * consecutiveFailures).coerceAtMost(650L)
                     scheduleRestart(backoffMs)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
                     runCatching { speechRecognizer?.cancel() }
-                    consecutiveFailures = (consecutiveFailures + 1).coerceAtMost(5)
-                    scheduleRestart(750L)
+                    consecutiveFailures = (consecutiveFailures + 1).coerceAtMost(4)
+                    scheduleRestart(380L)
                 }
                 SpeechRecognizer.ERROR_CLIENT -> {
                     runCatching { speechRecognizer?.destroy() }
                     speechRecognizer = null
                     consecutiveFailures = (consecutiveFailures + 1).coerceAtMost(4)
-                    scheduleRestart(650L)
+                    scheduleRestart(360L)
                 }
                 else -> {
                     consecutiveFailures = (consecutiveFailures + 1).coerceAtMost(5)
                     if (consecutiveFailures >= 3) {
                         emitStatus(VoiceListenStatus.ERROR, "")
                     }
-                    scheduleRestart(1400L)
+                    scheduleRestart(700L)
                 }
             }
         }
@@ -248,21 +273,29 @@ class McqVoiceCoordinator(
         override fun onResults(results: Bundle?) {
             isListeningActive = false
             consecutiveFailures = 0
+            val suppressed = suppressCurrentUtteranceResults
+            suppressCurrentUtteranceResults = false
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-            if (matches.isNotEmpty()) {
+            if (!suppressed && matches.isNotEmpty()) {
                 onHypotheses(matches, false)
             }
             if (canListenNow()) {
                 emitStatus(VoiceListenStatus.LISTENING, "")
-                scheduleRestart(300L)
+                scheduleRestart(120L)
             }
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
+            if (!canListenNow() || suppressCurrentUtteranceResults) return
             val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+            if (matches.isEmpty()) return
             val top = matches.firstOrNull().orEmpty().trim()
-            if (top.isNotBlank() && canListenNow()) {
+            if (top.isNotBlank()) {
                 emitStatus(VoiceListenStatus.LISTENING, top)
+                // Avoid firing right on top of a just-matched command
+                if (System.currentTimeMillis() - lastMatchedAtMs >= 320L) {
+                    onHypotheses(matches, true)
+                }
             }
         }
 

@@ -119,29 +119,29 @@ object McqVoiceCommandParser {
     )
 
     private val optionExplicitMap: Map<String, Int> = mapOf(
-        // Option A (0) — English, Bengali, numerals, slurred STT homophones
+        // Option A (0) — English, Bengali, numerals, elongated/slurred STT homophones
         "a" to 0, "alpha" to 0, "alfa" to 0, "eh" to 0, "ay" to 0, "ey" to 0, "ei" to 0, "ae" to 0, "aa" to 0, "ah" to 0,
         "1" to 0, "one" to 0, "won" to 0, "wan" to 0, "first" to 0, "1st" to 0, "ek" to 0, "ak" to 0, "eck" to 0,
-        "ক" to 0, "কা" to 0, "কো" to 0, "কে" to 0, "এ" to 0, "এই" to 0, "অ্যা" to 0, "আই" to 0, "আ" to 0,
-        "১" to 0, "এক" to 0, "ইক" to 0, "এএক" to 0, "প্রথম" to 0, "ওয়ান" to 0, "ওয়ান" to 0,
+        "ক" to 0, "কা" to 0, "কো" to 0, "কে" to 0, "এ" to 0, "এই" to 0, "অ্যা" to 0, "আই" to 0, "আ" to 0, "এয়" to 0, "এয়" to 0,
+        "১" to 0, "এক" to 0, "ইক" to 0, "এএক" to 0, "একে" to 0, "প্রথম" to 0, "ওয়ান" to 0, "ওয়ান" to 0, "অন" to 0,
         "ko" to 0, "ka" to 0, "k" to 0, "ke" to 0,
         // Option B (1)
-        "b" to 1, "bravo" to 1, "beta" to 1, "be" to 1, "bee" to 1, "bi" to 1, "beee" to 1, "bii" to 1,
+        "b" to 1, "bravo" to 1, "beta" to 1, "be" to 1, "bee" to 1, "bi" to 1, "bii" to 1, "bie" to 1, "bei" to 1,
         "v" to 1, "vi" to 1, "vee" to 1, "we" to 1, "pea" to 1, "bay" to 1,
-        "2" to 1, "two" to 1, "second" to 1, "2nd" to 1, "dui" to 1, "doo" to 1, "tu" to 1, "tue" to 1,
-        "খ" to 1, "খা" to 1, "খো" to 1, "খে" to 1, "বি" to 1, "বী" to 1, "বে" to 1, "ভি" to 1, "ভী" to 1,
-        "২" to 1, "দুই" to 1, "দু" to 1, "দুয়ে" to 1, "দ্বিতীয়" to 1, "দ্বিতীয়" to 1, "টু" to 1,
+        "2" to 1, "two" to 1, "second" to 1, "2nd" to 1, "dui" to 1, "duy" to 1, "doo" to 1, "tu" to 1, "tue" to 1,
+        "খ" to 1, "খা" to 1, "খো" to 1, "খে" to 1, "বি" to 1, "বিই" to 1, "বী" to 1, "বে" to 1, "বিয়" to 1, "বিয়" to 1, "ভি" to 1, "ভী" to 1, "ভিই" to 1,
+        "২" to 1, "দুই" to 1, "দুইই" to 1, "দু" to 1, "দুয়ে" to 1, "দুয়ে" to 1, "দ্বিতীয়" to 1, "দ্বিতীয়" to 1, "টু" to 1,
         "kho" to 1, "kha" to 1, "kh" to 1,
         // Option C (2)
-        "c" to 2, "charlie" to 2, "see" to 2, "sea" to 2, "si" to 2, "cee" to 2, "she" to 2, "ci" to 2,
-        "3" to 2, "three" to 2, "tree" to 2, "free" to 2, "third" to 2, "3rd" to 2, "tin" to 2, "teen" to 2, "theen" to 2,
-        "গ" to 2, "গা" to 2, "গো" to 2, "গে" to 2, "সি" to 2, "সী" to 2, "ছি" to 2, "ছী" to 2, "শি" to 2, "সে" to 2, "স" to 2,
-        "৩" to 2, "তিন" to 2, "তীণ" to 2, "তিনন" to 2, "তৃতীয়" to 2, "তৃতীয়" to 2, "থ্রি" to 2, "থ্রী" to 2, "ট্রি" to 2,
+        "c" to 2, "charlie" to 2, "see" to 2, "sea" to 2, "si" to 2, "sii" to 2, "cee" to 2, "cie" to 2, "she" to 2, "ci" to 2, "cii" to 2,
+        "3" to 2, "three" to 2, "tree" to 2, "free" to 2, "third" to 2, "3rd" to 2, "tin" to 2, "teen" to 2, "tiin" to 2, "theen" to 2,
+        "গ" to 2, "গা" to 2, "গো" to 2, "গে" to 2, "সি" to 2, "সিই" to 2, "সী" to 2, "ছি" to 2, "ছিই" to 2, "ছী" to 2, "শি" to 2, "শিই" to 2, "সে" to 2, "স" to 2,
+        "৩" to 2, "তিন" to 2, "তিইন" to 2, "তীন" to 2, "তীণ" to 2, "তিণ" to 2, "তৃতীয়" to 2, "তৃতীয়" to 2, "থ্রি" to 2, "থ্রী" to 2, "ট্রি" to 2,
         "go" to 2, "ga" to 2, "g" to 2,
         // Option D (3)
-        "d" to 3, "delta" to 3, "dee" to 3, "di" to 3, "day" to 3, "de" to 3, "tea" to 3, "tee" to 3, "ti" to 3,
+        "d" to 3, "delta" to 3, "dee" to 3, "di" to 3, "dii" to 3, "die" to 3, "day" to 3, "de" to 3, "tea" to 3, "tee" to 3, "ti" to 3,
         "4" to 3, "four" to 3, "fourth" to 3, "4th" to 3, "char" to 3, "chaar" to 3, "car" to 3, "far" to 3, "fore" to 3,
-        "ঘ" to 3, "ঘা" to 3, "ঘো" to 3, "ঘে" to 3, "ডি" to 3, "ডী" to 3, "দে" to 3, "টি" to 3, "টী" to 3, "দি" to 3, "দী" to 3, "ধি" to 3, "ধী" to 3, "দ" to 3,
+        "ঘ" to 3, "ঘা" to 3, "ঘো" to 3, "ঘে" to 3, "ডি" to 3, "ডিই" to 3, "ডী" to 3, "দে" to 3, "টি" to 3, "টী" to 3, "দি" to 3, "দিই" to 3, "দী" to 3, "ধি" to 3, "ধী" to 3, "দ" to 3,
         "৪" to 3, "চার" to 3, "চাৰ" to 3, "চারি" to 3, "চতুর্থ" to 3, "ফোর" to 3, "ফর" to 3,
         "gho" to 3, "gha" to 3, "gh" to 3
     )
@@ -162,10 +162,11 @@ object McqVoiceCommandParser {
     fun parseHypotheses(
         hypotheses: List<String>,
         currentQuestion: McqQuestion?,
-        isPendingSubmitConfirm: Boolean
+        isPendingSubmitConfirm: Boolean,
+        isPartial: Boolean = false
     ): ParsedVoiceMatch? {
         for (raw in hypotheses) {
-            val cmd = parseSingle(raw, currentQuestion, isPendingSubmitConfirm)
+            val cmd = parseSingle(raw, currentQuestion, isPendingSubmitConfirm, isPartial)
             if (cmd != null) {
                 return ParsedVoiceMatch(command = cmd, matchedTranscript = raw.trim())
             }
@@ -176,39 +177,57 @@ object McqVoiceCommandParser {
     fun parseSingle(
         rawTranscript: String,
         currentQuestion: McqQuestion?,
-        isPendingSubmitConfirm: Boolean
+        isPendingSubmitConfirm: Boolean,
+        isPartial: Boolean = false
     ): McqVoiceCommand? {
         val cleaned = normalizeText(rawTranscript)
         if (cleaned.isBlank()) return null
 
-        // 1. Handle confirmation state first so "Yes/No" works cleanly.
+        // 1. Handle confirmation state first so "Yes/No" works cleanly (final only for safety in partial mode).
         if (isPendingSubmitConfirm) {
-            if (cleaned in confirmPhrases || containsAnyPhrase(cleaned, confirmPhrases)) {
+            if (cleaned in confirmPhrases || (!isPartial && containsAnyPhrase(cleaned, confirmPhrases))) {
                 return McqVoiceCommand.ConfirmSubmit
             }
-            if (cleaned in cancelPhrases || containsAnyPhrase(cleaned, cancelPhrases)) {
+            if (cleaned in cancelPhrases || (!isPartial && containsAnyPhrase(cleaned, cancelPhrases))) {
                 return McqVoiceCommand.CancelSubmit
             }
         }
 
-        // 2. Navigation & control commands
-        if (matchesCommandSet(cleaned, submitPhrases)) return McqVoiceCommand.SubmitExam
-        if (matchesCommandSet(cleaned, clearPhrases)) return McqVoiceCommand.ClearAnswer
-        if (matchesCommandSet(cleaned, previousPhrases)) return McqVoiceCommand.PreviousQuestion
-        if (matchesCommandSet(cleaned, nextPhrases)) return McqVoiceCommand.NextQuestion
-        if (matchesCommandSet(cleaned, repeatPhrases)) return McqVoiceCommand.RepeatQuestion
+        // Ignore long background conversation/chatter sentences for option/command triggers
+        val tokenCount = cleaned.split(' ').count { it.isNotBlank() }
+        val maxOptionTokens = currentQuestion?.options?.maxOfOrNull {
+            normalizeText(it).split(' ').count { t -> t.isNotBlank() }
+        } ?: 4
+        if (tokenCount > maxOf(6, maxOptionTokens + 2)) {
+            return null
+        }
 
-        // 3. Explicit Option A/B/C/D or ক/খ/গ/ঘ or 1/2/3/4
-        parseExplicitOption(cleaned)?.let { idx ->
-            val maxOptions = currentQuestion?.options?.count { it.isNotBlank() } ?: 4
-            if (idx in 0 until maxOptions) {
-                return McqVoiceCommand.SelectOption(idx)
+        // 2. Navigation & control commands (skip short ambiguous partials like "go")
+        if (!isPartial || tokenCount <= 2) {
+            if (matchesCommandSet(cleaned, submitPhrases)) return McqVoiceCommand.SubmitExam
+            if (matchesCommandSet(cleaned, clearPhrases)) return McqVoiceCommand.ClearAnswer
+            if (matchesCommandSet(cleaned, previousPhrases)) return McqVoiceCommand.PreviousQuestion
+            if (matchesCommandSet(cleaned, nextPhrases)) return McqVoiceCommand.NextQuestion
+            if (matchesCommandSet(cleaned, repeatPhrases)) return McqVoiceCommand.RepeatQuestion
+        }
+
+        // 3. Explicit Option A/B/C/D or ক/খ/গ/ঘ or 1/2/3/4 (only short focused utterances)
+        if (tokenCount <= 4) {
+            parseExplicitOption(cleaned)?.let { idx ->
+                val maxOptions = currentQuestion?.options?.count { it.isNotBlank() } ?: 4
+                if (idx in 0 until maxOptions) {
+                    return McqVoiceCommand.SelectOption(idx)
+                }
             }
         }
 
         // 4. Spoken option text match (when the speaker speaks the actual answer words)
         if (currentQuestion != null) {
-            matchSpokenOptionText(cleaned, currentQuestion)?.let { idx ->
+            matchSpokenOptionText(
+                cleaned = cleaned,
+                question = currentQuestion,
+                minConfidence = if (isPartial) 0.76 else 0.58
+            )?.let { idx ->
                 return McqVoiceCommand.SelectOption(idx)
             }
         }
@@ -295,16 +314,22 @@ object McqVoiceCommandParser {
 
     fun hasBengaliScript(text: String): Boolean = text.any { it in '\u0980'..'\u09FF' }
 
-    private fun parseExplicitOption(cleaned: String): Int? {
-        optionExplicitMap[cleaned]?.let { return it }
+    private fun lookupOptionToken(token: String): Int? {
+        optionExplicitMap[token]?.let { return it }
+        val collapsed = collapseElongations(token)
+        optionExplicitMap[collapsed]?.let { return it }
+        val noDiacritics = collapsed.replace("ঁ", "").replace("্", "").trim()
+        optionExplicitMap[noDiacritics]?.let { return it }
+        val phonetic = canonicalizePhonetic(noDiacritics)
+        optionExplicitMap[phonetic]?.let { return it }
+        return null
+    }
 
-        // Handle ultra-short casual single-character/two-character pronunciations directly
-        // even when spoken with surrounding vowel noise or trailing Bengali hosonto/chandrabindu.
-        val compacted = cleaned.replace("ঁ", "").replace("্", "").trim()
-        optionExplicitMap[compacted]?.let { return it }
+    private fun parseExplicitOption(cleaned: String): Int? {
+        lookupOptionToken(cleaned)?.let { return it }
 
         val rawTokens = cleaned.split(' ').filter { it.isNotBlank() }
-        if (rawTokens.isEmpty()) return null
+        if (rawTokens.isEmpty() || rawTokens.size > 4) return null
 
         val hadPrefixWord = rawTokens.any {
             it == "option" || it == "answer" || it == "number" || it == "no" ||
@@ -315,31 +340,30 @@ object McqVoiceCommandParser {
         val strippedTokens = rawTokens.filterNot { it in fillerTokens || it == "নং" || it == "টা" || it == "টি" }
         if (strippedTokens.size == 1) {
             val single = strippedTokens.first()
-            optionExplicitMap[single]?.let { return it }
-            val singleClean = single.replace("ঁ", "").replace("্", "")
-            optionExplicitMap[singleClean]?.let { return it }
+            lookupOptionToken(single)?.let { return it }
             if (hadPrefixWord || single in setOf("to", "too", "for")) {
                 optionPrefixedPairMap[single]?.let { return it }
-                optionPrefixedPairMap[singleClean]?.let { return it }
+                optionPrefixedPairMap[collapseElongations(single)]?.let { return it }
             }
-            // Mildly slurred phonetic fallback for single token (distance <= 1 for 4+ char words)
-            fuzzyMatchOptionToken(singleClean)?.let { return it }
+            // Mildly slurred phonetic fallback for single token
+            fuzzyMatchOptionToken(collapseElongations(single))?.let { return it }
         }
 
-        // Handle short forms like "option b", "a please", "ক নম্বর", "answer c", "এ হবে", "দুই দাও"
-        if (rawTokens.size <= 4 && strippedTokens.isNotEmpty()) {
-            val candidateTokens = strippedTokens.filterNot { it == "হবে" || it == "হচ্ছে" || it == "নাকি" || it == "না" || it == "is" || it == "it" }
+        // Handle short forms like "option b", "a please", "ক নম্বর", "answer c", "এ হবে", "দুই দাও", "তিইন হবে"
+        if (strippedTokens.isNotEmpty()) {
+            val candidateTokens = strippedTokens.filterNot {
+                it == "হবে" || it == "হচ্ছে" || it == "নাকি" || it == "না" || it == "হয়" || it == "হয়" ||
+                    it == "is" || it == "it" || it == "the" || it == "say"
+            }
             if (candidateTokens.size in 1..2) {
                 for (tok in candidateTokens) {
-                    optionExplicitMap[tok]?.let { return it }
-                    val tClean = tok.replace("ঁ", "").replace("্", "")
-                    optionExplicitMap[tClean]?.let { return it }
+                    lookupOptionToken(tok)?.let { return it }
                     if (hadPrefixWord) {
                         optionPrefixedPairMap[tok]?.let { return it }
                     }
                 }
                 if (candidateTokens.size == 1) {
-                    fuzzyMatchOptionToken(candidateTokens.first())?.let { return it }
+                    fuzzyMatchOptionToken(collapseElongations(candidateTokens.first()))?.let { return it }
                 }
             }
         }
@@ -385,12 +409,19 @@ object McqVoiceCommandParser {
         return prev[b.length]
     }
 
-    private fun matchSpokenOptionText(cleaned: String, question: McqQuestion): Int? {
+    private fun matchSpokenOptionText(
+        cleaned: String,
+        question: McqQuestion,
+        minConfidence: Double = 0.58
+    ): Int? {
         val spokenTokens = cleaned.split(' ')
             .filter { it.isNotBlank() && it !in fillerTokens }
         if (spokenTokens.isEmpty()) return null
         val meaningfulSpoken = spokenTokens.joinToString(" ")
-        if (meaningfulSpoken.length < 3) return null
+        if (meaningfulSpoken.length < 2) return null
+
+        val spokenPhonetic = canonicalizePhonetic(meaningfulSpoken)
+        val spokenPhoneticTokens = spokenTokens.map { canonicalizePhonetic(it) }
 
         var bestIndex = -1
         var bestScore = 0.0
@@ -400,26 +431,32 @@ object McqVoiceCommandParser {
             if (rawOption.isBlank()) return@forEachIndexed
             val normOption = normalizeText(rawOption)
             if (normOption.isBlank()) return@forEachIndexed
+            val optPhonetic = canonicalizePhonetic(normOption)
 
             val score = when {
-                normOption == meaningfulSpoken || normOption == cleaned -> 1.0
-                normOption.contains(meaningfulSpoken) && meaningfulSpoken.length >= 3 -> {
-                    0.82 + (meaningfulSpoken.length.toDouble() / normOption.length.coerceAtLeast(1)) * 0.14
+                normOption == meaningfulSpoken || normOption == cleaned || optPhonetic == spokenPhonetic -> 1.0
+                (normOption.contains(meaningfulSpoken) || optPhonetic.contains(spokenPhonetic)) &&
+                    meaningfulSpoken.length >= 3 -> {
+                    0.80 + (spokenPhonetic.length.toDouble() / optPhonetic.length.coerceAtLeast(1)) * 0.16
+                }
+                (meaningfulSpoken.length >= 4 && spokenPhonetic.length <= optPhonetic.length + 2 &&
+                    levenshteinDistance(spokenPhonetic, optPhonetic) <= 2) -> {
+                    0.84
                 }
                 else -> {
-                    val optTokens = normOption.split(' ').filter { it.isNotBlank() }.toSet()
+                    val optTokens = optPhonetic.split(' ').filter { it.isNotBlank() }.toSet()
                     if (optTokens.isEmpty()) 0.0 else {
-                        val tokenScore = spokenTokens.sumOf { st ->
+                        val tokenScore = spokenPhoneticTokens.sumOf { st ->
                             when {
                                 st in optTokens -> 1.0
                                 st.length >= 3 && optTokens.any { ot ->
                                     val maxEdits = if (maxOf(st.length, ot.length) >= 6) 2 else 1
                                     levenshteinDistance(st, ot) <= maxEdits
-                                } -> 0.82
+                                } -> 0.84
                                 else -> 0.0
                             }
                         }
-                        tokenScore / maxOf(spokenTokens.size, optTokens.size)
+                        tokenScore / maxOf(spokenPhoneticTokens.size, optTokens.size)
                     }
                 }
             }
@@ -433,8 +470,37 @@ object McqVoiceCommandParser {
             }
         }
 
-        val isConfident = bestIndex >= 0 && bestScore >= 0.60 && (bestScore - secondBestScore) >= 0.12
+        val isConfident = bestIndex >= 0 && bestScore >= minConfidence && (bestScore - secondBestScore) >= 0.12
         return if (isConfident) bestIndex else null
+    }
+
+    private fun collapseElongations(token: String): String {
+        if (token.length <= 1) return token
+        val sb = StringBuilder(token.length)
+        var prev = '\u0000'
+        for (ch in token) {
+            // Collapse 2+ identical consecutive Latin or Bengali vowels/chars (e.g. বিইই -> বিই, beeee -> be, তিইইন -> তিন)
+            if (ch == prev && ch !in '0'..'9') continue
+            sb.append(ch)
+            prev = ch
+        }
+        return sb.toString()
+    }
+
+    private fun canonicalizePhonetic(raw: String): String {
+        return raw
+            .replace("য়", "য়")
+            .replace("ড়", "ড়")
+            .replace("ঢ়", "ঢ়")
+            .replace("ী", "ি")
+            .replace("ূ", "ু")
+            .replace("ণ", "ন")
+            .replace("শ", "স")
+            .replace("ষ", "স")
+            .replace("ঁ", "")
+            .replace("ো", "ো")
+            .let { collapseElongations(it) }
+            .trim()
     }
 
     private fun matchesCommandSet(cleaned: String, phrases: Set<String>): Boolean {
