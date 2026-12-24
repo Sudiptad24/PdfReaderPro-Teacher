@@ -38,8 +38,11 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CastForEducation
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Numbers
@@ -107,7 +110,10 @@ fun MoreOptionsSheet(
     onToolsClick: () -> Unit,
     onDocumentInfoClick: () -> Unit,
     onDismiss: () -> Unit,
-    onClassModeClick: (() -> Unit)? = null
+    onClassModeClick: (() -> Unit)? = null,
+    onImportAnnotationsJsonClick: (() -> Unit)? = null,
+    onExportAnnotationsJsonClick: (() -> Unit)? = null,
+    onSavePcStudioClick: (() -> Unit)? = null
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -131,7 +137,10 @@ fun MoreOptionsSheet(
             onToolsClick = onToolsClick,
             onDocumentInfoClick = onDocumentInfoClick,
             onDismiss = onDismiss,
-            onClassModeClick = onClassModeClick
+            onClassModeClick = onClassModeClick,
+            onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
+            onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
+            onSavePcStudioClick = onSavePcStudioClick
         )
     } else {
         MoreOptionsBottomSheet(
@@ -152,7 +161,10 @@ fun MoreOptionsSheet(
             onToolsClick = onToolsClick,
             onDocumentInfoClick = onDocumentInfoClick,
             onDismiss = onDismiss,
-            onClassModeClick = onClassModeClick
+            onClassModeClick = onClassModeClick,
+            onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
+            onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
+            onSavePcStudioClick = onSavePcStudioClick
         )
     }
 }
@@ -177,7 +189,10 @@ private fun MoreOptionsBottomSheet(
     onToolsClick: () -> Unit,
     onDocumentInfoClick: () -> Unit,
     onDismiss: () -> Unit,
-    onClassModeClick: (() -> Unit)? = null
+    onClassModeClick: (() -> Unit)? = null,
+    onImportAnnotationsJsonClick: (() -> Unit)? = null,
+    onExportAnnotationsJsonClick: (() -> Unit)? = null,
+    onSavePcStudioClick: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState()
 
@@ -207,6 +222,9 @@ private fun MoreOptionsBottomSheet(
             onDocumentInfoClick = onDocumentInfoClick,
             onDismiss = onDismiss,
             onClassModeClick = onClassModeClick,
+            onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
+            onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
+            onSavePcStudioClick = onSavePcStudioClick,
             modifier = Modifier.padding(bottom = 24.dp)
         )
     }
@@ -231,7 +249,10 @@ private fun MoreOptionsSideSheet(
     onToolsClick: () -> Unit,
     onDocumentInfoClick: () -> Unit,
     onDismiss: () -> Unit,
-    onClassModeClick: (() -> Unit)? = null
+    onClassModeClick: (() -> Unit)? = null,
+    onImportAnnotationsJsonClick: (() -> Unit)? = null,
+    onExportAnnotationsJsonClick: (() -> Unit)? = null,
+    onSavePcStudioClick: (() -> Unit)? = null
 ) {
     // Back closes the panel the same way tapping outside it does.
     BackHandler { onDismiss() }
@@ -300,6 +321,9 @@ private fun MoreOptionsSideSheet(
                     onDocumentInfoClick = onDocumentInfoClick,
                     onDismiss = onDismiss,
                     onClassModeClick = onClassModeClick,
+                    onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
+                    onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
+                    onSavePcStudioClick = onSavePcStudioClick,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -333,6 +357,9 @@ private fun MoreOptionsSheetContent(
     onDocumentInfoClick: () -> Unit,
     onDismiss: () -> Unit,
     onClassModeClick: (() -> Unit)? = null,
+    onImportAnnotationsJsonClick: (() -> Unit)? = null,
+    onExportAnnotationsJsonClick: (() -> Unit)? = null,
+    onSavePcStudioClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -425,6 +452,54 @@ private fun MoreOptionsSheetContent(
                 animationDelay = 35
             )
 
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        if (onImportAnnotationsJsonClick != null) {
+            OptionItem(
+                icon = Icons.Rounded.FileUpload,
+                title = stringResource(R.string.import_annotations_json_title),
+                subtitle = stringResource(R.string.import_annotations_json_desc),
+                accentColor = AccentBlue,
+                onClick = {
+                    onDismiss()
+                    onImportAnnotationsJsonClick()
+                },
+                animationDelay = 36,
+                modifier = Modifier.testTag("more_options_import_annotations_json")
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        if (hasHighlights && onExportAnnotationsJsonClick != null) {
+            OptionItem(
+                icon = Icons.Rounded.FileDownload,
+                title = stringResource(R.string.export_annotations_json_title),
+                subtitle = stringResource(R.string.export_annotations_json_desc),
+                accentColor = AccentAmber,
+                onClick = {
+                    onDismiss()
+                    onExportAnnotationsJsonClick()
+                },
+                animationDelay = 37,
+                modifier = Modifier.testTag("more_options_export_annotations_json")
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        if (onSavePcStudioClick != null) {
+            OptionItem(
+                icon = Icons.Rounded.LaptopMac,
+                title = stringResource(R.string.save_pc_studio_title),
+                subtitle = stringResource(R.string.save_pc_studio_desc),
+                accentColor = AccentPurple,
+                onClick = {
+                    onDismiss()
+                    onSavePcStudioClick()
+                },
+                animationDelay = 37,
+                modifier = Modifier.testTag("more_options_save_pc_studio")
+            )
             Spacer(modifier = Modifier.height(6.dp))
         }
 

@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Reader Pro — PC Studio (Windows 10 / Browser)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #0f141e;
+      --surface: #171e2c;
+      --surface-2: #1f293b;
+      --border: #2c3850;
+      --text: #eef2f8;
+      --muted: #9aa7bd;
+      --accent: #38bdf8;
+      --accent-ink: #07131e;
+      --danger: #f87171;
+      --success: #34d399;
+      --pin: #ef4444;
+      --note-font: "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+    }
+    [data-theme="light"] {
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --surface-2: #f4f7fb;
+      --border: #d5dce7;
+      --text: #111827;
+      --muted: #526075;
+      --accent: #0284c7;
+      --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--note-font);
+      overflow: hidden;
+    }
+    button, input, textarea, select {
+      font-family: inherit;
+      color: inherit;
+    }
+    .app {
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      grid-template-columns: 1fr 310px;
+      height: 100vh;
+    }
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #34d399);
+    }
+    .sep {
+      width: 1px; height: 26px; background: var(--border); margin: 0 2px; flex-shrink: 0;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      height: 34px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px; font-weight: 600;
+      cursor: pointer; flex-shrink: 0;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn:active { transform: scale(0.97); }
+    .btn.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .btn.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .btn.success {
+      background: #059669;
+      color: #fff;
+      border-color: transparent;
+    }
+    .btn.danger-outline {
+      color: var(--danger);
+      border-color: rgba(248,113,113,0.4);
+    }
+    .btn.icon-only { width: 34px; padding: 0; }
+    .swatches {
+      display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+    }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid transparent; cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.22);
+    }
+    .swatch.active { border-color: var(--text); transform: scale(1.12); }
+    .stage-wrap {
+      position: relative;
+      overflow: auto;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 24px 96px;
+      gap: 16px;
+    }
+    .empty-drop {
+      margin: auto;
+      max-width: 560px;
+      width: 100%;
+      padding: 40px 28px;
+      text-align: center;
+      border: 2px dashed var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+    }
+    .empty-drop.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .empty-drop h1 { margin: 0 0 10px; font-size: 22px; }
+    .empty-drop p { margin: 0 0 22px; color: var(--muted); line-height: 1.6; font-size: 14px; }
+    .page-card {
+      position: relative;
+      background: #fff;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+      border-radius: 4px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .page-card canvas.pdf-canvas {
+      display: block;
+      border-radius: 4px;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 4px;
+      touch-action: none;
+    }
+    .overlay svg.ink-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .hl-rect {
+      position: absolute;
+      border-radius: 3px;
+      mix-blend-mode: multiply;
+      cursor: pointer;
+      transition: outline 0.1s;
+    }
+    .hl-rect.has-note::after {
+      content: "";
+      position: absolute;
+      top: -5px; right: -5px;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #e53935;
+      border: 1.5px solid #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    .hl-rect:hover { outline: 2px solid #0284c7; }
+    .sticky-pin {
+      position: absolute;
+      width: 28px; height: 28px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: radial-gradient(circle at 35% 32%, #ff8a80, #e53935 58%, #8e0000);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.42);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 13px; font-weight: 700;
+      z-index: 5;
+    }
+    .sticky-pin:hover { transform: translate(-50%, -50%) scale(1.16); }
+    .freetext-chip {
+      position: absolute;
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.92);
+      border: 1px solid rgba(15,23,42,0.22);
+      color: #111827;
+      font-family: var(--note-font);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: pre-wrap;
+      max-width: 65%;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.16);
+      z-index: 4;
+    }
+    .drag-preview {
+      position: absolute;
+      border: 2px dashed #0284c7;
+      background: rgba(255,255,152,0.38);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .page-bar {
+      position: fixed;
+      bottom: 14px;
+      left: calc((100vw - 310px) / 2);
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+      z-index: 25;
+    }
+    .page-bar input[type="number"] {
+      width: 52px; height: 28px; text-align: center;
+      border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface-2); font-size: 12.5px; font-weight: 600;
+    }
+    .sidebar {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-head {
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    }
+    .tab {
+      height: 28px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface-2); font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .sidebar-list {
+      flex: 1; overflow-y: auto; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .item-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      cursor: pointer;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .item-card:hover { border-color: var(--accent); }
+    .item-meta {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: var(--muted); font-weight: 700;
+    }
+    .item-dot {
+      display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px;
+      vertical-align: middle; border: 1px solid rgba(0,0,0,0.2);
+    }
+    .item-body {
+      font-size: 13px; line-height: 1.45; word-break: break-word; white-space: pre-wrap;
+    }
+    .item-quote {
+      font-size: 11.5px; color: var(--muted); font-style: italic;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .item-actions {
+      display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px;
+    }
+    .mini-btn {
+      padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .mini-btn.del { color: var(--danger); }
+    .sidebar-foot {
+      padding: 10px 12px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 7px;
+      background: var(--surface);
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.58);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal h3 { margin: 0; font-size: 16px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .field input, .field textarea {
+      width: 100%; border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 9px 11px; font-size: 14px; outline: none;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--accent); }
+    .field textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      padding: 9px 16px; border-radius: 999px;
+      background: #111827; color: #fff; font-size: 13px; font-weight: 600;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 26px rgba(0,0,0,0.4);
+      z-index: 200; opacity: 0; pointer-events: none;
+      transition: opacity 0.18s;
+    }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .page-bar { left: 50%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-dot"></span>PDF Studio PC</div>
+      <button class="btn primary" id="btnOpenPdf" title="PDF ফাইল খুলুন">📂 PDF খুলুন</button>
+      <button class="btn" id="btnImportJson" title="অ্যাপ থেকে এক্সপোর্ট করা JSON ইমপোর্ট করুন">📥 JSON</button>
+      <span class="sep"></span>
+      <button class="btn active" data-tool="select" title="Select (V)">🖱️ Select</button>
+      <button class="btn" data-tool="highlight" title="Highlight &amp; Note (H)">🖍️ Highlight</button>
+      <button class="btn" data-tool="sticky" title="Sticky Note (S)">📌 Sticky</button>
+      <button class="btn" data-tool="ink" title="Draw Pen (D)">✏️ Draw</button>
+      <button class="btn" data-tool="freetext" title="Text Label (T)">🔤 Text</button>
+      <button class="btn danger-outline" data-tool="erase" title="Delete on click (E)">🗑️ Erase</button>
+      <span class="sep"></span>
+      <div class="swatches" id="hlSwatches" title="Highlight Colors (App Match)"></div>
+      <div class="swatches hidden" id="inkSwatches" title="Pen Colors"></div>
+      <input type="range" id="inkWidth" class="hidden" min="1.5" max="12" step="0.5" value="3.5" style="width:76px" title="Pen width" />
+      <span class="sep"></span>
+      <button class="btn icon-only" id="btnUndo" title="Undo (Ctrl+Z)">↩️</button>
+      <button class="btn" id="btnFont" title="বাংলা/ইংরেজি ফন্ট প্রিভিউ লোড করুন">Aa ফন্ট</button>
+      <button class="btn icon-only" id="btnTheme" title="Dark / Light Mode">☀️</button>
+    </header>
+
+    <main class="stage-wrap" id="stageWrap">
+      <div class="empty-drop" id="emptyDrop">
+        <h1>Windows 10 / PC PDF Studio</h1>
+        <p>
+          যেকোনো PDF এখানে টেনে আনুন অথবা <b>PDF খুলুন</b> বাটনে চাপ দিন।<br />
+          বড় স্ক্রিনে অ্যাপের হুবহু ৫ রঙের <b>Highlight + নোট</b>, <b>Sticky Note পিন</b>, <b>Draw পেন</b> ও <b>Text</b> যোগ করুন।<br />
+          শেষে <b>রেডি PDF</b> অথবা মোবাইল অ্যাপে এডিটেবল <b>JSON</b> ডাউনলোড করুন!
+        </p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn primary" id="btnOpenPdfHero" style="height:40px;padding:0 18px;font-size:14px">📂 PDF নির্বাচন করুন</button>
+          <button class="btn" id="btnLibStatus" style="height:40px;cursor:default">চেক করা হচ্ছে…</button>
+        </div>
+      </div>
+      <div id="pagesContainer" style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%"></div>
+    </main>
+
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:13.5px" id="countLabel">অ্যানোটেশন (0)</strong>
+          <span style="font-size:11px;color:var(--muted)" id="pdfNameLabel">কোনো PDF খোলা নেই</span>
+        </div>
+        <div class="tabs">
+          <button class="tab active" data-filter="all">সব</button>
+          <button class="tab" data-filter="hl">হাইলাইট</button>
+          <button class="tab" data-filter="sticky">স্টিকি</button>
+          <button class="tab" data-filter="ink">ড্র/টেক্সট</button>
+        </div>
+      </div>
+      <div class="sidebar-list" id="sidebarList"></div>
+      <div class="sidebar-foot">
+        <button class="btn success" id="btnExportPdf" style="width:100%;height:38px">⬇️ রেডি PDF ডাউনলোড (App Compatible)</button>
+        <button class="btn primary" id="btnExportJson" style="width:100%;height:36px">💾 এডিটেবল JSON এক্সপোর্ট</button>
+        <div class="hint">
+          💡 <b>রেডি PDF</b> সরাসরি অ্যাপে ওপেন করলেই দেখা ও ট্যাপ করে নোট পড়া যাবে (রিড-অনলি)।<br />
+          ✨ মোবাইল অ্যাপে <b>এডিট/রঙ বদলাতে</b> চাইলে <b>JSON</b> ফাইলটি অ্যাপে ইমপোর্ট করুন।
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="page-bar hidden" id="pageBar">
+    <button class="btn icon-only" id="btnPrevPage" title="আগের পেজ">◀</button>
+    <input type="number" id="pageInput" min="1" value="1" />
+    <span style="font-size:12px;color:var(--muted);padding:0 4px" id="totalPagesLabel">/ 1</span>
+    <button class="btn icon-only" id="btnNextPage" title="পরের পেজ">▶</button>
+    <span class="sep" style="height:20px"></span>
+    <button class="btn icon-only" id="btnZoomOut">−</button>
+    <span style="font-size:12px;font-weight:700;min-width:44px;text-align:center" id="zoomLabel">125%</span>
+    <button class="btn icon-only" id="btnZoomIn">+</button>
+  </div>
+
+  <!-- Hidden file inputs -->
+  <input type="file" id="filePdf" accept="application/pdf,.pdf" class="hidden" />
+  <input type="file" id="fileJson" accept="application/json,.json" class="hidden" />
+  <input type="file" id="fileFont" accept=".ttf,.otf,.woff,.woff2" class="hidden" />
+
+  <!-- Edit / Create Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3 id="modalTitle">নোট লিখুন</h3>
+      <div class="field hidden" id="modalColorRow">
+        <label>হাইলাইট কালার</label>
+        <div class="swatches" id="modalSwatches"></div>
+      </div>
+      <div class="field hidden" id="modalLabelField">
+        <label>লেবেল / শিরোনাম (ঐচ্ছিক)</label>
+        <input type="text" id="modalLabelInput" placeholder="যেমন: গুরুত্বপূর্ণ, পরীক্ষা, সংজ্ঞা…" />
+      </div>
+      <div class="field hidden" id="modalQuoteField">
+        <label>সিলেক্ট করা লেখা (ঐচ্ছিক)</label>
+        <input type="text" id="modalQuoteInput" placeholder="হাইলাইট করা লাইন…" />
+      </div>
+      <div class="field">
+        <label id="modalBodyLabel">নোট / ব্যাখ্যা (বাংলা ও ইংরেজি)</label>
+        <textarea id="modalBodyInput" placeholder="এখানে আপনার নোট লিখুন…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn danger-outline hidden" id="modalDeleteBtn">🗑️ ডিলিট</button>
+        <div style="display:flex;gap:8px;margin-left:auto">
+          <button class="btn" id="modalCancelBtn">বাতিল</button>
+          <button class="btn primary" id="modalSaveBtn">সেভ করুন</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      // Exact palette synced with Android app's HighlightColors.kt & TeacherDrawColors
+      const HIGHLIGHT_COLORS = [
+        { hex: "#FFFF98", name: "হলুদ" },
+        { hex: "#53FFBC", name: "সবুজ" },
+        { hex: "#80EBFF", name: "নীল" },
+        { hex: "#FFCBE6", name: "গোলাপি" },
+        { hex: "#FF4F5F", name: "লাল (নোট পিন)" }
+      ];
+      const INK_COLORS = [
+        { hex: "#FF3B30", name: "লাল" },
+        { hex: "#2563EB", name: "নীল" },
+        { hex: "#16A34A", name: "সবুজ" },
+        { hex: "#EAB308", name: "হলুদ" },
+        { hex: "#111827", name: "কালো" }
+      ];
+
+      const state = {
+        pdfBytes: null,
+        pdfName: "",
+        pdfDoc: null,
+        totalPages: 0,
+        currentPage: 1,
+        zoom: 1.25,
+        tool: "select",
+        hlColor: "#FFFF98",
+        inkColor: "#FF3B30",
+        inkWidth: 3.5,
+        filter: "all",
+        highlights: [],   // { id, pageNumber (0-based), text, quads:[{x,y,w,h}], color, label, note }
+        stickyNotes: [],  // { id, pageNumber (0-based), x, y, text }
+        inkDrawings: [],  // { id, pageNumber (0-based), color, pdfStrokeWidth, points:[{x,y}] }
+        freeTexts: [],    // { id, pageNumber (0-based), x, y, text, color }
+        undoStack: [],
+        nextId: 1
+      };
+
+      const el = (id) => document.getElementById(id);
+      const toastEl = el("toast");
+      let toastTimer = null;
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+      }
+
+      // Library readiness check
+      const libsOk = typeof window.pdfjsLib !== "undefined" && typeof window.PDFLib !== "undefined";
+      if (libsOk) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        el("btnLibStatus").textContent = "✅ রেডি (Offline Cache Supported)";
+      } else {
+        el("btnLibStatus").textContent = "⚠️ ইন্টারনেট সংযোগ দিয়ে একবার খুলুন";
+      }
+
+      // Build color swatch pickers
+      function renderSwatches(container, list, getActive, onPick) {
+        container.innerHTML = "";
+        list.forEach(({ hex, name }) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "swatch" + (getActive().toUpperCase() === hex.toUpperCase() ? " active" : "");
+          b.style.background = hex;
+          b.title = name + " (" + hex + ")";
+          b.onclick = () => {
+            onPick(hex);
+            renderSwatches(container, list, getActive, onPick);
+          };
+          container.appendChild(b);
+        });
+      }
+
+      function refreshToolSwatches() {
+        renderSwatches(el("hlSwatches"), HIGHLIGHT_COLORS, () => state.hlColor, (c) => { state.hlColor = c; });
+        renderSwatches(el("inkSwatches"), INK_COLORS, () => state.inkColor, (c) => { state.inkColor = c; });
+        el("hlSwatches").classList.toggle("hidden", state.tool === "ink");
+        el("inkSwatches").classList.toggle("hidden", state.tool !== "ink");
+        el("inkWidth").classList.toggle("hidden", state.tool !== "ink");
+      }
+      refreshToolSwatches();
+
+      document.querySelectorAll("[data-tool]").forEach((btn) => {
+        btn.onclick = () => setTool(btn.dataset.tool);
+      });
+
+      function setTool(tool) {
+        state.tool = tool;
+        document.querySelectorAll("[data-tool]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tool === tool);
+        });
+        refreshToolSwatches();
+        document.querySelectorAll(".overlay").forEach((ov) => {
+          ov.style.cursor =
+            tool === "highlight" ? "crosshair" :
+            tool === "sticky" ? "cell" :
+            tool === "ink" ? "crosshair" :
+            tool === "freetext" ? "text" :
+            tool === "erase" ? "not-allowed" : "default";
+        });
+      }
+
+      el("inkWidth").oninput = (e) => { state.inkWidth = parseFloat(e.target.value) || 3.5; };
+
+      // Theme toggle
+      el("btnTheme").onclick = () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        el("btnTheme").textContent = next === "dark" ? "☀️" : "🌙";
+      };
+
+      // Custom local font loader for Bengali/English preview
+      el("btnFont").onclick = () => el("fileFont").click();
+      el("fileFont").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          const family = "StudioCustomFont_" + Date.now();
+          const face = new FontFace(family, buf);
+          await face.load();
+          document.fonts.add(face);
+          document.documentElement.style.setProperty("--note-font", `"${family}", "Nirmala UI", sans-serif`);
+          toast("✅ কাস্টম ফন্ট লোড হয়েছে: " + file.name);
+        } catch (err) {
+          toast("ফন্ট লোড করা যায়নি: " + err.message);
+        }
+        e.target.value = "";
+      };
+
+      // File open triggers
+      el("btnOpenPdf").onclick = () => el("filePdf").click();
+      el("btnOpenPdfHero").onclick = () => el("filePdf").click();
+      el("btnImportJson").onclick = () => el("fileJson").click();
+
+      el("filePdf").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (file) await loadPdfFile(file);
+        e.target.value = "";
+      };
+
+      el("fileJson").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          importBundleJson(text);
+        } catch (err) {
+          toast("JSON পড়া যায়নি: " + err.message);
+        }
+        e.target.value = "";
+      };
+
+      // Drag and drop support
+      const stageWrap = el("stageWrap");
+      stageWrap.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        el("emptyDrop").classList.add("dragover");
+      });
+      stageWrap.addEventListener("dragleave", () => el("emptyDrop").classList.remove("dragover"));
+      stageWrap.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        el("emptyDrop").classList.remove("dragover");
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        if (file.name.toLowerCase().endsWith(".json")) {
+          importBundleJson(await file.text());
+        } else if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+          await loadPdfFile(file);
+        }
+      });
+
+      function pushUndo(op) {
+        state.undoStack.push(op);
+        if (state.undoStack.length > 60) state.undoStack.shift();
+      }
+
+      el("btnUndo").onclick = () => {
+        const op = state.undoStack.pop();
+        if (!op) { toast("Undo করার কিছু নেই"); return; }
+        if (op.kind === "add") {
+          removeItemById(op.type, op.item.id);
+        } else if (op.kind === "del") {
+          getList(op.type).push(op.item);
+        } else if (op.kind === "edit") {
+          const list = getList(op.type);
+          const idx = list.findIndex((i) => i.id === op.prev.id);
+          if (idx >= 0) list[idx] = { ...op.prev };
+        }
+        renderAllOverlays();
+        renderSidebar();
+        toast("Undo করা হয়েছে");
+      };
+
+      function getList(type) {
+        if (type === "hl") return state.highlights;
+        if (type === "sticky") return state.stickyNotes;
+        if (type === "ink") return state.inkDrawings;
+        return state.freeTexts;
+      }
+
+      function removeItemById(type, id) {
+        const list = getList(type);
+        const idx = list.findIndex((x) => x.id === id);
+        if (idx >= 0) list.splice(idx, 1);
+      }
+
+      function hexToRgb01(hex) {
+        const clean = (hex || "#FFFF98").replace("#", "");
+        const num = parseInt(clean.length === 8 ? clean.slice(2) : clean, 16);
+        if (isNaN(num)) return { r: 1, g: 1, b: 0.6 };
+        return {
+          r: ((num >> 16) & 0xff) / 255,
+          g: ((num >> 8) & 0xff) / 255,
+          b: (num & 0xff) / 255
+        };
+      }
+
+      function rgbArrayToHex(arr) {
+        if (!arr || arr.length < 3) return "#FFFF98";
+        const c = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+        return "#" + c(arr[0]) + c(arr[1]) + c(arr[2]);
+      }
+
+      // Encode JS string as UTF-16BE with BOM hex string for 100% safe Bengali/Unicode PDF strings
+      function encodePdfUtf16BeHex(str) {
+        let hex = "FEFF";
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          hex += code.toString(16).toUpperCase().padStart(4, "0");
+        }
+        return hex;
+      }
+
+      async function loadPdfFile(file) {
+        if (!libsOk) {
+          toast("PDF.js / pdf-lib লোড হয়নি। ইন্টারনেট সংযোগ দিয়ে পেজটি রিফ্রেশ করুন।");
+          return;
+        }
+        try {
+          const buffer = await file.arrayBuffer();
+          state.pdfBytes = new Uint8Array(buffer);
+          state.pdfName = file.name;
+          state.highlights = [];
+          state.stickyNotes = [];
+          state.inkDrawings = [];
+          state.freeTexts = [];
+          state.undoStack = [];
+          state.currentPage = 1;
+
+          state.pdfDoc = await window.pdfjsLib.getDocument({ data: state.pdfBytes.slice() }).promise;
+          state.totalPages = state.pdfDoc.numPages;
+
+          el("emptyDrop").classList.add("hidden");
+          el("pageBar").classList.remove("hidden");
+          el("pdfNameLabel").textContent = file.name;
+          el("totalPagesLabel").textContent = "/ " + state.totalPages;
+          el("pageInput").max = state.totalPages;
+
+          await renderAllPages();
+          await importExistingPdfAnnotations();
+          renderAllOverlays();
+          renderSidebar();
+          toast("✅ PDF লোড হয়েছে (" + state.totalPages + " পেজ)");
+        } catch (err) {
+          toast("PDF লোড করা যায়নি: " + err.message);
+        }
+      }
+
+      async function importExistingPdfAnnotations() {
+        let imported = 0;
+        for (let p = 1; p <= state.totalPages; p++) {
+          const page = await state.pdfDoc.getPage(p);
+          const annots = await page.getAnnotations();
+          const view = page.view;
+          const pw = view[2] - view[0];
+          const ph = view[3] - view[1];
+          if (pw <= 0 || ph <= 0) continue;
+
+          for (const a of annots) {
+            if (a.subtype === "Highlight" && a.quadPoints && a.quadPoints.length >= 8) {
+              const quads = [];
+              for (let i = 0; i + 7 < a.quadPoints.length; i += 8) {
+                const left = a.quadPoints[i];
+                const top = a.quadPoints[i + 1];
+                const right = a.quadPoints[i + 2];
+                const bottom = a.quadPoints[i + 5];
+                if (right <= left || top <= bottom) continue;
+                quads.push({
+                  x: clamp01((left - view[0]) / pw),
+                  y: clamp01((view[3] - top) / ph),
+                  w: clamp01((right - left) / pw),
+                  h: clamp01((top - bottom) / ph)
+                });
+              }
+              if (quads.length) {
+                state.highlights.push({
+                  id: state.nextId++,
+                  pageNumber: p - 1,
+                  text: "",
+                  quads,
+                  color: rgbArrayToHex(a.color).toUpperCase(),
+                  label: ((a.titleObj && a.titleObj.str) || a.title || "").trim(),
+                  note: ((a.contentsObj && a.contentsObj.str) || a.contents || "").trim()
+                });
+                imported++;
+              }
+            } else if (a.subtype === "Text" && a.rect && a.rect.length >= 4) {
+              const text = ((a.contentsObj && a.contentsObj.str) || a.contents || "").trim();
+              if (!text) continue;
+              const cx = (a.rect[0] + a.rect[2]) / 2;
+              const cy = (a.rect[1] + a.rect[3]) / 2;
+              state.stickyNotes.push({
+                id: state.nextId++,
+                pageNumber: p - 1,
+                x: Math.max(0.02, Math.min(0.98, (cx - view[0]) / pw)),
+                y: Math.max(0.02, Math.min(0.98, (view[3] - cy) / ph)),
+                text
+              });
+              imported++;
+            }
+          }
+        }
+        if (imported > 0) toast("PDF-এর বিদ্যমান " + imported + "টি অ্যানোটেশন লোড হয়েছে");
+      }
+
+      const pageTextCache = new Map();
+
+      async function extractTextInBox(pageNumber1Based, boxNorm) {
+        try {
+          if (!pageTextCache.has(pageNumber1Based)) {
+            const page = await state.pdfDoc.getPage(pageNumber1Based);
+            const content = await page.getTextContent();
+            const view = page.view;
+            const pw = view[2] - view[0];
+            const ph = view[3] - view[1];
+            const items = content.items
+              .filter((it) => it.str && it.str.trim())
+              .map((it) => {
+                const tx = it.transform[4];
+                const ty = it.transform[5];
+                const h = Math.abs(it.height || it.transform[3] || 10);
+                const w = Math.abs(it.width || 0);
+                return {
+                  str: it.str,
+                  x: (tx - view[0]) / pw,
+                  y: (view[3] - (ty + h)) / ph,
+                  w: w / pw,
+                  h: h / ph
+                };
+              });
+            pageTextCache.set(pageNumber1Based, items);
+          }
+          const items = pageTextCache.get(pageNumber1Based);
+          const x2 = boxNorm.x + boxNorm.w;
+          const y2 = boxNorm.y + boxNorm.h;
+          const hits = items.filter((it) => {
+            const cx = it.x + it.w / 2;
+            const cy = it.y + it.h / 2;
+            return cx >= boxNorm.x && cx <= x2 && cy >= boxNorm.y && cy <= y2;
+          });
+          return hits.map((h) => h.str).join(" ").replace(/\s+/g, " ").trim().slice(0, 300);
+        } catch {
+          return "";
+        }
+      }
+
+      async function renderAllPages() {
+        pageTextCache.clear();
+        const container = el("pagesContainer");
+        container.innerHTML = "";
+        for (let p = 1; p <= state.totalPages; p++) {
+          const page = await state.pdfDoc.getPage(p);
+          const viewport = page.getViewport({ scale: state.zoom });
+
+          const card = document.createElement("div");
+          card.className = "page-card";
+          card.dataset.page = String(p);
+          card.style.width = viewport.width + "px";
+          card.style.height = viewport.height + "px";
+
+          const canvas = document.createElement("canvas");
+          canvas.className = "pdf-canvas";
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.floor(viewport.width * dpr);
+          canvas.height = Math.floor(viewport.height * dpr);
+          canvas.style.width = viewport.width + "px";
+          canvas.style.height = viewport.height + "px";
+
+          const ctx = canvas.getContext("2d");
+          ctx.scale(dpr, dpr);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          const overlay = document.createElement("div");
+          overlay.className = "overlay";
+          overlay.dataset.page = String(p);
+          wireOverlayEvents(overlay, p);
+
+          card.appendChild(canvas);
+          card.appendChild(overlay);
+          container.appendChild(card);
+        }
+        setTool(state.tool);
+      }
+
+      function wireOverlayEvents(overlay, pageNum) {
+        let drawing = false;
+        let dragStart = null;
+        let previewEl = null;
+        let strokePts = [];
+        let liveSvgLine = null;
+
+        function getNorm(e) {
+          const r = overlay.getBoundingClientRect();
+          return {
+            x: clamp01((e.clientX - r.left) / r.width),
+            y: clamp01((e.clientY - r.top) / r.height),
+            px: e.clientX - r.left,
+            py: e.clientY - r.top,
+            w: r.width,
+            h: r.height
+          };
+        }
+
+        overlay.addEventListener("pointerdown", (e) => {
+          if (e.target !== overlay) return;
+          state.currentPage = pageNum;
+          el("pageInput").value = String(pageNum);
+          const pos = getNorm(e);
+
+          if (state.tool === "sticky") {
+            openModal({
+              title: "📌 স্টিকি নোট যোগ করুন (পেজ " + pageNum + ")",
+              showColor: false,
+              showLabel: false,
+              showQuote: false,
+              bodyLabel: "নোটের লেখা (বাংলা / ইংরেজি)",
+              body: "",
+              onSave: ({ body }) => {
+                if (!body.trim()) return;
+                const item = {
+                  id: state.nextId++,
+                  pageNumber: pageNum - 1,
+                  x: Math.max(0.02, Math.min(0.98, pos.x)),
+                  y: Math.max(0.02, Math.min(0.98, pos.y)),
+                  text: body.trim()
+                };
+                state.stickyNotes.push(item);
+                pushUndo({ kind: "add", type: "sticky", item });
+                renderOverlayForPage(pageNum);
+                renderSidebar();
+                toast("স্টিকি নোট যোগ হয়েছে");
+              }
+            });
+          } else if (state.tool === "freetext") {
+            openModal({
+              title: "🔤 টেক্সট লেবেল যোগ করুন (পেজ " + pageNum + ")",
+              showColor: false,
+              showLabel: false,
+              showQuote: false,
+              bodyLabel: "টেক্সট",
+              body: "",
+              onSave: ({ body }) => {
+                if (!body.trim()) return;
+                const item = {
+                  id: state.nextId++,
+                  pageNumber: pageNum - 1,
+                  x: pos.x,
+                  y: pos.y,
+                  text: body.trim(),
+                  color: "#111827"
+                };
+                state.freeTexts.push(item);
+                pushUndo({ kind: "add", type: "text", item });
+                renderOverlayForPage(pageNum);
+                renderSidebar();
+              }
+            });
+          } else if (state.tool === "highlight") {
+            drawing = true;
+            dragStart = pos;
+            previewEl = document.createElement("div");
+            previewEl.className = "drag-preview";
+            previewEl.style.background = state.hlColor + "66";
+            previewEl.style.left = pos.px + "px";
+            previewEl.style.top = pos.py + "px";
+            previewEl.style.width = "0px";
+            previewEl.style.height = "0px";
+            overlay.appendChild(previewEl);
+            overlay.setPointerCapture(e.pointerId);
+          } else if (state.tool === "ink") {
+            drawing = true;
+            strokePts = [{ x: pos.x, y: pos.y }];
+            const svg = overlay.querySelector("svg.ink-svg");
+            if (svg) {
+              liveSvgLine = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+              liveSvgLine.setAttribute("fill", "none");
+              liveSvgLine.setAttribute("stroke", state.inkColor);
+              liveSvgLine.setAttribute("stroke-width", String(state.inkWidth * state.zoom));
+              liveSvgLine.setAttribute("stroke-linecap", "round");
+              liveSvgLine.setAttribute("stroke-linejoin", "round");
+              liveSvgLine.setAttribute("points", `${pos.x * 1000},${pos.y * 1000}`);
+              svg.appendChild(liveSvgLine);
+            }
+            overlay.setPointerCapture(e.pointerId);
+          }
+        });
+
+        overlay.addEventListener("pointermove", (e) => {
+          if (!drawing) return;
+          const pos = getNorm(e);
+          if (state.tool === "highlight" && previewEl && dragStart) {
+            const x = Math.min(dragStart.px, pos.px);
+            const y = Math.min(dragStart.py, pos.py);
+            previewEl.style.left = x + "px";
+            previewEl.style.top = y + "px";
+            previewEl.style.width = Math.abs(pos.px - dragStart.px) + "px";
+            previewEl.style.height = Math.abs(pos.py - dragStart.py) + "px";
+          } else if (state.tool === "ink" && liveSvgLine) {
+            const prev = strokePts[strokePts.length - 1];
+            if (Math.hypot(pos.x - prev.x, pos.y - prev.y) > 0.0025) {
+              strokePts.push({ x: pos.x, y: pos.y });
+              liveSvgLine.setAttribute(
+                "points",
+                strokePts.map((pt) => `${(pt.x * 1000).toFixed(1)},${(pt.y * 1000).toFixed(1)}`).join(" ")
+              );
+            }
+          }
+        });
+
+        overlay.addEventListener("pointerup", async (e) => {
+          if (!drawing) return;
+          drawing = false;
+          const pos = getNorm(e);
+          if (state.tool === "highlight" && previewEl && dragStart) {
+            previewEl.remove();
+            previewEl = null;
+            const x = Math.min(dragStart.x, pos.x);
+            const y = Math.min(dragStart.y, pos.y);
+            const w = Math.abs(pos.x - dragStart.x);
+            const h = Math.abs(pos.y - dragStart.y);
+            if (w < 0.01 || h < 0.008) return;
+            const box = { x, y, w, h };
+            const extracted = await extractTextInBox(pageNum, box);
+            openModal({
+              title: "🖍️ হাইলাইট ও নোট (পেজ " + pageNum + ")",
+              showColor: true,
+              color: state.hlColor,
+              showLabel: true,
+              label: "",
+              showQuote: true,
+              quote: extracted,
+              bodyLabel: "নোট / ব্যাখ্যা (ফাঁকা রাখলে শুধু হাইলাইট হবে)",
+              body: "",
+              onSave: ({ color, label, quote, body }) => {
+                const item = {
+                  id: state.nextId++,
+                  pageNumber: pageNum - 1,
+                  text: quote.trim(),
+                  quads: [box],
+                  color,
+                  label: label.trim(),
+                  note: body.trim()
+                };
+                state.highlights.push(item);
+                pushUndo({ kind: "add", type: "hl", item });
+                renderOverlayForPage(pageNum);
+                renderSidebar();
+                toast("হাইলাইট যোগ হয়েছে");
+              }
+            });
+          } else if (state.tool === "ink") {
+            liveSvgLine = null;
+            if (strokePts.length > 0) {
+              const item = {
+                id: state.nextId++,
+                pageNumber: pageNum - 1,
+                color: state.inkColor,
+                pdfStrokeWidth: state.inkWidth,
+                points: strokePts.slice()
+              };
+              state.inkDrawings.push(item);
+              pushUndo({ kind: "add", type: "ink", item });
+              renderOverlayForPage(pageNum);
+              renderSidebar();
+            }
+          }
+        });
+      }
+
+      function renderAllOverlays() {
+        for (let p = 1; p <= state.totalPages; p++) renderOverlayForPage(p);
+      }
+
+      function renderOverlayForPage(pageNum) {
+        const overlay = document.querySelector(`.overlay[data-page="${pageNum}"]`);
+        if (!overlay) return;
+        overlay.innerHTML = "";
+        const pageIdx = pageNum - 1;
+
+        // 1. Highlights
+        state.highlights
+          .filter((h) => h.pageNumber === pageIdx)
+          .forEach((h) => {
+            h.quads.forEach((q) => {
+              const d = document.createElement("div");
+              d.className = "hl-rect" + (h.note ? " has-note" : "");
+              d.style.left = q.x * 100 + "%";
+              d.style.top = q.y * 100 + "%";
+              d.style.width = q.w * 100 + "%";
+              d.style.height = q.h * 100 + "%";
+              d.style.background = h.color + "66";
+              d.title = h.note || h.label || h.text || "Highlight";
+              d.onclick = (e) => {
+                e.stopPropagation();
+                if (state.tool === "erase") {
+                  pushUndo({ kind: "del", type: "hl", item: { ...h } });
+                  removeItemById("hl", h.id);
+                  renderOverlayForPage(pageNum);
+                  renderSidebar();
+                } else {
+                  editHighlight(h);
+                }
+              };
+              overlay.appendChild(d);
+            });
+          });
+
+        // 2. Ink SVG layer (normalized 0..1000 space)
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "ink-svg");
+        svg.setAttribute("viewBox", "0 0 1000 1000");
+        svg.setAttribute("preserveAspectRatio", "none");
+        state.inkDrawings
+          .filter((ink) => ink.pageNumber === pageIdx)
+          .forEach((ink) => {
+            if (ink.points.length === 1) {
+              const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+              c.setAttribute("cx", String(ink.points[0].x * 1000));
+              c.setAttribute("cy", String(ink.points[0].y * 1000));
+              c.setAttribute("r", String(Math.max(2, ink.pdfStrokeWidth)));
+              c.setAttribute("fill", ink.color);
+              svg.appendChild(c);
+            } else {
+              const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+              pl.setAttribute("fill", "none");
+              pl.setAttribute("stroke", ink.color);
+              pl.setAttribute("stroke-width", String(Math.max(1.5, ink.pdfStrokeWidth * 1.4)));
+              pl.setAttribute("stroke-linecap", "round");
+              pl.setAttribute("stroke-linejoin", "round");
+              pl.setAttribute("points", ink.points.map((pt) => `${pt.x * 1000},${pt.y * 1000}`).join(" "));
+              svg.appendChild(pl);
+            }
+          });
+        overlay.appendChild(svg);
+
+        // 3. FreeText chips
+        state.freeTexts
+          .filter((t) => t.pageNumber === pageIdx)
+          .forEach((t) => {
+            const chip = document.createElement("div");
+            chip.className = "freetext-chip";
+            chip.style.left = t.x * 100 + "%";
+            chip.style.top = t.y * 100 + "%";
+            chip.textContent = t.text;
+            chip.onclick = (e) => {
+              e.stopPropagation();
+              if (state.tool === "erase") {
+                pushUndo({ kind: "del", type: "text", item: { ...t } });
+                removeItemById("text", t.id);
+                renderOverlayForPage(pageNum);
+                renderSidebar();
+              } else {
+                editFreeText(t);
+              }
+            };
+            overlay.appendChild(chip);
+          });
+
+        // 4. Sticky note push-pins
+        state.stickyNotes
+          .filter((n) => n.pageNumber === pageIdx)
+          .forEach((n) => {
+            const pin = document.createElement("button");
+            pin.type = "button";
+            pin.className = "sticky-pin";
+            pin.style.left = n.x * 100 + "%";
+            pin.style.top = n.y * 100 + "%";
+            pin.textContent = "!";
+            pin.title = n.text;
+            pin.onclick = (e) => {
+              e.stopPropagation();
+              if (state.tool === "erase") {
+                pushUndo({ kind: "del", type: "sticky", item: { ...n } });
+                removeItemById("sticky", n.id);
+                renderOverlayForPage(pageNum);
+                renderSidebar();
+              } else {
+                editSticky(n);
+              }
+            };
+            overlay.appendChild(pin);
+          });
+      }
+
+      function editHighlight(h) {
+        const prev = { ...h };
+        openModal({
+          title: "🖍️ হাইলাইট এডিট করুন (পেজ " + (h.pageNumber + 1) + ")",
+          showColor: true,
+          color: h.color,
+          showLabel: true,
+          label: h.label || "",
+          showQuote: true,
+          quote: h.text || "",
+          bodyLabel: "নোট / ব্যাখ্যা",
+          body: h.note || "",
+          allowDelete: true,
+          onDelete: () => {
+            pushUndo({ kind: "del", type: "hl", item: prev });
+            removeItemById("hl", h.id);
+            renderOverlayForPage(h.pageNumber + 1);
+            renderSidebar();
+          },
+          onSave: ({ color, label, quote, body }) => {
+            pushUndo({ kind: "edit", type: "hl", prev });
+            h.color = color;
+            h.label = label.trim();
+            h.text = quote.trim();
+            h.note = body.trim();
+            renderOverlayForPage(h.pageNumber + 1);
+            renderSidebar();
+          }
+        });
+      }
+
+      function editSticky(n) {
+        const prev = { ...n };
+        openModal({
+          title: "📌 স্টিকি নোট এডিট করুন (পেজ " + (n.pageNumber + 1) + ")",
+          showColor: false,
+          showLabel: false,
+          showQuote: false,
+          bodyLabel: "নোটের লেখা",
+          body: n.text,
+          allowDelete: true,
+          onDelete: () => {
+            pushUndo({ kind: "del", type: "sticky", item: prev });
+            removeItemById("sticky", n.id);
+            renderOverlayForPage(n.pageNumber + 1);
+            renderSidebar();
+          },
+          onSave: ({ body }) => {
+            if (!body.trim()) return;
+            pushUndo({ kind: "edit", type: "sticky", prev });
+            n.text = body.trim();
+            renderOverlayForPage(n.pageNumber + 1);
+            renderSidebar();
+          }
+        });
+      }
+
+      function editFreeText(t) {
+        const prev = { ...t };
+        openModal({
+          title: "🔤 টেক্সট লেবেল এডিট (পেজ " + (t.pageNumber + 1) + ")",
+          showColor: false,
+          showLabel: false,
+          showQuote: false,
+          bodyLabel: "টেক্সট",
+          body: t.text,
+          allowDelete: true,
+          onDelete: () => {
+            pushUndo({ kind: "del", type: "text", item: prev });
+            removeItemById("text", t.id);
+            renderOverlayForPage(t.pageNumber + 1);
+            renderSidebar();
+          },
+          onSave: ({ body }) => {
+            if (!body.trim()) return;
+            pushUndo({ kind: "edit", type: "text", prev });
+            t.text = body.trim();
+            renderOverlayForPage(t.pageNumber + 1);
+            renderSidebar();
+          }
+        });
+      }
+
+      // Modal controller
+      let modalCtx = null;
+      function openModal(opts) {
+        let selectedColor = opts.color || state.hlColor;
+        modalCtx = { ...opts, getColor: () => selectedColor };
+        el("modalTitle").textContent = opts.title;
+        el("modalColorRow").classList.toggle("hidden", !opts.showColor);
+        el("modalLabelField").classList.toggle("hidden", !opts.showLabel);
+        el("modalQuoteField").classList.toggle("hidden", !opts.showQuote);
+        el("modalDeleteBtn").classList.toggle("hidden", !opts.allowDelete);
+        el("modalLabelInput").value = opts.label || "";
+        el("modalQuoteInput").value = opts.quote || "";
+        el("modalBodyLabel").textContent = opts.bodyLabel || "নোট";
+        el("modalBodyInput").value = opts.body || "";
+        if (opts.showColor) {
+          renderSwatches(el("modalSwatches"), HIGHLIGHT_COLORS, () => selectedColor, (c) => { selectedColor = c; });
+        }
+        el("modalBackdrop").classList.add("open");
+        setTimeout(() => el("modalBodyInput").focus(), 40);
+      }
+
+      function closeModal() {
+        el("modalBackdrop").classList.remove("open");
+        modalCtx = null;
+      }
+      el("modalCancelBtn").onclick = closeModal;
+      el("modalBackdrop").addEventListener("click", (e) => {
+        if (e.target === el("modalBackdrop")) closeModal();
+      });
+      el("modalDeleteBtn").onclick = () => {
+        if (modalCtx && modalCtx.onDelete) modalCtx.onDelete();
+        closeModal();
+      };
+      el("modalSaveBtn").onclick = () => {
+        if (modalCtx && modalCtx.onSave) {
+          modalCtx.onSave({
+            color: modalCtx.getColor(),
+            label: el("modalLabelInput").value,
+            quote: el("modalQuoteInput").value,
+            body: el("modalBodyInput").value
+          });
+        }
+        closeModal();
+      };
+
+      // Sidebar filter tabs & list
+      document.querySelectorAll(".tab").forEach((t) => {
+        t.onclick = () => {
+          state.filter = t.dataset.filter;
+          document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+          renderSidebar();
+        };
+      });
+
+      function jumpToPage(pageNum) {
+        const clamped = Math.max(1, Math.min(state.totalPages || 1, pageNum));
+        state.currentPage = clamped;
+        el("pageInput").value = String(clamped);
+        const card = document.querySelector(`.page-card[data-page="${clamped}"]`);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function renderSidebar() {
+        const total = state.highlights.length + state.stickyNotes.length + state.inkDrawings.length + state.freeTexts.length;
+        el("countLabel").textContent = "অ্যানোটেশন (" + total + ")";
+        const list = el("sidebarList");
+        list.innerHTML = "";
+
+        const items = [];
+        if (state.filter === "all" || state.filter === "hl") {
+          state.highlights.forEach((h) => items.push({ kind: "hl", page: h.pageNumber, data: h }));
+        }
+        if (state.filter === "all" || state.filter === "sticky") {
+          state.stickyNotes.forEach((n) => items.push({ kind: "sticky", page: n.pageNumber, data: n }));
+        }
+        if (state.filter === "all" || state.filter === "ink") {
+          state.inkDrawings.forEach((k) => items.push({ kind: "ink", page: k.pageNumber, data: k }));
+          state.freeTexts.forEach((t) => items.push({ kind: "text", page: t.pageNumber, data: t }));
+        }
+        items.sort((a, b) => a.page - b.page);
+
+        if (items.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "color:var(--muted);font-size:12.5px;text-align:center;padding:24px 10px;line-height:1.5";
+          empty.textContent = "এখনো কোনো অ্যানোটেশন নেই। ওপরের টুলবার থেকে Highlight, Sticky বা Draw নির্বাচন করে পেজে কাজ করুন।";
+          list.appendChild(empty);
+          return;
+        }
+
+        items.forEach((entry) => {
+          const card = document.createElement("div");
+          card.className = "item-card";
+
+          const meta = document.createElement("div");
+          meta.className = "item-meta";
+          const left = document.createElement("span");
+          const dot = document.createElement("span");
+          dot.className = "item-dot";
+          dot.style.background =
+            entry.kind === "hl" ? entry.data.color :
+            entry.kind === "sticky" ? "#EF4444" :
+            entry.kind === "ink" ? entry.data.color : "#64748B";
+          left.appendChild(dot);
+          left.appendChild(document.createTextNode(
+            entry.kind === "hl" ? (entry.data.label || "হাইলাইট") :
+            entry.kind === "sticky" ? "স্টিকি নোট" :
+            entry.kind === "ink" ? "পেন ড্রয়িং" : "টেক্সট"
+          ));
+          const right = document.createElement("span");
+          right.textContent = "পেজ " + (entry.page + 1);
+          meta.appendChild(left);
+          meta.appendChild(right);
+          card.appendChild(meta);
+
+          if (entry.kind === "hl") {
+            if (entry.data.text) {
+              const q = document.createElement("div");
+              q.className = "item-quote";
+              q.textContent = "“" + entry.data.text + "”";
+              card.appendChild(q);
+            }
+            if (entry.data.note) {
+              const b = document.createElement("div");
+              b.className = "item-body";
+              b.textContent = entry.data.note;
+              card.appendChild(b);
+            }
+          } else if (entry.kind === "sticky" || entry.kind === "text") {
+            const b = document.createElement("div");
+            b.className = "item-body";
+            b.textContent = entry.data.text;
+            card.appendChild(b);
+          } else {
+            const b = document.createElement("div");
+            b.className = "item-quote";
+            b.textContent = entry.data.points.length + "টি পয়েন্টের স্ট্রোক";
+            card.appendChild(b);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "item-actions";
+          if (entry.kind !== "ink") {
+            const editBtn = document.createElement("button");
+            editBtn.className = "mini-btn";
+            editBtn.textContent = "এডিট";
+            editBtn.onclick = (e) => {
+              e.stopPropagation();
+              jumpToPage(entry.page + 1);
+              if (entry.kind === "hl") editHighlight(entry.data);
+              else if (entry.kind === "sticky") editSticky(entry.data);
+              else editFreeText(entry.data);
+            };
+            actions.appendChild(editBtn);
+          }
+          const delBtn = document.createElement("button");
+          delBtn.className = "mini-btn del";
+          delBtn.textContent = "ডিলিট";
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            pushUndo({ kind: "del", type: entry.kind, item: { ...entry.data } });
+            removeItemById(entry.kind, entry.data.id);
+            renderOverlayForPage(entry.page + 1);
+            renderSidebar();
+          };
+          actions.appendChild(delBtn);
+          card.appendChild(actions);
+
+          card.onclick = () => jumpToPage(entry.page + 1);
+          list.appendChild(card);
+        });
+      }
+
+      // Page navigation & Zoom controls
+      el("btnPrevPage").onclick = () => jumpToPage(state.currentPage - 1);
+      el("btnNextPage").onclick = () => jumpToPage(state.currentPage + 1);
+      el("pageInput").onchange = (e) => jumpToPage(parseInt(e.target.value, 10) || 1);
+      el("btnZoomOut").onclick = async () => {
+        if (!state.pdfDoc) return;
+        state.zoom = Math.max(0.6, +(state.zoom - 0.15).toFixed(2));
+        el("zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
+        await renderAllPages();
+        renderAllOverlays();
+      };
+      el("btnZoomIn").onclick = async () => {
+        if (!state.pdfDoc) return;
+        state.zoom = Math.min(2.6, +(state.zoom + 0.15).toFixed(2));
+        el("zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
+        await renderAllPages();
+        renderAllOverlays();
+      };
+
+      // Keyboard shortcuts
+      document.addEventListener("keydown", (e) => {
+        if (el("modalBackdrop").classList.contains("open")) {
+          if (e.key === "Escape") closeModal();
+          return;
+        }
+        const tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          el("btnUndo").click();
+        } else if (e.key.toLowerCase() === "v") setTool("select");
+        else if (e.key.toLowerCase() === "h") setTool("highlight");
+        else if (e.key.toLowerCase() === "s") setTool("sticky");
+        else if (e.key.toLowerCase() === "d") setTool("ink");
+        else if (e.key.toLowerCase() === "t") setTool("freetext");
+        else if (e.key.toLowerCase() === "e") setTool("erase");
+        else if (e.key === "ArrowLeft") jumpToPage(state.currentPage - 1);
+        else if (e.key === "ArrowRight") jumpToPage(state.currentPage + 1);
+      });
+
+      // Import JSON bundle exported from Android app or PC Studio
+      function importBundleJson(raw) {
+        try {
+          const data = JSON.parse(raw);
+          if (data.format && data.format !== "pdfreaderpro_annotations") {
+            toast("অসমর্থিত JSON ফরম্যাট");
+            return;
+          }
+          let count = 0;
+          (data.highlights || []).forEach((h) => {
+            if (!h.quads || !h.quads.length) return;
+            state.highlights.push({
+              id: state.nextId++,
+              pageNumber: Math.max(0, h.pageNumber || 0),
+              text: h.text || "",
+              quads: h.quads.map((q) => ({ x: clamp01(q.x), y: clamp01(q.y), w: clamp01(q.w), h: clamp01(q.h) })),
+              color: (h.color || "#FFFF98").toUpperCase(),
+              label: h.label || "",
+              note: h.note || ""
+            });
+            count++;
+          });
+          (data.stickyNotes || []).forEach((n) => {
+            if (!n.text || !n.text.trim()) return;
+            state.stickyNotes.push({
+              id: state.nextId++,
+              pageNumber: Math.max(0, n.pageNumber || 0),
+              x: Math.max(0.02, Math.min(0.98, n.x ?? 0.5)),
+              y: Math.max(0.02, Math.min(0.98, n.y ?? 0.5)),
+              text: n.text.trim()
+            });
+            count++;
+          });
+          (data.inkDrawings || []).forEach((k) => {
+            if (!k.points || !k.points.length) return;
+            state.inkDrawings.push({
+              id: state.nextId++,
+              pageNumber: Math.max(0, k.pageNumber || 0),
+              color: k.color || "#FF3B30",
+              pdfStrokeWidth: k.pdfStrokeWidth || 3,
+              points: k.points.map((pt) => ({ x: clamp01(pt.x), y: clamp01(pt.y) }))
+            });
+            count++;
+          });
+          renderAllOverlays();
+          renderSidebar();
+          toast("✅ " + count + "টি এডিটেবল অ্যানোটেশন ইমপোর্ট হয়েছে");
+        } catch (err) {
+          toast("JSON ইমপোর্ট ব্যর্থ: " + err.message);
+        }
+      }
+
+      // Export editable JSON matching AnnotationBundleCodec.kt exactly
+      el("btnExportJson").onclick = () => {
+        const bundle = {
+          format: "pdfreaderpro_annotations",
+          version: 1,
+          pdfName: state.pdfName || "",
+          exportedAt: Date.now(),
+          highlights: state.highlights.map((h) => ({
+            pageNumber: h.pageNumber,
+            text: h.text || "",
+            quads: h.quads.map((q) => ({ x: round4(q.x), y: round4(q.y), w: round4(q.w), h: round4(q.h) })),
+            color: (h.color || "#FFFF98").toUpperCase(),
+            label: h.label || null,
+            note: h.note || null
+          })),
+          stickyNotes: state.stickyNotes.map((n) => ({
+            pageNumber: n.pageNumber,
+            x: round4(n.x),
+            y: round4(n.y),
+            text: n.text
+          })),
+          inkDrawings: state.inkDrawings.map((k) => ({
+            pageNumber: k.pageNumber,
+            color: (k.color || "#FF3B30").toUpperCase(),
+            pdfStrokeWidth: k.pdfStrokeWidth || 3,
+            points: k.points.map((pt) => ({ x: round4(pt.x), y: round4(pt.y) }))
+          }))
+        };
+        const base = (state.pdfName || "notes").replace(/\.pdf$/i, "");
+        triggerDownload(new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }), base + "-annotations.json");
+        toast("✅ JSON ডাউনলোড হয়েছে — মোবাইল অ্যাপে Import করুন");
+      };
+
+      // Export Ready PDF with native PDF annotations (UTF-16BE Unicode Bengali safe!)
+      el("btnExportPdf").onclick = async () => {
+        if (!state.pdfBytes || !libsOk) {
+          toast("আগে একটি PDF খুলুন");
+          return;
+        }
+        try {
+          toast("রেডি PDF তৈরি হচ্ছে…");
+          const { PDFDocument, PDFName, PDFHexString, PDFString, PDFArray } = window.PDFLib;
+          const doc = await PDFDocument.load(state.pdfBytes.slice(), { ignoreEncryption: true });
+          const pages = doc.getPages();
+          const ctx = doc.context;
+
+          function ensureAnnotsArray(page) {
+            let annots = page.node.lookup(PDFName.of("Annots"));
+            if (!annots || !(annots instanceof PDFArray)) {
+              annots = ctx.obj([]);
+              page.node.set(PDFName.of("Annots"), annots);
+            }
+            return annots;
+          }
+
+          function getBox(page) {
+            const cb = page.getCropBox();
+            if (cb && cb.width > 0 && cb.height > 0) return cb;
+            return page.getMediaBox();
+          }
+
+          // 1. Highlights (/Subtype /Highlight)
+          state.highlights.forEach((h) => {
+            const page = pages[h.pageNumber];
+            if (!page || !h.quads.length) return;
+            const box = getBox(page);
+            const left = box.x, bottom = box.y, top = box.y + box.height;
+            const quadPoints = [];
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            h.quads.forEach((q) => {
+              const l = left + q.x * box.width;
+              const r = left + (q.x + q.w) * box.width;
+              const t = top - q.y * box.height;
+              const b = top - (q.y + q.h) * box.height;
+              // PDF QuadPoints order: UL, UR, LL, LR
+              quadPoints.push(l, t, r, t, l, b, r, b);
+              minX = Math.min(minX, l); maxX = Math.max(maxX, r);
+              minY = Math.min(minY, b); maxY = Math.max(maxY, t);
+            });
+            const rgb = hexToRgb01(h.color);
+            const dict = ctx.obj({
+              Type: "Annot",
+              Subtype: "Highlight",
+              Rect: [minX, minY, maxX, maxY],
+              QuadPoints: quadPoints,
+              C: [rgb.r, rgb.g, rgb.b],
+              F: 4
+            });
+            if (h.note && h.note.trim()) dict.set(PDFName.of("Contents"), PDFHexString.of(encodePdfUtf16BeHex(h.note.trim())));
+            if (h.label && h.label.trim()) dict.set(PDFName.of("T"), PDFHexString.of(encodePdfUtf16BeHex(h.label.trim())));
+            ensureAnnotsArray(page).push(ctx.register(dict));
+          });
+
+          // 2. Sticky Notes (/Subtype /Text)
+          state.stickyNotes.forEach((n) => {
+            const page = pages[n.pageNumber];
+            if (!page || !n.text.trim()) return;
+            const box = getBox(page);
+            const cx = box.x + n.x * box.width;
+            const cy = box.y + box.height - n.y * box.height;
+            const l = Math.max(box.x, Math.min(box.x + box.width - 24, cx - 12));
+            const b = Math.max(box.y, Math.min(box.y + box.height - 24, cy - 12));
+            const dict = ctx.obj({
+              Type: "Annot",
+              Subtype: "Text",
+              Rect: [l, b, l + 24, b + 24],
+              Contents: PDFHexString.of(encodePdfUtf16BeHex(n.text.trim())),
+              Name: "Comment",
+              C: [1, 0.757, 0.027],
+              Open: false,
+              F: 4
+            });
+            ensureAnnotsArray(page).push(ctx.register(dict));
+          });
+
+          // 3. Ink Drawings (/Subtype /Ink)
+          state.inkDrawings.forEach((ink) => {
+            const page = pages[ink.pageNumber];
+            if (!page || !ink.points.length) return;
+            const box = getBox(page);
+            const pts = [];
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            ink.points.forEach((pt) => {
+              const px = box.x + pt.x * box.width;
+              const py = box.y + box.height - pt.y * box.height;
+              pts.push(px, py);
+              minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+              minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+            });
+            if (ink.points.length === 1) {
+              pts.push(pts[0] + 0.5, pts[1] + 0.5);
+              maxX += 0.5; maxY += 0.5;
+            }
+            const pad = Math.max(1, Math.min(24, ink.pdfStrokeWidth || 3));
+            const rgb = hexToRgb01(ink.color);
+            const dict = ctx.obj({
+              Type: "Annot",
+              Subtype: "Ink",
+              Rect: [Math.max(box.x, minX - pad), Math.max(box.y, minY - pad), Math.min(box.x + box.width, maxX + pad), Math.min(box.y + box.height, maxY + pad)],
+              InkList: [pts],
+              C: [rgb.r, rgb.g, rgb.b],
+              BS: { S: "S", W: pad },
+              F: 4
+            });
+            ensureAnnotsArray(page).push(ctx.register(dict));
+          });
+
+          // 4. FreeText Labels (/Subtype /FreeText)
+          state.freeTexts.forEach((t) => {
+            const page = pages[t.pageNumber];
+            if (!page || !t.text.trim()) return;
+            const box = getBox(page);
+            const sx = box.x + t.x * box.width;
+            const sy = box.y + box.height - t.y * box.height;
+            const lines = t.text.split("\n");
+            const longest = Math.max(4, ...lines.map((l) => l.length));
+            const w = Math.min(box.width * 0.8, longest * 8.5 + 16);
+            const h = Math.min(box.height * 0.5, lines.length * 18 + 12);
+            const dict = ctx.obj({
+              Type: "Annot",
+              Subtype: "FreeText",
+              Rect: [Math.max(box.x, sx), Math.max(box.y, sy - h), Math.min(box.x + box.width, sx + w), Math.min(box.y + box.height, sy)],
+              Contents: PDFHexString.of(encodePdfUtf16BeHex(t.text.trim())),
+              DA: PDFString.of("/Helv 13 Tf 0.07 0.09 0.15 rg"),
+              C: [1, 1, 1],
+              F: 4
+            });
+            ensureAnnotsArray(page).push(ctx.register(dict));
+          });
+
+          const outBytes = await doc.save();
+          const base = (state.pdfName || "study").replace(/\.pdf$/i, "");
+          triggerDownload(new Blob([outBytes], { type: "application/pdf" }), base + "-annotated.pdf");
+          toast("✅ রেডি PDF ডাউনলোড হয়েছে! মোবাইলের অ্যাপে ওপেন করুন।");
+        } catch (err) {
+          toast("PDF এক্সপোর্ট ব্যর্থ: " + err.message);
+        }
+      };
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      function clamp01(v) { return Math.max(0, Math.min(1, Number(v) || 0)); }
+      function round4(v) { return Math.round(clamp01(v) * 10000) / 10000; }
+    })();
+  </script>
+</body>
+</html>

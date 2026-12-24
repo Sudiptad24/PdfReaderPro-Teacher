@@ -77,6 +77,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.Highlight
+import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
 import com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil
 import kotlinx.coroutines.delay
 
@@ -227,10 +228,14 @@ fun HighlightNoteSidePanel(
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
+                                val panelTitle = stringResource(R.string.note_panel_title)
                                 Text(
-                                    text = stringResource(R.string.note_panel_title),
+                                    text = panelTitle,
                                     color = Color.White,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = resolveFontFamilyForText(panelTitle)
+                                    )
                                 )
                                 Text(
                                     text = stringResource(R.string.page_current, highlight.pageNumber + 1),
@@ -299,7 +304,8 @@ fun HighlightNoteSidePanel(
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontStyle = FontStyle.Italic,
                                                 fontSize = 14.sp,
-                                                lineHeight = 20.sp
+                                                lineHeight = 20.sp,
+                                                fontFamily = resolveFontFamilyForText(quoteText)
                                             )
                                         )
                                     }
@@ -333,7 +339,8 @@ fun HighlightNoteSidePanel(
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontSize = 18.sp,
                                         lineHeight = 28.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        fontFamily = resolveFontFamilyForText(noteText)
                                     ),
                                     modifier = Modifier.testTag("highlight_note_side_panel_text")
                                 )

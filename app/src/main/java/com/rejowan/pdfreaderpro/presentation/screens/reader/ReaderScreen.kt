@@ -189,6 +189,24 @@ fun ReaderScreen(
         uri?.let { viewModel.requestSignedCopy(it) }
     }
 
+    val exportAnnotationsJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { viewModel.exportAnnotationsJsonToUri(it) }
+    }
+
+    val importAnnotationsJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importAnnotationsJsonFromUri(it) }
+    }
+
+    val savePcStudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/html")
+    ) { uri ->
+        uri?.let { viewModel.savePcStudioHtmlToUri(it) }
+    }
+
     val state by viewModel.state.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     val aiStudyViewModel: AiStudyViewModel = koinViewModel()
@@ -1455,7 +1473,16 @@ fun ReaderScreen(
                 viewModel.onAction(ReaderAction.ShowInfoDialog)
             },
             onDismiss = { viewModel.onAction(ReaderAction.HideMoreOptionsSheet) },
-            onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) }
+            onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) },
+            onImportAnnotationsJsonClick = {
+                importAnnotationsJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            },
+            onExportAnnotationsJsonClick = {
+                exportAnnotationsJsonLauncher.launch(viewModel.getAnnotationsJsonFileName())
+            },
+            onSavePcStudioClick = {
+                savePcStudioLauncher.launch(viewModel.getPcStudioFileName())
+            }
         )
     }
 

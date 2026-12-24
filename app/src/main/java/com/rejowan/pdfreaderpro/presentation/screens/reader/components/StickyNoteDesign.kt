@@ -80,6 +80,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.StickyNote
+import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
 import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -317,9 +318,13 @@ fun ModernStickyNotePaperDialog(
                                         tint = Color(0xFFC62828),
                                         modifier = Modifier.size(15.dp)
                                     )
+                                    val stickyTitle = stringResource(R.string.sticky_note_title)
                                     Text(
-                                        text = stringResource(R.string.sticky_note_title),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        text = stickyTitle,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = resolveFontFamilyForText(stickyTitle)
+                                        ),
                                         color = Color(0xFFB71C1C)
                                     )
                                 }
@@ -432,7 +437,8 @@ fun ModernStickyNotePaperDialog(
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontSize = 17.sp,
                                         lineHeight = 28.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        fontFamily = resolveFontFamilyForText(fullText)
                                     ),
                                     color = Color(0xFF263238),
                                     modifier = Modifier.testTag("sticky_note_typewriter_text")

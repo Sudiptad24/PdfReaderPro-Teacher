@@ -87,6 +87,7 @@ import androidx.compose.ui.zIndex
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.Highlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SelectionAnchor
+import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
 import com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -564,7 +565,8 @@ fun RedPinHighlightNotePopup(
                                         fontSize = 15.sp,
                                         lineHeight = 22.sp,
                                         fontWeight = FontWeight.Normal,
-                                        color = Color(0xFF1F2937)
+                                        color = Color(0xFF1F2937),
+                                        fontFamily = resolveFontFamilyForText(noteText)
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()

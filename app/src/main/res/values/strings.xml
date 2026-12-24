@@ -2205,4 +2205,18 @@
     <string name="study_timer_channel_name">Study Timer</string>
     <string name="study_timer_notification_title">Study Timer running</string>
     <string name="study_timer_notification_finished">Time is up!</string>
+    <string name="import_annotations_json_title">Import Editable Notes (JSON)</string>
+    <string name="import_annotations_json_desc">Load highlights, sticky notes &amp; drawings from PC Studio</string>
+    <string name="export_annotations_json_title">Export Editable Notes (JSON)</string>
+    <string name="export_annotations_json_desc">Save notes JSON to edit later in PC Studio or another phone</string>
+    <string name="save_pc_studio_title">Save PC Studio (HTML)</string>
+    <string name="save_pc_studio_desc">Copy standalone browser tool for Windows 10 PC</string>
+    <string name="no_annotations_to_export">No editable notes, highlights, or drawings to export</string>
+    <string name="export_annotations_json_done">Exported %1$d editable annotations to JSON</string>
+    <string name="export_annotations_json_failed">Failed to export JSON: %1$s</string>
+    <string name="import_annotations_json_done">Imported %1$d editable annotations</string>
+    <string name="import_annotations_json_none_new">All annotations from this file are already imported</string>
+    <string name="import_annotations_json_failed">Failed to import JSON: %1$s</string>
+    <string name="save_pc_studio_done">Saved pdf_studio_pc.html — copy it to your PC and open in Chrome/Edge</string>
+    <string name="save_pc_studio_failed">Failed to save PC Studio HTML: %1$s</string>
 </resources>

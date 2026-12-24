@@ -2070,5 +2070,19 @@
     <string name="study_timer_channel_name">স্টাডি টাইমার</string>
     <string name="study_timer_notification_title">স্টাডি টাইমার চলছে</string>
     <string name="study_timer_notification_finished">সময় শেষ!</string>
+    <string name="import_annotations_json_title">এডিটেবল নোট ইমপোর্ট (JSON)</string>
+    <string name="import_annotations_json_desc">পিসি স্টুডিও থেকে হাইলাইট, স্টিকি নোট ও ড্রয়িং লোড করুন</string>
+    <string name="export_annotations_json_title">এডিটেবল নোট এক্সপোর্ট (JSON)</string>
+    <string name="export_annotations_json_desc">পিসি স্টুডিওতে এডিট করতে JSON ফাইল সেভ করুন</string>
+    <string name="save_pc_studio_title">PC Studio সেভ করুন (HTML)</string>
+    <string name="save_pc_studio_desc">Windows 10 পিসির ব্রাউজারে চালানোর স্ট্যান্ড্যালোন টুল</string>
+    <string name="no_annotations_to_export">এক্সপোর্ট করার মতো কোনো হাইলাইট, স্টিকি নোট বা ড্রয়িং নেই</string>
+    <string name="export_annotations_json_done">%1$dটি এডিটেবল অ্যানোটেশন JSON-এ সেভ হয়েছে</string>
+    <string name="export_annotations_json_failed">JSON এক্সপোর্ট করা যায়নি: %1$s</string>
+    <string name="import_annotations_json_done">%1$dটি এডিটেবল অ্যানোটেশন ইমপোর্ট হয়েছে</string>
+    <string name="import_annotations_json_none_new">এই ফাইলের সব অ্যানোটেশন আগে থেকেই আছে</string>
+    <string name="import_annotations_json_failed">JSON ইমপোর্ট করা যায়নি: %1$s</string>
+    <string name="save_pc_studio_done">pdf_studio_pc.html সেভ হয়েছে — পিসিতে নিয়ে Chrome/Edge-এ খুলুন</string>
+    <string name="save_pc_studio_failed">PC Studio HTML সেভ করা যায়নি: %1$s</string>
 </resources>
 

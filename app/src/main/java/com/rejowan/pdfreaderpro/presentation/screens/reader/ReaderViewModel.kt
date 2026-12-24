@@ -2738,6 +2738,179 @@ class ReaderViewModel(
         }
     }
 
+    /** Suggested filename for exporting editable annotations JSON for the PC HTML Studio. */
+    fun getAnnotationsJsonFileName(): String {
+        val base = File(pdfPath).nameWithoutExtension
+        return "$base-annotations.json"
+    }
+
+    /** Suggested filename for saving the standalone Windows/PC HTML Studio file. */
+    fun getPcStudioFileName(): String = "pdf_studio_pc.html"
+
+    /**
+     * Exports all Room-stored (editable) highlights, sticky notes, and ink drawings as a
+     * versioned JSON bundle compatible with the standalone PC HTML Studio.
+     */
+    fun exportAnnotationsJsonToUri(uri: android.net.Uri) {
+        val snapshot = _state.value
+        val highlights = snapshot.highlights
+        val stickyNotes = snapshot.stickyNotes
+        val inkDrawings = snapshot.inkDrawings
+        if (highlights.isEmpty() && stickyNotes.isEmpty() && inkDrawings.isEmpty()) {
+            viewModelScope.launch {
+                _events.send(ReaderEvent.ShowMessage(applicationContext.getString(R.string.no_annotations_to_export)))
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val payload = withContext(Dispatchers.Default) {
+                    com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec.encode(
+                        pdfName = File(pdfPath).name,
+                        highlights = highlights,
+                        stickyNotes = stickyNotes,
+                        inkDrawings = inkDrawings
+                    )
+                }
+                withContext(Dispatchers.IO) {
+                    applicationContext.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(payload.toByteArray(Charsets.UTF_8))
+                    } ?: throw IOException("Could not open destination file")
+                }
+                val total = highlights.size + stickyNotes.size + inkDrawings.size
+                _events.send(
+                    ReaderEvent.ShowMessage(
+                        applicationContext.getString(R.string.export_annotations_json_done, total)
+                    )
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to export annotations JSON")
+                _events.send(
+                    ReaderEvent.Error(
+                        applicationContext.getString(R.string.export_annotations_json_failed, e.message ?: "")
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Imports an editable annotation JSON bundle created by the PC HTML Studio (or exported
+     * earlier from this app) into Room DB so all items become 100% editable in-app.
+     * Skips exact duplicates so re-importing the same bundle stays clean.
+     */
+    fun importAnnotationsJsonFromUri(uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                val raw = withContext(Dispatchers.IO) {
+                    applicationContext.contentResolver.openInputStream(uri)?.use { input ->
+                        input.bufferedReader(Charsets.UTF_8).readText()
+                    } ?: throw IOException("Could not read selected file")
+                }
+                val decoded = com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec
+                    .decode(raw, pdfPath)
+                    .getOrElse { err ->
+                        _events.send(
+                            ReaderEvent.Error(
+                                applicationContext.getString(
+                                    R.string.import_annotations_json_failed,
+                                    err.message ?: ""
+                                )
+                            )
+                        )
+                        return@launch
+                    }
+
+                val existing = _state.value
+                val maxPage = (existing.totalPages - 1).coerceAtLeast(0)
+                val existingHlKeys = existing.highlights
+                    .map { com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec.highlightDedupKey(it) }
+                    .toMutableSet()
+                val existingNoteKeys = existing.stickyNotes
+                    .map { com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec.stickyNoteDedupKey(it) }
+                    .toMutableSet()
+                val existingInkKeys = existing.inkDrawings
+                    .map { com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec.inkDedupKey(it) }
+                    .toMutableSet()
+
+                var importedCount = 0
+                withContext(Dispatchers.IO) {
+                    decoded.highlights.forEach { hl ->
+                        val pageIdx = hl.pageNumber.coerceIn(0, maxPage)
+                        val candidate = hl.copy(pageNumber = pageIdx, pdfPath = pdfPath)
+                        val key = com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec.highlightDedupKey(candidate)
+                        if (existingHlKeys.add(key)) {
+                            val nextSort = (annotationDao.getMaxSortIndexForPage(pdfPath, pageIdx) ?: -1) + 1
+                            annotationDao.insert(candidate.copy(sortIndex = nextSort).toEntity())
+                            importedCount++
+                        }
+                    }
+                    decoded.stickyNotes.forEach { note ->
+                        val pageIdx = note.pageNumber.coerceIn(0, maxPage)
+                        val candidate = note.copy(pageNumber = pageIdx, pdfPath = pdfPath)
+                        val key = com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec.stickyNoteDedupKey(candidate)
+                        if (existingNoteKeys.add(key)) {
+                            annotationDao.insert(candidate.toAnnotationEntity())
+                            importedCount++
+                        }
+                    }
+                    decoded.inkDrawings.forEach { stroke ->
+                        val pageIdx = stroke.pageNumber.coerceIn(0, maxPage)
+                        val candidate = stroke.copy(pageNumber = pageIdx, pdfPath = pdfPath)
+                        val key = com.rejowan.pdfreaderpro.domain.model.AnnotationBundleCodec.inkDedupKey(candidate)
+                        if (existingInkKeys.add(key)) {
+                            annotationDao.insert(candidate.toEntity())
+                            importedCount++
+                        }
+                    }
+                }
+
+                _events.send(
+                    ReaderEvent.ShowMessage(
+                        if (importedCount > 0) {
+                            applicationContext.getString(R.string.import_annotations_json_done, importedCount)
+                        } else {
+                            applicationContext.getString(R.string.import_annotations_json_none_new)
+                        }
+                    )
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to import annotations JSON")
+                _events.send(
+                    ReaderEvent.Error(
+                        applicationContext.getString(R.string.import_annotations_json_failed, e.message ?: "")
+                    )
+                )
+            }
+        }
+    }
+
+    /** Copies the bundled standalone PC HTML PDF Studio file to a user-chosen location via SAF. */
+    fun savePcStudioHtmlToUri(uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    applicationContext.assets.open("pc_studio/pdf_studio_pc.html").use { input ->
+                        applicationContext.contentResolver.openOutputStream(uri)?.use { out ->
+                            input.copyTo(out)
+                        } ?: throw IOException("Could not open destination file")
+                    }
+                }
+                _events.send(
+                    ReaderEvent.ShowMessage(applicationContext.getString(R.string.save_pc_studio_done))
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to save PC studio HTML")
+                _events.send(
+                    ReaderEvent.Error(
+                        applicationContext.getString(R.string.save_pc_studio_failed, e.message ?: "")
+                    )
+                )
+            }
+        }
+    }
+
     suspend fun extractCurrentPageText(): String {
         val currentIdx = _state.value.currentPage
         val fromFile = com.rejowan.pdfreaderpro.util.PdfTextExtractorUtil.extractPageText(
