@@ -1328,6 +1328,7 @@ class ReaderViewModel(
                     it.copy(
                         isPlacingStickyNote = placing,
                         isDrawingMode = false,
+                        isAreaHighlightMode = false,
                         isClassControlsVisible = if (placing) false else it.isClassMode
                     )
                 }
@@ -1338,6 +1339,89 @@ class ReaderViewModel(
                         isPlacingStickyNote = false,
                         isClassControlsVisible = if (it.isClassMode && !it.isScreenLocked) true else it.isClassControlsVisible
                     )
+                }
+            }
+            is ReaderAction.ToggleAreaHighlightMode -> {
+                _state.update {
+                    val active = !it.isAreaHighlightMode
+                    it.copy(
+                        isAreaHighlightMode = active,
+                        isDrawingMode = false,
+                        isPlacingStickyNote = false,
+                        isClassControlsVisible = if (active) false else it.isClassMode
+                    )
+                }
+            }
+            is ReaderAction.CancelAreaHighlightMode -> {
+                _state.update {
+                    it.copy(
+                        isAreaHighlightMode = false,
+                        isClassControlsVisible = if (it.isClassMode && !it.isScreenLocked) true else it.isClassControlsVisible
+                    )
+                }
+            }
+            is ReaderAction.SetAreaHighlightColor -> {
+                _state.update { it.copy(areaHighlightColor = action.color) }
+            }
+            is ReaderAction.ToggleAreaHighlightOpenNote -> {
+                _state.update { it.copy(areaHighlightOpenNote = !it.areaHighlightOpenNote) }
+            }
+            is ReaderAction.AddAreaHighlightFromScreen -> {
+                val color = _state.value.areaHighlightColor
+                val openNote = _state.value.areaHighlightOpenNote || color == HighlightColors.RED
+                mapScreenPointToPdfPage(action.leftFrac, action.topFrac) { topLeft ->
+                    mapScreenPointToPdfPage(action.rightFrac, action.bottomFrac) { bottomRight ->
+                        val fallbackPage = _state.value.currentPage
+                        val pageIdx = when {
+                            topLeft != null -> (topLeft.pageNumber - 1).coerceAtLeast(0)
+                            bottomRight != null -> (bottomRight.pageNumber - 1).coerceAtLeast(0)
+                            else -> fallbackPage
+                        }
+                        val x1 = (topLeft?.x ?: action.leftFrac).coerceIn(0f, 1f)
+                        val y1 = (topLeft?.y ?: action.topFrac).coerceIn(0f, 1f)
+                        val x2 = (if (bottomRight != null && bottomRight.pageNumber == topLeft?.pageNumber) {
+                            bottomRight.x
+                        } else if (topLeft != null && bottomRight != null && bottomRight.pageNumber != topLeft.pageNumber) {
+                            0.98f
+                        } else {
+                            action.rightFrac
+                        }).coerceIn(0f, 1f)
+                        val y2 = (if (bottomRight != null && bottomRight.pageNumber == topLeft?.pageNumber) {
+                            bottomRight.y
+                        } else if (topLeft != null && bottomRight != null && bottomRight.pageNumber != topLeft.pageNumber) {
+                            0.98f
+                        } else {
+                            action.bottomFrac
+                        }).coerceIn(0f, 1f)
+
+                        val left = minOf(x1, x2).coerceIn(0f, 0.99f)
+                        val top = minOf(y1, y2).coerceIn(0f, 0.992f)
+                        val w = (maxOf(x1, x2) - left).coerceIn(0.01f, (1f - left).coerceAtLeast(0.01f))
+                        val h = (maxOf(y1, y2) - top).coerceIn(0.008f, (1f - top).coerceAtLeast(0.008f))
+                        val label = applicationContext.getString(R.string.area_highlight_label)
+                        val displayText = applicationContext.getString(R.string.area_highlight_text_placeholder, pageIdx + 1)
+
+                        viewModelScope.launch {
+                            val nextSort = (annotationDao.getMaxSortIndexForPage(pdfPath, pageIdx) ?: -1) + 1
+                            val insertedId = annotationDao.insert(
+                                com.rejowan.pdfreaderpro.domain.model.Highlight(
+                                    pdfPath = pdfPath,
+                                    pageNumber = pageIdx,
+                                    text = displayText,
+                                    quads = listOf(com.rejowan.pdfreaderpro.domain.model.HighlightQuad(left, top, w, h)),
+                                    color = color,
+                                    label = label,
+                                    sortIndex = nextSort
+                                ).toEntity()
+                            )
+                            if (openNote) {
+                                _state.update { it.copy(isAreaHighlightMode = false) }
+                                _events.send(ReaderEvent.OpenHighlightNoteEditor(insertedId))
+                            } else {
+                                _events.send(ReaderEvent.ShowMessage(applicationContext.getString(R.string.area_highlight_saved)))
+                            }
+                        }
+                    }
                 }
             }
             is ReaderAction.ToggleQuickActions -> _state.update { it.copy(showQuickActions = !it.showQuickActions) }

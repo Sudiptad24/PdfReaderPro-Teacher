@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FormatColorFill
+import androidx.compose.material.icons.rounded.HighlightAlt
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LockOpen
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -113,7 +115,9 @@ fun MoreOptionsSheet(
     onClassModeClick: (() -> Unit)? = null,
     onImportAnnotationsJsonClick: (() -> Unit)? = null,
     onExportAnnotationsJsonClick: (() -> Unit)? = null,
-    onSavePcStudioClick: (() -> Unit)? = null
+    onSavePcStudioClick: (() -> Unit)? = null,
+    onAreaHighlightClick: (() -> Unit)? = null,
+    onOpenSplitViewClick: (() -> Unit)? = null
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -140,7 +144,9 @@ fun MoreOptionsSheet(
             onClassModeClick = onClassModeClick,
             onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
             onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
-            onSavePcStudioClick = onSavePcStudioClick
+            onSavePcStudioClick = onSavePcStudioClick,
+            onAreaHighlightClick = onAreaHighlightClick,
+            onOpenSplitViewClick = onOpenSplitViewClick
         )
     } else {
         MoreOptionsBottomSheet(
@@ -164,7 +170,9 @@ fun MoreOptionsSheet(
             onClassModeClick = onClassModeClick,
             onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
             onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
-            onSavePcStudioClick = onSavePcStudioClick
+            onSavePcStudioClick = onSavePcStudioClick,
+            onAreaHighlightClick = onAreaHighlightClick,
+            onOpenSplitViewClick = onOpenSplitViewClick
         )
     }
 }
@@ -192,7 +200,9 @@ private fun MoreOptionsBottomSheet(
     onClassModeClick: (() -> Unit)? = null,
     onImportAnnotationsJsonClick: (() -> Unit)? = null,
     onExportAnnotationsJsonClick: (() -> Unit)? = null,
-    onSavePcStudioClick: (() -> Unit)? = null
+    onSavePcStudioClick: (() -> Unit)? = null,
+    onAreaHighlightClick: (() -> Unit)? = null,
+    onOpenSplitViewClick: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState()
 
@@ -225,6 +235,8 @@ private fun MoreOptionsBottomSheet(
             onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
             onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
             onSavePcStudioClick = onSavePcStudioClick,
+            onAreaHighlightClick = onAreaHighlightClick,
+            onOpenSplitViewClick = onOpenSplitViewClick,
             modifier = Modifier.padding(bottom = 24.dp)
         )
     }
@@ -252,7 +264,9 @@ private fun MoreOptionsSideSheet(
     onClassModeClick: (() -> Unit)? = null,
     onImportAnnotationsJsonClick: (() -> Unit)? = null,
     onExportAnnotationsJsonClick: (() -> Unit)? = null,
-    onSavePcStudioClick: (() -> Unit)? = null
+    onSavePcStudioClick: (() -> Unit)? = null,
+    onAreaHighlightClick: (() -> Unit)? = null,
+    onOpenSplitViewClick: (() -> Unit)? = null
 ) {
     // Back closes the panel the same way tapping outside it does.
     BackHandler { onDismiss() }
@@ -324,6 +338,8 @@ private fun MoreOptionsSideSheet(
                     onImportAnnotationsJsonClick = onImportAnnotationsJsonClick,
                     onExportAnnotationsJsonClick = onExportAnnotationsJsonClick,
                     onSavePcStudioClick = onSavePcStudioClick,
+                    onAreaHighlightClick = onAreaHighlightClick,
+                    onOpenSplitViewClick = onOpenSplitViewClick,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -360,6 +376,8 @@ private fun MoreOptionsSheetContent(
     onImportAnnotationsJsonClick: (() -> Unit)? = null,
     onExportAnnotationsJsonClick: (() -> Unit)? = null,
     onSavePcStudioClick: (() -> Unit)? = null,
+    onAreaHighlightClick: (() -> Unit)? = null,
+    onOpenSplitViewClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -436,6 +454,40 @@ private fun MoreOptionsSheetContent(
         )
 
         Spacer(modifier = Modifier.height(6.dp))
+
+        if (onAreaHighlightClick != null) {
+            OptionItem(
+                icon = Icons.Rounded.HighlightAlt,
+                title = stringResource(R.string.area_highlight_title),
+                subtitle = stringResource(R.string.area_highlight_desc),
+                accentColor = AccentBlue,
+                onClick = {
+                    onDismiss()
+                    onAreaHighlightClick()
+                },
+                animationDelay = 28,
+                modifier = Modifier.testTag("more_options_area_highlight")
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        if (onOpenSplitViewClick != null) {
+            OptionItem(
+                icon = Icons.Rounded.VerticalSplit,
+                title = stringResource(R.string.open_in_split_view_title),
+                subtitle = stringResource(R.string.open_in_split_view_desc),
+                accentColor = AccentTeal,
+                onClick = {
+                    onDismiss()
+                    onOpenSplitViewClick()
+                },
+                animationDelay = 30,
+                modifier = Modifier.testTag("more_options_open_split_view")
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+        }
 
         // Nothing to bake without our own highlights, and the document's read only
         // ones are already in the file, so offering this would only ever fail.

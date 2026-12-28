@@ -25,6 +25,7 @@ import com.rejowan.pdfreaderpro.presentation.screens.tools.watermark.WatermarkSc
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pagenumbers.PageNumbersScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.imagetopdf.ImageToPdfScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.flashcard.FlashcardScreen
+import com.rejowan.pdfreaderpro.presentation.screens.tools.splitview.SplitViewScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqcreator.McqCreatorScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.mcqexam.McqExamScreen
 import com.rejowan.pdfreaderpro.presentation.screens.tools.pdftoimage.PdfToImageScreen
@@ -252,6 +253,16 @@ fun PdfReaderNavHost(
             FlashcardScreen(navController = navController)
         }
 
+        // Tool: Dual PDF Split View
+        composable<ToolSplitView> { backStackEntry ->
+            val route: ToolSplitView = backStackEntry.toRoute()
+            SplitViewScreen(
+                navController = navController,
+                initialFirstPath = route.firstFilePath.takeIf { it.isNotBlank() },
+                initialSecondPath = route.secondFilePath.takeIf { it.isNotBlank() }
+            )
+        }
+
         // Tool Result Screen
         composable<ToolResult> { backStackEntry ->
             val toolResult: ToolResult = backStackEntry.toRoute()
@@ -414,4 +425,8 @@ fun NavController.navigateToStudyNotesTool() {
 
 fun NavController.navigateToFlashcardCqTool() {
     navigate(ToolFlashcardCq)
+}
+
+fun NavController.navigateToSplitViewTool(firstFilePath: String = "", secondFilePath: String = "") {
+    navigate(ToolSplitView(firstFilePath = firstFilePath, secondFilePath = secondFilePath))
 }

@@ -2084,5 +2084,29 @@
     <string name="import_annotations_json_failed">JSON ইমপোর্ট করা যায়নি: %1$s</string>
     <string name="save_pc_studio_done">pdf_studio_pc.html সেভ হয়েছে — পিসিতে নিয়ে Chrome/Edge-এ খুলুন</string>
     <string name="save_pc_studio_failed">PC Studio HTML সেভ করা যায়নি: %1$s</string>
+    <string name="tool_split_view">স্প্লিট ভিউ PDF</string>
+    <string name="tool_split_view_desc">একসাথে দুটি PDF পড়ুন — ল্যান্ডস্কেপে পাশাপাশি, পোট্রেটে উপরে-নিচে</string>
+    <string name="split_view_mode_auto_side">অটো • পাশাপাশি</string>
+    <string name="split_view_mode_auto_stack">অটো • উপরে-নিচে</string>
+    <string name="split_view_mode_side">পাশাপাশি (Side-by-side)</string>
+    <string name="split_view_mode_stack">উপরে-নিচে (Top &amp; Bottom)</string>
+    <string name="split_view_sync_pages">একসাথে পেজ পরিবর্তন</string>
+    <string name="split_view_toggle_layout">লেআউট পরিবর্তন</string>
+    <string name="split_view_swap">PDF অদল-বদল করুন</string>
+    <string name="split_view_select_pdf">PDF নির্বাচন করুন</string>
+    <string name="split_view_empty_pane">%1$s অংশের জন্য একটি PDF বেছে নিন</string>
+    <string name="split_view_open_full">ফুল রিডারে খুলুন</string>
+    <string name="split_view_open_failed">এই PDF খোলা যায়নি</string>
+    <string name="open_in_split_view_title">স্প্লিট ভিউতে খুলুন</string>
+    <string name="open_in_split_view_desc">এই PDF-এর পাশে আরেকটি PDF খুলে পড়ুন</string>
+    <string name="area_highlight_title">এরিয়া হাইলাইট (বক্স)</string>
+    <string name="area_highlight_desc">স্ক্যানড বা সিলেক্ট করা যায় না এমন PDF-এ টেনে হাইলাইট করুন</string>
+    <string name="area_highlight_hint">টেনে বক্স আঁকুন</string>
+    <string name="area_highlight_note_chip">নোট</string>
+    <string name="area_highlight_label">এরিয়া হাইলাইট</string>
+    <string name="area_highlight_text_placeholder">এরিয়া হাইলাইট (পৃষ্ঠা %1$d)</string>
+    <string name="area_highlight_saved">এরিয়া হাইলাইট সেভ হয়েছে</string>
+    <string name="split_view_zoom_in">জুম ইন</string>
+    <string name="split_view_zoom_out">জুম আউট</string>
 </resources>
 

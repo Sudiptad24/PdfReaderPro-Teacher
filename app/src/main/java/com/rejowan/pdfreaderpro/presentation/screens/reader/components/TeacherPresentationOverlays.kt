@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.HighlightAlt
 import androidx.compose.material.icons.rounded.HorizontalRule
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -352,6 +353,7 @@ fun TeacherClassControlBar(
     onSaveToPdf: (() -> Unit)? = null,
     onPageJumpClick: (() -> Unit)? = null,
     onOpenAiStudy: (() -> Unit)? = null,
+    onAreaHighlight: (() -> Unit)? = null,
     onUserInteraction: () -> Unit = {}
 ) {
     var isCollapsed by remember { mutableStateOf(false) }
@@ -497,6 +499,20 @@ fun TeacherClassControlBar(
                         },
                         testTag = "class_sticky_note_button"
                     )
+
+                    // Area / Box Highlight (for scanned or non-selectable PDFs)
+                    if (onAreaHighlight != null) {
+                        HudIconButton(
+                            icon = Icons.Rounded.HighlightAlt,
+                            contentDescription = stringResource(R.string.area_highlight_title),
+                            tint = Color(0xFF80EBFF),
+                            onClick = {
+                                onUserInteraction()
+                                onAreaHighlight()
+                            },
+                            testTag = "class_area_highlight_button"
+                        )
+                    }
 
                     // Highlights & Notes Panel
                     HudIconButton(

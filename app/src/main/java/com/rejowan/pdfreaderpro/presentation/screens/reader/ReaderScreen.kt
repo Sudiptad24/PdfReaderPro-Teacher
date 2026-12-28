@@ -126,6 +126,8 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.components.RedPinHig
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.SignatureSheet
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StealthCornerLockButton
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNoteEditorDialog
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSplitViewTool
+import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AreaHighlightOverlay
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.StickyNotesPageOverlay
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherClassControlBar
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.TeacherDrawingDock
@@ -272,11 +274,12 @@ fun ReaderScreen(
         }
     }
 
-    BackHandler(enabled = openRedPinHighlights.isNotEmpty() || state.isDrawingMode || state.isPlacingStickyNote || state.isScreenLocked) {
+    BackHandler(enabled = openRedPinHighlights.isNotEmpty() || state.isDrawingMode || state.isPlacingStickyNote || state.isAreaHighlightMode || state.isScreenLocked) {
         when {
             openRedPinHighlights.isNotEmpty() -> openRedPinHighlights = openRedPinHighlights.dropLast(1)
             state.isDrawingMode -> viewModel.onAction(ReaderAction.ToggleDrawingMode)
             state.isPlacingStickyNote -> viewModel.onAction(ReaderAction.CancelStickyNotePlacement)
+            state.isAreaHighlightMode -> viewModel.onAction(ReaderAction.CancelAreaHighlightMode)
             state.isScreenLocked -> viewModel.onAction(ReaderAction.RevealUnlockHint)
         }
     }
@@ -340,6 +343,7 @@ fun ReaderScreen(
         state.isClassControlsVisible,
         state.isDrawingMode,
         state.isPlacingStickyNote,
+        state.isAreaHighlightMode,
         state.isScreenLocked,
         state.isHighlightPickerVisible,
         state.pendingSelection,
@@ -352,6 +356,7 @@ fun ReaderScreen(
             state.isClassControlsVisible &&
             !state.isDrawingMode &&
             !state.isPlacingStickyNote &&
+            !state.isAreaHighlightMode &&
             !state.isScreenLocked &&
             !state.isHighlightPickerVisible &&
             state.pendingSelection == null &&
@@ -703,6 +708,20 @@ fun ReaderScreen(
                     onNoteClick = {}
                 )
             }
+
+            // Drag-box highlight overlay for scanned / non-selectable PDFs
+            if (state.isAreaHighlightMode) {
+                AreaHighlightOverlay(
+                    selectedColor = state.areaHighlightColor,
+                    openNoteAfterHighlight = state.areaHighlightOpenNote,
+                    onSelectColor = { color -> viewModel.onAction(ReaderAction.SetAreaHighlightColor(color)) },
+                    onToggleOpenNote = { viewModel.onAction(ReaderAction.ToggleAreaHighlightOpenNote) },
+                    onBoxComplete = { l, t, r, b ->
+                        viewModel.onAction(ReaderAction.AddAreaHighlightFromScreen(l, t, r, b))
+                    },
+                    onCancel = { viewModel.onAction(ReaderAction.CancelAreaHighlightMode) }
+                )
+            }
         }
 
         // Loading overlay
@@ -992,6 +1011,7 @@ fun ReaderScreen(
                     onPlaceStickyNote = { viewModel.onAction(ReaderAction.ToggleStickyNotePlacement) },
                     onOpenNotesList = { viewModel.onAction(ReaderAction.ShowHighlightsSheet()) },
                     onOpenAiStudy = openAiStudy,
+                    onAreaHighlight = { viewModel.onAction(ReaderAction.ToggleAreaHighlightMode) },
                     onFitPage = { viewModel.onAction(ReaderAction.ZoomFitPage) },
                     onExitClassMode = { viewModel.onAction(ReaderAction.ToggleClassMode) },
                     onUserInteraction = { classControlInteractionKey++ },
@@ -1482,6 +1502,12 @@ fun ReaderScreen(
             },
             onSavePcStudioClick = {
                 savePcStudioLauncher.launch(viewModel.getPcStudioFileName())
+            },
+            onAreaHighlightClick = {
+                viewModel.onAction(ReaderAction.ToggleAreaHighlightMode)
+            },
+            onOpenSplitViewClick = {
+                navController.navigateToSplitViewTool(firstFilePath = path)
             }
         )
     }

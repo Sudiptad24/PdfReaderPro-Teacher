@@ -61,6 +61,10 @@ data class ReaderState(
     val inkRedoStack: Map<Int, List<InkUndoOp>> = emptyMap(),
     /** One-tap sticky note placement mode on the current page. */
     val isPlacingStickyNote: Boolean = false,
+    /** Drag-box highlight mode for scanned or non-selectable PDFs. */
+    val isAreaHighlightMode: Boolean = false,
+    val areaHighlightColor: Int = HighlightColors.DEFAULT,
+    val areaHighlightOpenNote: Boolean = false,
     val showQuickActions: Boolean = true,
 
     // Reader settings
@@ -437,6 +441,16 @@ sealed class ReaderAction {
     data class ClearPageDrawings(val page: Int) : ReaderAction()
     data object ToggleStickyNotePlacement : ReaderAction()
     data object CancelStickyNotePlacement : ReaderAction()
+    data object ToggleAreaHighlightMode : ReaderAction()
+    data object CancelAreaHighlightMode : ReaderAction()
+    data class SetAreaHighlightColor(val color: Int) : ReaderAction()
+    data object ToggleAreaHighlightOpenNote : ReaderAction()
+    data class AddAreaHighlightFromScreen(
+        val leftFrac: Float,
+        val topFrac: Float,
+        val rightFrac: Float,
+        val bottomFrac: Float
+    ) : ReaderAction()
     data object ToggleQuickActions : ReaderAction()
     data object ShowPageJumpDialog : ReaderAction()
     data object HidePageJumpDialog : ReaderAction()

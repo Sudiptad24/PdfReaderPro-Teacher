@@ -115,6 +115,12 @@ object ToolStudyNotes
 object ToolFlashcardCq
 
 @Serializable
+data class ToolSplitView(
+    val firstFilePath: String = "",
+    val secondFilePath: String = ""
+)
+
+@Serializable
 data class ToolResult(
     val toolType: String,
     val outputPath: String? = null,

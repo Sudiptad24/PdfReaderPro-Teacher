@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.material.icons.filled.VerticalSplit
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +81,7 @@ import com.rejowan.pdfreaderpro.presentation.navigation.navigateToRotateTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSplitTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToImageToPdfTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToFlashcardCqTool
+import com.rejowan.pdfreaderpro.presentation.navigation.navigateToSplitViewTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToMcqCreatorTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyTimerTool
 import com.rejowan.pdfreaderpro.presentation.navigation.navigateToStudyNotesTool
@@ -126,6 +128,14 @@ internal val pdfTools = listOf(
         R.string.tool_study_notes,
         R.string.tool_study_notes_desc,
         Icons.Default.FormatListNumbered,
+        ToolCategory.STUDY,
+        isEnabled = true
+    ),
+    PdfTool(
+        "split_view",
+        R.string.tool_split_view,
+        R.string.tool_split_view_desc,
+        Icons.Default.VerticalSplit,
         ToolCategory.STUDY,
         isEnabled = true
     ),
@@ -309,6 +319,7 @@ fun ToolsScreen(
                             when (tool.id) {
                                 "study_timer" -> navController.navigateToStudyTimerTool()
                                 "study_notes" -> navController.navigateToStudyNotesTool()
+                                "split_view" -> navController.navigateToSplitViewTool()
                                 "mcq_exam" -> navController.navigateToMcqExamTool()
                                 "mcq_creator" -> navController.navigateToMcqCreatorTool()
                                 "flashcard_cq" -> navController.navigateToFlashcardCqTool()
