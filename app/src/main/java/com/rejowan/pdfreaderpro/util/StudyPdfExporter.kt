@@ -40,7 +40,7 @@ import java.util.Locale
 object StudyPdfExporter {
 
     /** Footer credit used when the user has not set one. */
-    const val DEFAULT_CREDIT = "Created with PdfReaderPro Study Assistant"
+    const val DEFAULT_CREDIT = "Created with PDF Reader Pro • Sudipta Dey"
 
     private const val PAGE_WIDTH = 595
     private const val PAGE_HEIGHT = 842

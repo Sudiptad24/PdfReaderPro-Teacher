@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.CastForEducation
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
@@ -62,9 +61,7 @@ fun ReaderTopBar(
     currentPage: Int = 0,
     totalPages: Int = 0,
     onPageJumpClick: (() -> Unit)? = null,
-    onClassModeClick: (() -> Unit)? = null,
-    isBookMode: Boolean = false,
-    onBookModeClick: (() -> Unit)? = null
+    onClassModeClick: (() -> Unit)? = null
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -110,9 +107,7 @@ fun ReaderTopBar(
                 currentPage = currentPage,
                 totalPages = totalPages,
                 onPageJumpClick = onPageJumpClick,
-                onClassModeClick = onClassModeClick,
-                isBookMode = isBookMode,
-                onBookModeClick = onBookModeClick
+                onClassModeClick = onClassModeClick
             )
         }
     }
@@ -128,9 +123,7 @@ private fun TopBarContent(
     currentPage: Int,
     totalPages: Int,
     onPageJumpClick: (() -> Unit)?,
-    onClassModeClick: (() -> Unit)? = null,
-    isBookMode: Boolean = false,
-    onBookModeClick: (() -> Unit)? = null
+    onClassModeClick: (() -> Unit)? = null
 ) {
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
     val contentColor = MaterialTheme.colorScheme.onSurface
@@ -207,16 +200,6 @@ private fun TopBarContent(
                         )
                     }
                 }
-            }
-
-            if (onBookModeClick != null) {
-                TopBarIconButton(
-                    icon = Icons.AutoMirrored.Rounded.MenuBook,
-                    contentDescription = stringResource(R.string.book_mode_toggle_cd),
-                    onClick = onBookModeClick,
-                    contentColor = if (isBookMode) Color(0xFFF59E0B) else contentColor.copy(alpha = 0.78f),
-                    modifier = Modifier.testTag("topbar_book_mode_button")
-                )
             }
 
             if (onClassModeClick != null) {

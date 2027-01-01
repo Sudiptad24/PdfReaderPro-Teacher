@@ -14,6 +14,7 @@ val networkModule = module {
             ignoreUnknownKeys = true
             isLenient = true
             encodeDefaults = true
+            coerceInputValues = true
         }
     }
 

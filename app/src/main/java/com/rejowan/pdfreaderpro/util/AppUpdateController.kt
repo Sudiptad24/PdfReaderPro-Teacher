@@ -53,23 +53,40 @@ class AppUpdateController(
     private var autoCheckedThisProcess = false
     private var autoInstallAfterPermission = false
 
+    private var lastAutoCheckAttemptMs = 0L
+
     /**
-     * Silently checks GitHub for a newer release once per app launch (unless auto-check is NEVER).
-     * Never surfaces offline/rate-limit errors during background launch checks.
+     * Silently checks GitHub for a newer release or commit once per app launch
+     * (unless auto-check is NEVER or no GitHub repository has been configured yet).
      */
     fun checkOnLaunchOnce() {
         if (autoCheckedThisProcess) return
         autoCheckedThisProcess = true
+        lastAutoCheckAttemptMs = System.currentTimeMillis()
         scope.launch {
             val prefs = preferencesRepository.preferences.first()
             if (prefs.updateCheckInterval == UpdateCheckInterval.NEVER) return@launch
+            if (prefs.updateGithubRepo.isBlank()) return@launch
             checkForUpdatesInternal(ignoreSkipped = false, showPopupOnMatch = true)
         }
     }
 
     /** Manual check invoked from Settings. Re-uses the same global premium popup card. */
     suspend fun checkManually(): Result<GithubRelease?> {
+        val prefs = preferencesRepository.preferences.first()
+        if (prefs.updateGithubRepo.isBlank()) {
+            return Result.failure(IllegalStateException("GitHub repository is not set yet"))
+        }
         return checkForUpdatesInternal(ignoreSkipped = true, showPopupOnMatch = true)
+    }
+
+    /** Called immediately after the user updates their GitHub repository in Settings. */
+    suspend fun checkAfterRepoChanged(): Result<GithubRelease?> {
+        updateRepository.clearSkippedVersions()
+        updateRepository.clearCommitBaseline()
+        _availableRelease.value = null
+        _isPopupVisible.value = false
+        return checkManually()
     }
 
     private suspend fun checkForUpdatesInternal(
@@ -85,16 +102,17 @@ class AppUpdateController(
 
             val appVersion = BuildConfig.VERSION_NAME
             _currentVersion.value = appVersion
-            val result = updateRepository.checkForUpdate(owner, repo, appVersion)
+            val result = updateRepository.checkForUpdateIncludingCommits(owner, repo, appVersion)
             updateRepository.setLastCheckTime(System.currentTimeMillis())
 
             result.onSuccess { release ->
-                if (release != null && (ignoreSkipped || !updateRepository.shouldSkipVersion(release.version))) {
+                val skipKey = release?.let { if (it.isCommitUpdate) it.tagName else it.version }
+                if (release != null && (ignoreSkipped || (skipKey != null && !updateRepository.shouldSkipVersion(skipKey)))) {
                     _availableRelease.value = release
                     // Reuse an already-downloaded APK matching this release version if present.
                     val pendingVersion = apkDownloadManager.getPendingApkVersion()
                     val pendingFile = apkDownloadManager.getPendingApk()
-                    if (pendingFile != null && pendingVersion != null &&
+                    if (!release.isCommitUpdate && pendingFile != null && pendingVersion != null &&
                         !VersionUtils.isNewerVersion(release.version, pendingVersion)
                     ) {
                         pendingInstallFile = pendingFile
@@ -129,7 +147,7 @@ class AppUpdateController(
 
         downloadJob?.cancel()
         downloadJob = scope.launch {
-            apkDownloadManager.downloadApk(apkAsset.downloadUrl, apkAsset.name, release.version)
+            apkDownloadManager.downloadApk(apkAsset.downloadUrl, apkAsset.name, release.displayVersion)
                 .collect { state ->
                     _downloadState.value = state
                     if (state is ApkDownloadManager.DownloadState.Completed) {
@@ -180,13 +198,25 @@ class AppUpdateController(
 
     fun getInstallPermissionIntent(): Intent? = apkDownloadManager.getInstallPermissionIntent()
 
-    /** Called on Activity resume so granting install permission smoothly continues installation. */
+    /** Called on Activity resume so install permission flows resume and stale checks refresh. */
     fun onHostResumed() {
         if (autoInstallAfterPermission && apkDownloadManager.canInstallApks()) {
             val file = pendingInstallFile?.takeIf { it.exists() } ?: apkDownloadManager.getPendingApk()
             if (file != null) {
                 autoInstallAfterPermission = false
                 apkDownloadManager.installApk(file)
+            }
+        }
+
+        // Re-check GitHub quietly when returning to the app after 15+ minutes.
+        val now = System.currentTimeMillis()
+        if (autoCheckedThisProcess && now - lastAutoCheckAttemptMs >= RESUME_RECHECK_MS) {
+            lastAutoCheckAttemptMs = now
+            scope.launch {
+                val prefs = preferencesRepository.preferences.first()
+                if (prefs.updateCheckInterval != UpdateCheckInterval.NEVER && prefs.updateGithubRepo.isNotBlank()) {
+                    checkForUpdatesInternal(ignoreSkipped = false, showPopupOnMatch = true)
+                }
             }
         }
     }
@@ -196,16 +226,28 @@ class AppUpdateController(
     }
 
     fun skipCurrentRelease() {
-        val version = _availableRelease.value?.version ?: return
+        val release = _availableRelease.value ?: return
         _isPopupVisible.value = false
         scope.launch {
-            updateRepository.skipVersion(version)
-            Timber.d("Skipped update version: $version")
+            if (release.isCommitUpdate) {
+                val prefs = preferencesRepository.preferences.first()
+                val pair = parseGithubRepo(prefs.updateGithubRepo)
+                val sha = release.tagName.removePrefix(GithubRelease.COMMIT_TAG_PREFIX)
+                if (pair != null && sha.isNotBlank()) {
+                    updateRepository.recordSeenCommit(pair.first, pair.second, sha)
+                }
+                updateRepository.skipVersion(release.tagName)
+                Timber.d("Marked commit update as seen: $sha")
+            } else {
+                updateRepository.skipVersion(release.version)
+                Timber.d("Skipped update version: ${release.version}")
+            }
         }
     }
 
     companion object {
-        const val DEFAULT_GITHUB_REPO = "ahmmedrejowan/PdfReaderPro"
+        const val REPO_PLACEHOLDER = "username/repository"
+        private const val RESUME_RECHECK_MS = 15L * 60L * 1000L
 
         /**
          * Parses either "owner/repo" or "https://github.com/owner/repo" into Pair(owner, repo).

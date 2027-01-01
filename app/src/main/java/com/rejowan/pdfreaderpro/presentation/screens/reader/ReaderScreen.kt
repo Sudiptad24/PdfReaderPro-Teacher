@@ -138,7 +138,6 @@ import com.rejowan.pdfreaderpro.presentation.screens.reader.ai.AiStudyViewModel
 import com.rejowan.pdfreaderpro.presentation.screens.reader.tts.PdfTtsManager
 import com.rejowan.pdfreaderpro.domain.model.Highlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SelectionAnchor
-import com.rejowan.pdfreaderpro.presentation.screens.reader.book.RealisticBookViewer
 import org.koin.androidx.compose.koinViewModel
 
 private data class OpenHighlightNote(
@@ -268,11 +267,9 @@ fun ReaderScreen(
 
     // Tell PDF.js which highlight note connector cards are currently open so it streams
     // live viewport coordinates during scroll, zoom, rotation, and resize.
-    LaunchedEffect(openRedPinHighlights, state.isLoading, state.isBookMode) {
-        if (!state.isLoading && !state.isBookMode) {
+    LaunchedEffect(openRedPinHighlights, state.isLoading) {
+        if (!state.isLoading) {
             viewModel.setTrackedHighlightNotes(openRedPinHighlights.map { it.highlight.id })
-        } else if (state.isBookMode) {
-            viewModel.setTrackedHighlightNotes(emptyList())
         }
     }
 
@@ -676,44 +673,8 @@ fun ReaderScreen(
             onRelease = { viewModel.clearPdfViewer() }
         )
 
-        // Realistic 3D Physical Book Mode Overlay (Hardcover Page 1 + 3D curl flip + paper sound)
-        if (state.isBookMode && !state.isLoading && state.error == null) {
-            RealisticBookViewer(
-                pdfPath = viewModel.pdfPath,
-                password = null,
-                currentPage = state.currentPage,
-                totalPages = state.totalPages,
-                readingTheme = state.readingTheme,
-                isBookmarked = state.isCurrentPageBookmarked,
-                soundEnabled = state.bookTurnSound,
-                tapToTurnEnabled = state.tapToTurnPage,
-                highlights = state.allHighlights,
-                stickyNotes = state.stickyNotes + state.documentStickyNotes,
-                onPageChanged = { page ->
-                    openRedPinHighlights = emptyList()
-                    viewModel.onAction(ReaderAction.GoToPage(page))
-                },
-                onCenterTap = { viewModel.onAction(ReaderAction.ToggleToolbar) },
-                onHighlightTap = { hl, anchor ->
-                    val existing = openRedPinHighlights.firstOrNull { it.highlight.id == hl.id }
-                    openRedPinHighlights = if (existing != null) {
-                        openRedPinHighlights.filterNot { it.highlight.id == hl.id }
-                    } else {
-                        openRedPinHighlights + OpenHighlightNote(hl, anchor)
-                    }
-                },
-                onStickyNoteTap = { note ->
-                    viewModel.onAction(ReaderAction.StickyNoteTapped(note.id))
-                },
-                onFallbackToWebView = {
-                    viewModel.onAction(ReaderAction.SetBookMode(false))
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
         // Teacher Drawing & Laser Overlay (passes touches through unless Pen/Eraser/Laser/Shapes is active)
-        if (!state.isLoading && state.error == null && !state.isBookMode) {
+        if (!state.isLoading && state.error == null) {
             val currentInkCount = state.inkDrawings.count { it.pageNumber == state.currentPage }
             TeacherDrawingOverlay(
                 isDrawingMode = state.isDrawingMode,
@@ -844,11 +805,6 @@ fun ReaderScreen(
                     currentPage = state.currentPage,
                     totalPages = state.totalPages,
                     onPageJumpClick = { viewModel.onAction(ReaderAction.ShowPageJumpDialog) },
-                    isBookMode = state.isBookMode,
-                    onBookModeClick = {
-                        openRedPinHighlights = emptyList()
-                        viewModel.onAction(ReaderAction.ToggleBookMode)
-                    },
                     onClassModeClick = { viewModel.onAction(ReaderAction.ToggleClassMode) },
                     onBackClick = { navController.popBackStack() },
                     onSearchClick = { viewModel.onAction(ReaderAction.ToggleSearch) },
@@ -1126,7 +1082,7 @@ fun ReaderScreen(
                         RedPinHighlightNotePopup(
                             highlight = entry.highlight,
                             anchor = entry.anchor,
-                            liveAnchor = if (state.isBookMode) null else state.trackedHighlightAnchors[entry.highlight.id],
+                            liveAnchor = state.trackedHighlightAnchors[entry.highlight.id],
                             viewerWidthDp = viewerWidthDp,
                             viewerHeightDp = viewerHeightDp,
                             staggerIndex = idx,
@@ -1258,8 +1214,6 @@ fun ReaderScreen(
             isAutoHideToolbar = state.autoHideToolbar,
             isScrubberOnScroll = state.scrubberOnScroll,
             isTapToTurnPage = state.tapToTurnPage,
-            isBookMode = state.isBookMode,
-            isBookTurnSound = state.bookTurnSound,
             onScrollModeChange = { mode ->
                 viewModel.onAction(ReaderAction.SetScrollMode(mode))
             },
@@ -1277,13 +1231,6 @@ fun ReaderScreen(
             },
             onTapToTurnPageToggle = { enabled ->
                 viewModel.onAction(ReaderAction.SetTapToTurnPage(enabled))
-            },
-            onBookModeToggle = { enabled ->
-                openRedPinHighlights = emptyList()
-                viewModel.onAction(ReaderAction.SetBookMode(enabled))
-            },
-            onBookTurnSoundToggle = { enabled ->
-                viewModel.onAction(ReaderAction.SetBookTurnSound(enabled))
             },
             onDismiss = { viewModel.onAction(ReaderAction.HideViewModeSheet) }
         )

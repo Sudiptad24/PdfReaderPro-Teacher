@@ -35,8 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lock
@@ -101,16 +99,12 @@ fun ViewModeSheet(
     isAutoHideToolbar: Boolean,
     isScrubberOnScroll: Boolean,
     isTapToTurnPage: Boolean,
-    isBookMode: Boolean = false,
-    isBookTurnSound: Boolean = true,
     onScrollModeChange: (ScrollMode) -> Unit,
     onSnapToggle: (Boolean) -> Unit,
     onLockHorizontalScrollToggle: (Boolean) -> Unit,
     onAutoHideToolbarToggle: (Boolean) -> Unit,
     onScrubberOnScrollToggle: (Boolean) -> Unit,
     onTapToTurnPageToggle: (Boolean) -> Unit,
-    onBookModeToggle: (Boolean) -> Unit = {},
-    onBookTurnSoundToggle: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
@@ -125,16 +119,12 @@ fun ViewModeSheet(
             isAutoHideToolbar = isAutoHideToolbar,
             isScrubberOnScroll = isScrubberOnScroll,
             isTapToTurnPage = isTapToTurnPage,
-            isBookMode = isBookMode,
-            isBookTurnSound = isBookTurnSound,
             onScrollModeChange = onScrollModeChange,
             onSnapToggle = onSnapToggle,
             onLockHorizontalScrollToggle = onLockHorizontalScrollToggle,
             onAutoHideToolbarToggle = onAutoHideToolbarToggle,
             onScrubberOnScrollToggle = onScrubberOnScrollToggle,
             onTapToTurnPageToggle = onTapToTurnPageToggle,
-            onBookModeToggle = onBookModeToggle,
-            onBookTurnSoundToggle = onBookTurnSoundToggle,
             onDismiss = onDismiss
         )
     } else {
@@ -146,16 +136,12 @@ fun ViewModeSheet(
             isAutoHideToolbar = isAutoHideToolbar,
             isScrubberOnScroll = isScrubberOnScroll,
             isTapToTurnPage = isTapToTurnPage,
-            isBookMode = isBookMode,
-            isBookTurnSound = isBookTurnSound,
             onScrollModeChange = onScrollModeChange,
             onSnapToggle = onSnapToggle,
             onLockHorizontalScrollToggle = onLockHorizontalScrollToggle,
             onAutoHideToolbarToggle = onAutoHideToolbarToggle,
             onScrubberOnScrollToggle = onScrubberOnScrollToggle,
             onTapToTurnPageToggle = onTapToTurnPageToggle,
-            onBookModeToggle = onBookModeToggle,
-            onBookTurnSoundToggle = onBookTurnSoundToggle,
             onDismiss = onDismiss
         )
     }
@@ -171,16 +157,12 @@ private fun ViewModeBottomSheet(
     isAutoHideToolbar: Boolean,
     isScrubberOnScroll: Boolean,
     isTapToTurnPage: Boolean,
-    isBookMode: Boolean,
-    isBookTurnSound: Boolean,
     onScrollModeChange: (ScrollMode) -> Unit,
     onSnapToggle: (Boolean) -> Unit,
     onLockHorizontalScrollToggle: (Boolean) -> Unit,
     onAutoHideToolbarToggle: (Boolean) -> Unit,
     onScrubberOnScrollToggle: (Boolean) -> Unit,
     onTapToTurnPageToggle: (Boolean) -> Unit,
-    onBookModeToggle: (Boolean) -> Unit,
-    onBookTurnSoundToggle: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -200,16 +182,12 @@ private fun ViewModeBottomSheet(
             isAutoHideToolbar = isAutoHideToolbar,
             isScrubberOnScroll = isScrubberOnScroll,
             isTapToTurnPage = isTapToTurnPage,
-            isBookMode = isBookMode,
-            isBookTurnSound = isBookTurnSound,
             onScrollModeChange = onScrollModeChange,
             onSnapToggle = onSnapToggle,
             onLockHorizontalScrollToggle = onLockHorizontalScrollToggle,
             onAutoHideToolbarToggle = onAutoHideToolbarToggle,
             onScrubberOnScrollToggle = onScrubberOnScrollToggle,
             onTapToTurnPageToggle = onTapToTurnPageToggle,
-            onBookModeToggle = onBookModeToggle,
-            onBookTurnSoundToggle = onBookTurnSoundToggle,
             modifier = Modifier.padding(bottom = 24.dp)
         )
     }
@@ -224,16 +202,12 @@ private fun ViewModeSideSheet(
     isAutoHideToolbar: Boolean,
     isScrubberOnScroll: Boolean,
     isTapToTurnPage: Boolean,
-    isBookMode: Boolean,
-    isBookTurnSound: Boolean,
     onScrollModeChange: (ScrollMode) -> Unit,
     onSnapToggle: (Boolean) -> Unit,
     onLockHorizontalScrollToggle: (Boolean) -> Unit,
     onAutoHideToolbarToggle: (Boolean) -> Unit,
     onScrubberOnScrollToggle: (Boolean) -> Unit,
     onTapToTurnPageToggle: (Boolean) -> Unit,
-    onBookModeToggle: (Boolean) -> Unit,
-    onBookTurnSoundToggle: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     // Back closes the panel the same way tapping outside it does.
@@ -292,16 +266,12 @@ private fun ViewModeSideSheet(
                     isAutoHideToolbar = isAutoHideToolbar,
                     isScrubberOnScroll = isScrubberOnScroll,
                     isTapToTurnPage = isTapToTurnPage,
-                    isBookMode = isBookMode,
-                    isBookTurnSound = isBookTurnSound,
                     onScrollModeChange = onScrollModeChange,
                     onSnapToggle = onSnapToggle,
                     onLockHorizontalScrollToggle = onLockHorizontalScrollToggle,
                     onAutoHideToolbarToggle = onAutoHideToolbarToggle,
                     onScrubberOnScrollToggle = onScrubberOnScrollToggle,
                     onTapToTurnPageToggle = onTapToTurnPageToggle,
-                    onBookModeToggle = onBookModeToggle,
-                    onBookTurnSoundToggle = onBookTurnSoundToggle,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -324,16 +294,12 @@ private fun ViewModeSheetContent(
     isAutoHideToolbar: Boolean,
     isScrubberOnScroll: Boolean,
     isTapToTurnPage: Boolean,
-    isBookMode: Boolean,
-    isBookTurnSound: Boolean,
     onScrollModeChange: (ScrollMode) -> Unit,
     onSnapToggle: (Boolean) -> Unit,
     onLockHorizontalScrollToggle: (Boolean) -> Unit,
     onAutoHideToolbarToggle: (Boolean) -> Unit,
     onScrubberOnScrollToggle: (Boolean) -> Unit,
     onTapToTurnPageToggle: (Boolean) -> Unit,
-    onBookModeToggle: (Boolean) -> Unit,
-    onBookTurnSoundToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -444,30 +410,6 @@ private fun ViewModeSheetContent(
             onToggle = onTapToTurnPageToggle,
             accentColor = AccentTeal,
             animationDelay = 300
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        ToggleRow(
-            icon = Icons.AutoMirrored.Rounded.MenuBook,
-            title = stringResource(R.string.book_mode_title),
-            description = stringResource(R.string.book_mode_desc),
-            isEnabled = isBookMode,
-            onToggle = onBookModeToggle,
-            accentColor = AccentAmber,
-            animationDelay = 330
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        ToggleRow(
-            icon = Icons.AutoMirrored.Rounded.VolumeUp,
-            title = stringResource(R.string.book_turn_sound_title),
-            description = stringResource(R.string.book_turn_sound_desc),
-            isEnabled = isBookTurnSound,
-            onToggle = onBookTurnSoundToggle,
-            accentColor = AccentPurple,
-            animationDelay = 360
         )
     }
 }

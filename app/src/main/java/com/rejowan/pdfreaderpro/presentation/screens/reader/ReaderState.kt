@@ -37,8 +37,6 @@ data class ReaderState(
     val doubleTapZoom: Float = 2f,
     val scrollMode: ScrollMode = ScrollMode.VERTICAL,
     val isSnapEnabled: Boolean = false,
-    val isBookMode: Boolean = false,
-    val bookTurnSound: Boolean = true,
 
     // UI visibility
     val isToolbarVisible: Boolean = true,
@@ -492,9 +490,6 @@ sealed class ReaderAction {
     data class SetScrubberOnScroll(val enabled: Boolean) : ReaderAction()
     data class SetKeepImageColors(val enabled: Boolean) : ReaderAction()
     data class SetTapToTurnPage(val enabled: Boolean) : ReaderAction()
-    data class SetBookMode(val enabled: Boolean) : ReaderAction()
-    data object ToggleBookMode : ReaderAction()
-    data class SetBookTurnSound(val enabled: Boolean) : ReaderAction()
     data class SetLockHorizontalScroll(val enabled: Boolean) : ReaderAction()
     data class OpenLink(val url: String) : ReaderAction()
 

@@ -239,9 +239,9 @@
     <string name="last_updated">Last updated: %s</string>
     <string name="open_source_licenses">Open Source Licenses</string>
     <string name="about_creator">About the Creator</string>
-    <string name="creator_name">K M Rejowan Ahmmed</string>
-    <string name="creator_title">Senior Android Developer</string>
-    <string name="creator_description">PDF Reader Pro was created to provide a free, open-source, and privacy-focused PDF reading experience. With features like bookmarks, favorites, reading themes, and customizable settings, it aims to be a complete PDF solution for Android users.</string>
+    <string name="creator_name">Sudipta Dey</string>
+    <string name="creator_title">App Developer &amp; Educator</string>
+    <string name="creator_description">PDF Reader Pro (Custom Edition) by Sudipta Dey — built for fast reading, teaching presentations, highlights with live note connectors, zoom-locked sticky notes with images, dual split view, area highlights, and automatic GitHub release &amp; commit updates.</string>
     <string name="gnu_license">GNU General Public License v3.0</string>
 
     <!-- Tool categories -->
@@ -276,15 +276,23 @@
     <string name="skip_version">Skip this version</string>
     <string name="download_update">Download Update</string>
     <string name="update_badge_github">GITHUB UPDATE</string>
+    <string name="update_badge_github_commit">GITHUB COMMIT</string>
+    <string name="commit_label">Commit #%s</string>
     <string name="update_available_title">New Update Ready!</string>
     <string name="update_now">Update Now</string>
     <string name="update_now_with_size">Update Now (%s)</string>
     <string name="open_github_release">Open GitHub</string>
+    <string name="open_github_commit">View Commit</string>
     <string name="update_smooth_auto_install_hint">Installer opens automatically as soon as the download completes</string>
     <string name="update_github_repo_title">GitHub Update Repository</string>
-    <string name="update_github_repo_hint">username/repository or GitHub URL</string>
+    <string name="update_github_repo_hint">Enter your username/repository or GitHub URL (monitors both Releases &amp; new Commits)</string>
     <string name="update_github_repo_invalid">Enter a valid owner/repo (e.g. user/MyApp)</string>
-    <string name="update_github_repo_saved">Update repository saved</string>
+    <string name="update_github_repo_saved">Update repository saved — checking now…</string>
+    <string name="update_repo_not_set_short">Tap to set your GitHub repo (owner/repo)</string>
+    <string name="tap_to_check_releases_commits">Tap to check GitHub releases &amp; commits</string>
+    <string name="up_to_date_releases_commits">Up to date (checked releases &amp; commits)</string>
+    <string name="update_available_commit">New commit available: #%s</string>
+    <string name="update_system_summary">Auto-checks GitHub Releases &amp; Commits</string>
 
     <!-- Download Progress -->
     <string name="downloading">Downloading…</string>
@@ -1209,7 +1217,7 @@
     <string name="license_gpl">GPL 3.0</string>
     <string name="latest_badge">LATEST</string>
     <string name="privacy_protected">Your Privacy is Protected</string>
-    <string name="about_app_description">PDF Reader Pro was created to provide a free, open-source, and privacy-focused PDF reading experience. With features like bookmarks, favorites, reading themes, and customizable settings, it aims to be a complete PDF solution for Android users.</string>
+    <string name="about_app_description">PDF Reader Pro (Custom Edition) is maintained and customized by Sudipta Dey with Teacher Class Mode, Dual PDF Split View, Area Box Highlights, zoom-locked Sticky Notes with image attachments, live Highlight Note connectors, and automatic GitHub release &amp; commit updates.</string>
     <string name="gpl_full_name">GNU General Public License v3.0</string>
     <string name="key_terms">Key Terms</string>
     <string name="view_gpl_license">View Full GPL v3.0 License</string>
@@ -1314,7 +1322,7 @@
     <string name="gpl_freedom_distribute">Freedom to distribute copies</string>
     <string name="gpl_freedom_modify">Freedom to distribute modified versions</string>
     <string name="gpl_derivative">Derivative works must be open source under GPL v3.0</string>
-    <string name="gpl_notice">PDF Reader Pro - Open Source PDF Viewer\nCopyright (C) %d K M Rejowan Ahmmed\n\nThis program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.</string>
+    <string name="gpl_notice">PDF Reader Pro - Open Source PDF Viewer (Custom Edition)\nMaintained &amp; customized by Sudipta Dey\nCopyright (C) %d Original &amp; Contributing Authors\n\nThis program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome">Welcome to\nPDF Reader Pro</string>
@@ -2262,10 +2270,4 @@
     <string name="area_highlight_saved">Area highlight saved</string>
     <string name="split_view_zoom_in">Zoom in</string>
     <string name="split_view_zoom_out">Zoom out</string>
-    <string name="book_mode_title">Realistic Book Mode</string>
-    <string name="book_mode_desc">3D page-turn animation with hardcover first page</string>
-    <string name="book_turn_sound_title">Page Turn Sound</string>
-    <string name="book_turn_sound_desc">Play realistic paper rustle sound when turning pages</string>
-    <string name="book_cover_open_hint">Swipe or tap to open book</string>
-    <string name="book_mode_toggle_cd">Toggle realistic book mode</string>
 </resources>

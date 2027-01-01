@@ -12,15 +12,19 @@ data class GithubRelease(
     @SerialName("tag_name")
     val tagName: String,
     @SerialName("name")
-    val name: String,
+    val name: String = "",
     @SerialName("body")
-    val body: String,
+    val body: String = "",
     @SerialName("published_at")
-    val publishedAt: String,
+    val publishedAt: String = "",
     @SerialName("html_url")
-    val htmlUrl: String,
+    val htmlUrl: String = "",
     @SerialName("assets")
-    val assets: List<ReleaseAsset>
+    val assets: List<ReleaseAsset> = emptyList(),
+    @SerialName("draft")
+    val isDraft: Boolean = false,
+    @SerialName("prerelease")
+    val isPrerelease: Boolean = false
 ) {
     /**
      * Extracts the version number from the tag name.
@@ -33,6 +37,19 @@ data class GithubRelease(
             .removePrefix("release-")
             .removePrefix("Release-")
             .trim()
+
+    val isCommitUpdate: Boolean
+        get() = tagName.startsWith(COMMIT_TAG_PREFIX)
+
+    val commitShaShort: String
+        get() = tagName.removePrefix(COMMIT_TAG_PREFIX).take(7)
+
+    val displayVersion: String
+        get() = if (isCommitUpdate) commitShaShort else version
+
+    companion object {
+        const val COMMIT_TAG_PREFIX = "commit-"
+    }
 }
 
 /**

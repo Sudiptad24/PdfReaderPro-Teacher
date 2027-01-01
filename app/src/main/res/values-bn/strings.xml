@@ -215,9 +215,9 @@
     <string name="last_updated">সর্বশেষ আপডেট: %s</string>
     <string name="open_source_licenses">ওপেন সোর্স লাইসেন্স</string>
     <string name="about_creator">নির্মাতা সম্পর্কে</string>
-    <string name="creator_name">K M Rejowan Ahmmed</string>
-    <string name="creator_title">সিনিয়র Android ডেভেলপার</string>
-    <string name="creator_description">PDF Reader Pro তৈরি করা হয়েছে একটি ফ্রি, ওপেন সোর্স এবং গোপনীয়তা-কেন্দ্রিক PDF পড়ার অভিজ্ঞতা দেওয়ার জন্য। বুকমার্ক, প্রিয়, পড়ার থিম এবং কাস্টমাইজ করা যায় এমন সেটিংসের মতো ফিচার নিয়ে এটি Android ব্যবহারকারীদের জন্য একটি পূর্ণাঙ্গ PDF অ্যাপ হতে চায়।</string>
+    <string name="creator_name">Sudipta Dey</string>
+    <string name="creator_title">অ্যাপ ডেভেলপার ও শিক্ষাবিদ</string>
+    <string name="creator_description">PDF Reader Pro (কাস্টম এডিশন) — Sudipta Dey দ্বারা কাস্টমাইজড। টিচার ক্লাস মোড, লাইভ নোট কানেক্টরসহ হাইলাইট, জুম-লকড স্টিকি নোট ও ইমেজ অ্যাটাচমেন্ট, স্প্লিট ভিউ, এরিয়া হাইলাইট এবং অটোমেটিক গিটহাব রিলিজ ও কমিট আপডেটসহ।</string>
     <string name="gnu_license">GNU General Public License v3.0</string>
     <!-- Tool categories -->
     <string name="tool_category_organize">সাজানো</string>
@@ -249,15 +249,23 @@
     <string name="skip_version">এই ভার্সনটি স্কিপ করুন</string>
     <string name="download_update">আপডেট ডাউনলোড করুন</string>
     <string name="update_badge_github">গিটহাব আপডেট</string>
+    <string name="update_badge_github_commit">গিটহাব কমিট</string>
+    <string name="commit_label">কমিট #%s</string>
     <string name="update_available_title">নতুন আপডেট এসেছে!</string>
     <string name="update_now">এখনই আপডেট করুন</string>
     <string name="update_now_with_size">আপডেট করুন (%s)</string>
     <string name="open_github_release">গিটহাবে দেখুন</string>
+    <string name="open_github_commit">কমিট দেখুন</string>
     <string name="update_smooth_auto_install_hint">ডাউনলোড শেষ হলেই অটোমেটিক ইনস্টলার খুলে যাবে</string>
     <string name="update_github_repo_title">গিটহাব আপডেট রিপোজিটরি</string>
-    <string name="update_github_repo_hint">username/repository অথবা GitHub লিংক</string>
+    <string name="update_github_repo_hint">আপনার username/repository অথবা GitHub লিংক দিন (নতুন Release ও Commit দুটোই চেক করবে)</string>
     <string name="update_github_repo_invalid">সঠিক owner/repo দিন (যেমন: user/MyApp)</string>
-    <string name="update_github_repo_saved">আপডেট রিপোজিটরি সেভ হয়েছে</string>
+    <string name="update_github_repo_saved">রিপোজিটরি সেভ হয়েছে — চেক করা হচ্ছে…</string>
+    <string name="update_repo_not_set_short">আপনার GitHub রিপোজিটরি সেট করতে ট্যাপ করুন</string>
+    <string name="tap_to_check_releases_commits">রিলিজ ও কমিট আপডেট চেক করতে ট্যাপ করুন</string>
+    <string name="up_to_date_releases_commits">আপ টু ডেট (রিলিজ ও কমিট চেক করা হয়েছে)</string>
+    <string name="update_available_commit">নতুন কমিট পাওয়া গেছে: #%s</string>
+    <string name="update_system_summary">অটোমেটিক গিটহাব রিলিজ ও কমিট চেক</string>
     <!-- Download Progress -->
     <string name="downloading">ডাউনলোড হচ্ছে…</string>
     <string name="download_complete">ডাউনলোড হয়ে গেছে</string>
@@ -1110,7 +1118,7 @@
     <string name="license_gpl">GPL 3.0</string>
     <string name="latest_badge">সর্বশেষ</string>
     <string name="privacy_protected">আপনার গোপনীয়তা সুরক্ষিত</string>
-    <string name="about_app_description">PDF Reader Pro বানানো হয়েছে একটি ফ্রি, ওপেন সোর্স এবং গোপনীয়তা-বান্ধব PDF পড়ার অভিজ্ঞতা দিতে। বুকমার্ক, প্রিয়, পড়ার থিম আর নিজের মতো সাজানো যায় এমন সেটিংসসহ এর লক্ষ্য Android ব্যবহারকারীদের জন্য একটি পূর্ণাঙ্গ PDF অ্যাপ হওয়া।</string>
+    <string name="about_app_description">PDF Reader Pro (কাস্টম এডিশন) — Sudipta Dey দ্বারা কাস্টমাইজড ও রক্ষণাবেক্ষণকৃত। টিচার ক্লাস মোড, স্প্লিট ভিউ, এরিয়া হাইলাইট, জুম-লকড স্টিকি নোট ও ইমেজ অ্যাটাচমেন্ট, লাইভ হাইলাইট নোট কানেক্টর এবং অটোমেটিক গিটহাব রিলিজ ও কমিট আপডেটসহ।</string>
     <string name="gpl_full_name">GNU General Public License v3.0</string>
     <string name="key_terms">মূল শর্তাবলি</string>
     <string name="view_gpl_license">সম্পূর্ণ GPL v3.0 লাইসেন্স দেখুন</string>
@@ -1212,7 +1220,7 @@
     <string name="gpl_freedom_distribute">কপি বিতরণের স্বাধীনতা</string>
     <string name="gpl_freedom_modify">পরিবর্তিত ভার্সন বিতরণের স্বাধীনতা</string>
     <string name="gpl_derivative">উদ্ভূত কাজও GPL v3.0-এর অধীনে ওপেন সোর্স হতে হবে</string>
-    <string name="gpl_notice">PDF Reader Pro - ওপেন সোর্স PDF ভিউয়ার\nCopyright (C) %d K M Rejowan Ahmmed\n\nএই প্রোগ্রামটি একটি মুক্ত সফটওয়্যার: Free Software Foundation প্রকাশিত GNU General Public License-এর ভার্সন 3 অথবা (আপনার ইচ্ছামতো) পরবর্তী যেকোনো ভার্সনের শর্ত অনুযায়ী আপনি এটি আবার বিতরণ এবং/অথবা পরিবর্তন করতে পারেন।\n\nএই প্রোগ্রামটি কাজে লাগবে এই আশায় বিতরণ করা হয়েছে, তবে কোনো ধরনের ওয়ারেন্টি ছাড়াই; এমনকি বাণিজ্যিক উপযোগিতা বা কোনো নির্দিষ্ট উদ্দেশ্যে উপযুক্ততার অন্তর্নিহিত ওয়ারেন্টিও নেই। বিস্তারিত জানতে GNU General Public License দেখুন।</string>
+    <string name="gpl_notice">PDF Reader Pro - ওপেন সোর্স PDF ভিউয়ার (কাস্টম এডিশন)\nকাস্টমাইজেশন ও রক্ষণাবেক্ষণ: Sudipta Dey\nCopyright (C) %d মূল ও অবদানকারী ডেভেলপারবৃন্দ\n\nএই প্রোগ্রামটি একটি মুক্ত সফটওয়্যার: Free Software Foundation প্রকাশিত GNU General Public License-এর ভার্সন 3 অথবা (আপনার ইচ্ছামতো) পরবর্তী যেকোনো ভার্সনের শর্ত অনুযায়ী আপনি এটি আবার বিতরণ এবং/অথবা পরিবর্তন করতে পারেন।\n\nএই প্রোগ্রামটি কাজে লাগবে এই আশায় বিতরণ করা হয়েছে, তবে কোনো ধরনের ওয়ারেন্টি ছাড়াই; এমনকি বাণিজ্যিক উপযোগিতা বা কোনো নির্দিষ্ট উদ্দেশ্যে উপযুক্ততার অন্তর্নিহিত ওয়ারেন্টিও নেই। বিস্তারিত জানতে GNU General Public License দেখুন।</string>
     <!-- Onboarding -->
     <string name="onboarding_welcome">স্বাগতম\nPDF Reader Pro-তে</string>
     <string name="onboarding_welcome_desc">সরলতার জন্য তৈরি একটি পরিচ্ছন্ন, হালকা PDF রিডার। ওপেন সোর্স, বিজ্ঞাপনমুক্ত এবং আপনার গোপনীয়তাকে সম্মান করে।</string>
@@ -2127,11 +2135,5 @@
     <string name="area_highlight_saved">এরিয়া হাইলাইট সেভ হয়েছে</string>
     <string name="split_view_zoom_in">জুম ইন</string>
     <string name="split_view_zoom_out">জুম আউট</string>
-    <string name="book_mode_title">বাস্তবিক বই মোড (3D)</string>
-    <string name="book_mode_desc">হার্ডকভার প্রথম পৃষ্ঠা ও আসল বইয়ের মতো পাতা উল্টানোর অ্যানিমেশন</string>
-    <string name="book_turn_sound_title">পাতা উল্টানোর শব্দ</string>
-    <string name="book_turn_sound_desc">পৃষ্ঠা পরিবর্তনে বাস্তবিক কাগজ উল্টানোর শব্দ বাজবে</string>
-    <string name="book_cover_open_hint">বই খুলতে ট্যাপ বা সোয়াইপ করুন</string>
-    <string name="book_mode_toggle_cd">বাস্তবিক বই মোড চালু বা বন্ধ করুন</string>
 </resources>
 

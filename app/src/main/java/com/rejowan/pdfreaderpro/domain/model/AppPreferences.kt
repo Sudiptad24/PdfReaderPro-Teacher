@@ -11,7 +11,7 @@ data class AppPreferences(
     val showToolsTab: Boolean = true,
     val hideHiddenFiles: Boolean = false,
     val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
-    val updateGithubRepo: String = "ahmmedrejowan/PdfReaderPro",
+    val updateGithubRepo: String = "",
 
     // Reader settings (global)
     val readerBrightness: Float = -1f, // -1 = system default, 0-1 = custom
@@ -25,9 +25,7 @@ data class AppPreferences(
     val readerScrubberOnScroll: Boolean = false,
     val readerKeepImageColors: Boolean = false,
     val readerScreenOrientation: ScreenOrientation = ScreenOrientation.AUTO,
-    val readerTapToTurnPage: Boolean = false,
-    val readerBookMode: Boolean = true,
-    val readerBookTurnSound: Boolean = true
+    val readerTapToTurnPage: Boolean = false
 )
 
 enum class ThemeMode {

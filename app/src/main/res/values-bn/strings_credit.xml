@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="modified_by_sudipta">Modified by Sudipta D</string>
-    <string name="modified_by_sudipta_desc">টিচার মোড, স্টাডি টুলস ও আরও অনেক কিছু</string>
+    <string name="modified_by_sudipta">কাস্টম এডিশন • Sudipta Dey</string>
+    <string name="modified_by_sudipta_desc">টিচার মোড, স্প্লিট ভিউ, নোট ও অটো-আপডেট</string>
 </resources>

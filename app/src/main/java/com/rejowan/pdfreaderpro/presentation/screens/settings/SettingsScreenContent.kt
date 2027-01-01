@@ -533,22 +533,26 @@ fun SettingsScreenContent(
             title = stringResource(R.string.check_for_updates),
             subtitle = when {
                 isCheckingUpdateGlobal -> stringResource(R.string.checking)
-                availableReleaseGlobal != null -> stringResource(
-                    R.string.update_available_version,
-                    availableReleaseGlobal!!.version
-                )
+                preferences.updateGithubRepo.isBlank() -> stringResource(R.string.update_repo_not_set_short)
+                availableReleaseGlobal != null -> if (availableReleaseGlobal!!.isCommitUpdate) {
+                    stringResource(R.string.update_available_commit, availableReleaseGlobal!!.commitShaShort)
+                } else {
+                    stringResource(R.string.update_available_version, availableReleaseGlobal!!.version)
+                }
                 manualUpdateStatus != null -> manualUpdateStatus!!
-                else -> stringResource(R.string.tap_to_check)
+                else -> stringResource(R.string.tap_to_check_releases_commits)
             },
             accentColor = AccentAmber,
             onClick = {
-                if (!isCheckingUpdateGlobal) {
+                if (preferences.updateGithubRepo.isBlank()) {
+                    showGithubRepoDialog = true
+                } else if (!isCheckingUpdateGlobal) {
                     coroutineScope.launch {
                         val result = appUpdateController.checkManually()
                         result.fold(
                             onSuccess = { release ->
                                 manualUpdateStatus = if (release == null) {
-                                    context.getString(R.string.up_to_date)
+                                    context.getString(R.string.up_to_date_releases_commits)
                                 } else {
                                     null
                                 }
@@ -610,7 +614,9 @@ fun SettingsScreenContent(
         SettingsOptionItem(
             icon = Icons.Rounded.Link,
             title = stringResource(R.string.update_github_repo_title),
-            subtitle = preferences.updateGithubRepo.ifBlank { AppUpdateController.DEFAULT_GITHUB_REPO },
+            subtitle = preferences.updateGithubRepo.ifBlank {
+                stringResource(R.string.update_repo_not_set_short)
+            },
             accentColor = AccentTeal,
             onClick = { showGithubRepoDialog = true },
             animationDelay = 620
@@ -657,22 +663,11 @@ fun SettingsScreenContent(
 
         SettingsOptionItem(
             icon = Icons.Rounded.Person,
-            title = stringResource(R.string.creator),
-            subtitle = stringResource(R.string.about_developer),
+            title = stringResource(R.string.creator_name),
+            subtitle = stringResource(R.string.modified_by_sudipta_desc),
             accentColor = AccentAmber,
             onClick = { showCreatorSheet = true },
             animationDelay = 850
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        SettingsOptionItem(
-            icon = Icons.Rounded.Code,
-            title = stringResource(R.string.modified_by_sudipta),
-            subtitle = stringResource(R.string.modified_by_sudipta_desc),
-            accentColor = AccentTeal,
-            onClick = { showCreatorSheet = true },
-            animationDelay = 875
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -689,52 +684,27 @@ fun SettingsScreenContent(
         Spacer(modifier = Modifier.height(8.dp))
 
         SettingsOptionItem(
-            icon = Icons.Rounded.Email,
-            title = stringResource(R.string.contact_developer),
-            subtitle = stringResource(R.string.get_in_touch),
-            accentColor = AccentTeal,
-            onClick = {
-                val intent = Intent(Intent.ACTION_SENDTO).apply {
-                    data = "mailto:kmrejowan@gmail.com".toUri()
-                    putExtra(Intent.EXTRA_SUBJECT, "PDF Reader Pro Feedback")
-                }
-                context.startActivitySafely(intent)
-            },
-            animationDelay = 950
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        SettingsOptionItem(
             icon = Icons.Rounded.Code,
             title = stringResource(R.string.github_repository),
-            subtitle = stringResource(R.string.view_source_code),
+            subtitle = if (preferences.updateGithubRepo.isNotBlank()) {
+                "github.com/${preferences.updateGithubRepo}"
+            } else {
+                stringResource(R.string.update_repo_not_set_short)
+            },
             accentColor = AccentPurple,
             onClick = {
-                val intent = Intent(
-                    Intent.ACTION_VIEW,
-                    "https://github.com/ahmmedrejowan/PdfReaderPro".toUri()
-                )
-                context.startActivitySafely(intent)
+                val repo = preferences.updateGithubRepo.trim()
+                if (repo.isNotBlank()) {
+                    val intent = Intent(
+                        Intent.ACTION_VIEW,
+                        "https://github.com/$repo".toUri()
+                    )
+                    context.startActivitySafely(intent)
+                } else {
+                    showGithubRepoDialog = true
+                }
             },
-            animationDelay = 1000
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        SettingsOptionItem(
-            icon = Icons.Rounded.Translate,
-            title = stringResource(R.string.help_translate),
-            subtitle = stringResource(R.string.help_translate_desc),
-            accentColor = AccentPurple,
-            onClick = {
-                val intent = Intent(
-                    Intent.ACTION_VIEW,
-                    "https://crowdin.com/project/pdf-reader-pro".toUri()
-                )
-                context.startActivitySafely(intent)
-            },
-            animationDelay = 1050
+            animationDelay = 950
         )
 
         Spacer(modifier = Modifier.height(32.dp))
@@ -907,7 +877,13 @@ fun SettingsScreenContent(
 
     if (showCreatorSheet) {
         AboutSheet(onDismiss = { showCreatorSheet = false }) {
-            CreatorContent()
+            CreatorContent(
+                githubRepo = preferences.updateGithubRepo,
+                onConfigureRepoClick = {
+                    showCreatorSheet = false
+                    showGithubRepoDialog = true
+                }
+            )
         }
     }
 
@@ -974,7 +950,7 @@ fun SettingsScreenContent(
                         },
                         singleLine = true,
                         isError = showError,
-                        placeholder = { Text(AppUpdateController.DEFAULT_GITHUB_REPO) },
+                        placeholder = { Text(AppUpdateController.REPO_PLACEHOLDER) },
                         supportingText = if (showError) {
                             { Text(stringResource(R.string.update_github_repo_invalid)) }
                         } else null,
@@ -995,6 +971,24 @@ fun SettingsScreenContent(
                                 context.getString(R.string.update_github_repo_saved),
                                 Toast.LENGTH_SHORT
                             ).show()
+                            coroutineScope.launch {
+                                val res = appUpdateController.checkAfterRepoChanged()
+                                res.fold(
+                                    onSuccess = { release ->
+                                        manualUpdateStatus = if (release == null) {
+                                            context.getString(R.string.up_to_date_releases_commits)
+                                        } else {
+                                            null
+                                        }
+                                    },
+                                    onFailure = { error ->
+                                        manualUpdateStatus = context.getString(
+                                            R.string.error_message,
+                                            error.message ?: "Unknown error"
+                                        )
+                                    }
+                                )
+                            }
                         } else {
                             showError = true
                         }
@@ -2250,19 +2244,16 @@ private fun ChangelogContent() {
                 .verticalScroll(rememberScrollState())
         ) {
             ChangelogVersionItem(
-                version = "2.6.0",
-                date = "October 2026",
+                version = BuildConfig.VERSION_NAME,
+                date = "Custom Edition • Sudipta Dey",
                 isLatest = true,
                 changes = listOf(
-                    "Back to page: after a jump, a chip takes you back to the page you left",
-                    "Open the PDF tools from the reader on the open document",
-                    "Keep image colors in the Dark and Black reading themes",
-                    "A setting to hide files and folders whose names start with a dot",
-                    "Short documents sit in the middle of the screen",
-                    "Fixed the first page and jumps landing under the top bar",
-                    "Fixed signed files disappearing from other apps' file pickers",
-                    "Fixed counts for a single item, and Back now closes side panels in landscape",
-                    "Fixed Retry on the Merge screen in every language"
+                    "GitHub Auto-Update popup card supporting both Releases (with APK size & 1-tap install) and new Commits",
+                    "Fixed Highlight Note connector staying locked to the exact highlighted word while scrolling and zooming",
+                    "Sticky Notes with zoom-locked premium icons and image attachments (full-screen viewer)",
+                    "Dual PDF Split View (side-by-side landscape & stacked portrait)",
+                    "Area Box Highlight tool for scanned or non-selectable PDFs",
+                    "Teacher Class Mode, page-anchored ink drawing, laser pointer, and TTS audio reader"
                 )
             )
 
@@ -2749,7 +2740,10 @@ private fun LicensesContent() {
 }
 
 @Composable
-private fun CreatorContent() {
+private fun CreatorContent(
+    githubRepo: String = "",
+    onConfigureRepoClick: () -> Unit = {}
+) {
     val context = LocalContext.current
 
     Column(
@@ -2821,29 +2815,21 @@ private fun CreatorContent() {
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 CreatorLinkItem(
-                    icon = Icons.Rounded.Language,
-                    label = stringResource(R.string.link_website),
-                    value = "rejowan.com",
+                    icon = Icons.Rounded.Info,
+                    label = stringResource(R.string.app_name_full),
+                    value = stringResource(R.string.version_format, BuildConfig.VERSION_NAME),
                     accentColor = AccentBlue,
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, "https://rejowan.com".toUri())
-                        context.startActivitySafely(intent)
-                    }
+                    onClick = {}
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 CreatorLinkItem(
-                    icon = Icons.Rounded.Email,
-                    label = stringResource(R.string.link_email),
-                    value = "kmrejowan@gmail.com",
+                    icon = Icons.Rounded.SystemUpdate,
+                    label = stringResource(R.string.updates),
+                    value = stringResource(R.string.update_system_summary),
                     accentColor = AccentAmber,
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = "mailto:kmrejowan@gmail.com".toUri()
-                        }
-                        context.startActivitySafely(intent)
-                    }
+                    onClick = onConfigureRepoClick
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2851,29 +2837,19 @@ private fun CreatorContent() {
                 CreatorLinkItem(
                     icon = Icons.Rounded.Code,
                     label = stringResource(R.string.link_github),
-                    value = "github.com/ahmmedrejowan",
+                    value = if (githubRepo.isNotBlank()) "github.com/$githubRepo" else stringResource(R.string.update_repo_not_set_short),
                     accentColor = AccentPurple,
                     onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, "https://github.com/ahmmedrejowan".toUri())
-                        context.startActivitySafely(intent)
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                CreatorLinkItem(
-                    icon = Icons.Rounded.Work,
-                    label = stringResource(R.string.link_linkedin),
-                    value = "linkedin.com/in/ahmmedrejowan",
-                    accentColor = AccentTeal,
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, "https://linkedin.com/in/ahmmedrejowan".toUri())
-                        context.startActivitySafely(intent)
+                        if (githubRepo.isNotBlank()) {
+                            val intent = Intent(Intent.ACTION_VIEW, "https://github.com/$githubRepo".toUri())
+                            context.startActivitySafely(intent)
+                        } else {
+                            onConfigureRepoClick()
+                        }
                     }
                 )
             }
         }
-
     }
 }
 

@@ -255,7 +255,10 @@ fun PremiumAppUpdateDialog(
                                     border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.30f))
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.update_badge_github),
+                                        text = stringResource(
+                                            if (release.isCommitUpdate) R.string.update_badge_github_commit
+                                            else R.string.update_badge_github
+                                        ),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.4.sp
@@ -279,7 +282,11 @@ fun PremiumAppUpdateDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = stringResource(R.string.version_label, release.version),
+                                    text = if (release.isCommitUpdate) {
+                                        stringResource(R.string.commit_label, release.commitShaShort)
+                                    } else {
+                                        stringResource(R.string.version_label, release.version)
+                                    },
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                     color = Color.White.copy(alpha = 0.84f)
                                 )
@@ -345,7 +352,7 @@ fun PremiumAppUpdateDialog(
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
-                                                    text = "v${release.version}",
+                                                    text = if (release.isCommitUpdate) "#${release.commitShaShort}" else "v${release.version}",
                                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
@@ -456,6 +463,7 @@ fun PremiumAppUpdateDialog(
                                         val ctaLabel = when {
                                             hasApk && sizeText.isNotBlank() -> stringResource(R.string.update_now_with_size, sizeText)
                                             hasApk -> stringResource(R.string.update_now)
+                                            release.isCommitUpdate -> stringResource(R.string.open_github_commit)
                                             else -> stringResource(R.string.open_github_release)
                                         }
                                         Text(
@@ -571,7 +579,7 @@ fun PremiumAppUpdateDialog(
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.version_ready_to_install, release.version),
+                                            text = stringResource(R.string.version_ready_to_install, release.displayVersion),
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                             color = MaterialTheme.colorScheme.onSurface,
                                             textAlign = TextAlign.Center
