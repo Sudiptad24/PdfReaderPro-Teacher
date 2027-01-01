@@ -67,6 +67,24 @@ data class TappedHighlight(
     val anchor: SelectionAnchor get() = SelectionAnchor(x, y, w, h)
 }
 
+/**
+ * Live viewport coordinates for a highlight whose note connector card is currently open.
+ * Emitted smoothly by PDF.js across scroll, zoom, rotation, and resize events.
+ */
+@Serializable
+data class TrackedHighlightAnchor(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val w: Float,
+    val h: Float,
+    val vw: Float = 0f,
+    val vh: Float = 0f,
+    val visible: Boolean = true
+) {
+    val anchor: SelectionAnchor get() = SelectionAnchor(x, y, w, h)
+}
+
 @Serializable
 data class TextSelection(
     @SerialName("page") val pageNumber: Int,

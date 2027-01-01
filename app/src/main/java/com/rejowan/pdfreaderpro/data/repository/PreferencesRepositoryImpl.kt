@@ -49,6 +49,8 @@ class PreferencesRepositoryImpl(
         val READER_KEEP_IMAGE_COLORS = booleanPreferencesKey("reader_keep_image_colors")
         val READER_SCREEN_ORIENTATION = stringPreferencesKey("reader_screen_orientation")
         val READER_TAP_TO_TURN_PAGE = booleanPreferencesKey("reader_tap_to_turn_page")
+        val READER_BOOK_MODE = booleanPreferencesKey("reader_book_mode")
+        val READER_BOOK_TURN_SOUND = booleanPreferencesKey("reader_book_turn_sound")
     }
 
     override val preferences: Flow<AppPreferences> = dataStore.data.map { prefs ->
@@ -77,7 +79,9 @@ class PreferencesRepositoryImpl(
             readerScrubberOnScroll = prefs[Keys.READER_SCRUBBER_ON_SCROLL] ?: false,
             readerKeepImageColors = prefs[Keys.READER_KEEP_IMAGE_COLORS] ?: false,
             readerScreenOrientation = prefs[Keys.READER_SCREEN_ORIENTATION]?.let { ScreenOrientation.valueOf(it) } ?: ScreenOrientation.AUTO,
-            readerTapToTurnPage = prefs[Keys.READER_TAP_TO_TURN_PAGE] ?: false
+            readerTapToTurnPage = prefs[Keys.READER_TAP_TO_TURN_PAGE] ?: false,
+            readerBookMode = prefs[Keys.READER_BOOK_MODE] ?: true,
+            readerBookTurnSound = prefs[Keys.READER_BOOK_TURN_SOUND] ?: true
         )
     }
 
@@ -169,5 +173,13 @@ class PreferencesRepositoryImpl(
 
     override suspend fun setReaderTapToTurnPage(enabled: Boolean) {
         dataStore.edit { it[Keys.READER_TAP_TO_TURN_PAGE] = enabled }
+    }
+
+    override suspend fun setReaderBookMode(enabled: Boolean) {
+        dataStore.edit { it[Keys.READER_BOOK_MODE] = enabled }
+    }
+
+    override suspend fun setReaderBookTurnSound(enabled: Boolean) {
+        dataStore.edit { it[Keys.READER_BOOK_TURN_SOUND] = enabled }
     }
 }

@@ -8,6 +8,7 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.model.ScreenInkPoint
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SelectionAnchor
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TrackedHighlightAnchor
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.AttachmentItem
 import com.rejowan.pdfreaderpro.presentation.screens.reader.components.OutlineItem
 
@@ -36,6 +37,8 @@ data class ReaderState(
     val doubleTapZoom: Float = 2f,
     val scrollMode: ScrollMode = ScrollMode.VERTICAL,
     val isSnapEnabled: Boolean = false,
+    val isBookMode: Boolean = false,
+    val bookTurnSound: Boolean = true,
 
     // UI visibility
     val isToolbarVisible: Boolean = true,
@@ -248,6 +251,9 @@ data class ReaderState(
 
     /** Where the highlight being edited sits, so its bar anchors to it. */
     val editingAnchor: SelectionAnchor? = null,
+
+    /** Live viewport positions for open Red-Pin highlight note connectors across scroll & zoom. */
+    val trackedHighlightAnchors: Map<Long, TrackedHighlightAnchor> = emptyMap(),
 
     val isHighlightsSheetVisible: Boolean = false,
 
@@ -486,6 +492,9 @@ sealed class ReaderAction {
     data class SetScrubberOnScroll(val enabled: Boolean) : ReaderAction()
     data class SetKeepImageColors(val enabled: Boolean) : ReaderAction()
     data class SetTapToTurnPage(val enabled: Boolean) : ReaderAction()
+    data class SetBookMode(val enabled: Boolean) : ReaderAction()
+    data object ToggleBookMode : ReaderAction()
+    data class SetBookTurnSound(val enabled: Boolean) : ReaderAction()
     data class SetLockHorizontalScroll(val enabled: Boolean) : ReaderAction()
     data class OpenLink(val url: String) : ReaderAction()
 

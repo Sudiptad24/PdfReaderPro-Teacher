@@ -1956,6 +1956,16 @@ class PdfViewer @JvmOverloads constructor(
     }
 
     /**
+     * Tells PDF.js which highlight IDs currently have open note connector cards so it can
+     * emit live viewport coordinates as the page scrolls, zooms, rotates, or resizes.
+     */
+    fun setTrackedHighlightNotes(ids: List<Long>) {
+        if (!isInitialized) return
+        val payload = Json.encodeToString(ids)
+        webView callDirectly "setTrackedHighlightNotes"(payload.toJsString())
+    }
+
+    /**
      * Reads the current text selection directly, rather than waiting for the next
      * [PdfListener.onTextSelectionChange].
      *

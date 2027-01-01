@@ -10,6 +10,7 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentHighli
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentStickyNote
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TrackedHighlightAnchor
 import com.rejowan.pdfreaderpro.presentation.components.pdf.setting.PdfSettingsManager
 import com.rejowan.pdfreaderpro.presentation.components.pdf.setting.SharedPreferencePdfSettingsSaver
 
@@ -155,6 +156,7 @@ fun PdfViewer.addListener(
     onDocumentHighlightsLoaded: ((highlights: List<DocumentHighlight>) -> Unit)? = null,
     onStickyNoteTapped: ((noteId: Long) -> Unit)? = null,
     onDocumentStickyNotesLoaded: ((notes: List<DocumentStickyNote>) -> Unit)? = null,
+    onTrackedHighlightAnchors: ((anchors: List<TrackedHighlightAnchor>) -> Unit)? = null,
 ) {
     addListener(object : PdfListener {
         override fun onPageLoadStart() {
@@ -408,6 +410,10 @@ fun PdfViewer.addListener(
 
         override fun onDocumentStickyNotesLoaded(notes: List<DocumentStickyNote>) {
             onDocumentStickyNotesLoaded?.invoke(notes)
+        }
+
+        override fun onTrackedHighlightAnchors(anchors: List<TrackedHighlightAnchor>) {
+            onTrackedHighlightAnchors?.invoke(anchors)
         }
     })
 }

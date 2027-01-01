@@ -2127,5 +2127,11 @@
     <string name="area_highlight_saved">এরিয়া হাইলাইট সেভ হয়েছে</string>
     <string name="split_view_zoom_in">জুম ইন</string>
     <string name="split_view_zoom_out">জুম আউট</string>
+    <string name="book_mode_title">বাস্তবিক বই মোড (3D)</string>
+    <string name="book_mode_desc">হার্ডকভার প্রথম পৃষ্ঠা ও আসল বইয়ের মতো পাতা উল্টানোর অ্যানিমেশন</string>
+    <string name="book_turn_sound_title">পাতা উল্টানোর শব্দ</string>
+    <string name="book_turn_sound_desc">পৃষ্ঠা পরিবর্তনে বাস্তবিক কাগজ উল্টানোর শব্দ বাজবে</string>
+    <string name="book_cover_open_hint">বই খুলতে ট্যাপ বা সোয়াইপ করুন</string>
+    <string name="book_mode_toggle_cd">বাস্তবিক বই মোড চালু বা বন্ধ করুন</string>
 </resources>
 

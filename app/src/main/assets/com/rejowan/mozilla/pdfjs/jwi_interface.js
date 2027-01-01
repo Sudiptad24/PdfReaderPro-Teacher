@@ -45,5 +45,6 @@ try {
         onDocumentHighlightsLoaded() { },
         onStickyNoteTapped() { },
         onDocumentStickyNotesLoaded() { },
+        onTrackedHighlightAnchors() { },
     };
 }

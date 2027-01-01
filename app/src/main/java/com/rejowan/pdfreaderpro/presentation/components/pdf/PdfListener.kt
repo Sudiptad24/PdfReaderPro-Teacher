@@ -12,6 +12,7 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentHighli
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentStickyNote
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TrackedHighlightAnchor
 
 /**
  * Interface for listening to events from the PDF viewer.
@@ -408,5 +409,11 @@ interface PdfListener {
      * Called once the PDF file's embedded /Text sticky-note annotations have been read.
      */
     fun onDocumentStickyNotesLoaded(notes: List<DocumentStickyNote>) {}
+
+    /**
+     * Called continuously as the viewer scrolls, zooms, rotates, or resizes while one or more
+     * highlight note connector cards are open, keeping each connector locked to its word.
+     */
+    fun onTrackedHighlightAnchors(anchors: List<TrackedHighlightAnchor>) {}
 
 }

@@ -178,6 +178,8 @@ class ReaderViewModel(
                     keepImageColors = prefs.readerKeepImageColors,
                     showTools = prefs.showToolsTab,
                     tapToTurnPage = prefs.readerTapToTurnPage,
+                    isBookMode = prefs.readerBookMode,
+                    bookTurnSound = prefs.readerBookTurnSound,
                     keepScreenOn = prefs.readerKeepScreenOn,
                     isSnapEnabled = prefs.readerSnapToPages,
                     screenOrientation = mapDomainScreenOrientation(prefs.readerScreenOrientation),
@@ -541,6 +543,13 @@ class ReaderViewModel(
         applyPresentationPageLock(_state.value.isScreenLocked)
     }
 
+    fun setTrackedHighlightNotes(ids: List<Long>) {
+        if (ids.isEmpty()) {
+            _state.update { if (it.trackedHighlightAnchors.isEmpty()) it else it.copy(trackedHighlightAnchors = emptyMap()) }
+        }
+        pdfViewer?.setTrackedHighlightNotes(ids)
+    }
+
     /**
      * Drop the viewer reference when the view leaves. This ViewModel outlives the
      * Activity across configuration changes, and [pdfViewer] is a WebView-backed
@@ -751,6 +760,10 @@ class ReaderViewModel(
             },
             onHighlightTapped = { highlight ->
                 onAction(ReaderAction.HighlightTapped(highlight))
+            },
+            onTrackedHighlightAnchors = { anchors ->
+                val map = if (anchors.isEmpty()) emptyMap() else anchors.associateBy { it.id }
+                _state.update { it.copy(trackedHighlightAnchors = map) }
             },
             onPasswordDialogChange = { isOpen ->
                 when {
@@ -984,8 +997,17 @@ class ReaderViewModel(
 
             is ReaderAction.GoToPage -> {
                 // Our state uses 0-based, library uses 1-based
-                _state.update { it.copy(currentPage = action.page) }
-                pdfViewer?.goToPage(action.page + 1)
+                val page = action.page
+                _state.update { state ->
+                    state.copy(
+                        currentPage = page,
+                        isCurrentPageBookmarked = state.bookmarks.any { it.pageNumber == page }
+                    )
+                }
+                pdfViewer?.goToPage(page + 1)
+                viewModelScope.launch {
+                    recentRepository.updateLastPage(pdfPath, page)
+                }
             }
             is ReaderAction.JumpToPage -> {
                 rememberReturnPage(_state.value.currentPage, action.page)
@@ -1146,6 +1168,7 @@ class ReaderViewModel(
                 _state.update {
                     it.copy(
                         isDrawingMode = entering,
+                        isBookMode = if (entering) false else it.isBookMode,
                         activeDrawTool = if (entering && it.activeDrawTool == TeacherDrawTool.HAND) TeacherDrawTool.PEN else it.activeDrawTool,
                         isPlacingStickyNote = false,
                         isUnlockHintVisible = false,
@@ -1328,6 +1351,7 @@ class ReaderViewModel(
                     val placing = !it.isPlacingStickyNote
                     it.copy(
                         isPlacingStickyNote = placing,
+                        isBookMode = if (placing) false else it.isBookMode,
                         isDrawingMode = false,
                         isAreaHighlightMode = false,
                         isClassControlsVisible = if (placing) false else it.isClassMode
@@ -1347,6 +1371,7 @@ class ReaderViewModel(
                     val active = !it.isAreaHighlightMode
                     it.copy(
                         isAreaHighlightMode = active,
+                        isBookMode = if (active) false else it.isBookMode,
                         isDrawingMode = false,
                         isPlacingStickyNote = false,
                         isClassControlsVisible = if (active) false else it.isClassMode
@@ -1569,6 +1594,37 @@ class ReaderViewModel(
                 }
             }
 
+            is ReaderAction.SetBookMode -> {
+                val enabling = action.enabled
+                val page = _state.value.currentPage
+                _state.update {
+                    it.copy(
+                        isBookMode = enabling,
+                        isDrawingMode = if (enabling) false else it.isDrawingMode,
+                        isPlacingStickyNote = if (enabling) false else it.isPlacingStickyNote,
+                        isAreaHighlightMode = if (enabling) false else it.isAreaHighlightMode,
+                        isSearchActive = if (enabling) false else it.isSearchActive
+                    )
+                }
+                if (!enabling) {
+                    pdfViewer?.goToPage(page + 1)
+                }
+                viewModelScope.launch {
+                    preferencesRepository.setReaderBookMode(enabling)
+                }
+            }
+
+            is ReaderAction.ToggleBookMode -> {
+                onAction(ReaderAction.SetBookMode(!_state.value.isBookMode))
+            }
+
+            is ReaderAction.SetBookTurnSound -> {
+                _state.update { it.copy(bookTurnSound = action.enabled) }
+                viewModelScope.launch {
+                    preferencesRepository.setReaderBookTurnSound(action.enabled)
+                }
+            }
+
             is ReaderAction.SetLockHorizontalScroll -> {
                 // Nothing to lock along the axis the document scrolls on.
                 if (!_state.value.canLockHorizontalScroll) return
@@ -1605,7 +1661,13 @@ class ReaderViewModel(
                 pdfViewer?.findController?.stopFind()
                 _state.update { it.copy(searchQuery = "", isSearching = false, searchResultCount = 0, currentSearchIndex = 0) }
             }
-            is ReaderAction.ToggleSearch -> _state.update { it.copy(isSearchActive = !it.isSearchActive) }
+            is ReaderAction.ToggleSearch -> _state.update {
+                val active = !it.isSearchActive
+                it.copy(
+                    isSearchActive = active,
+                    isBookMode = if (active) false else it.isBookMode
+                )
+            }
 
             is ReaderAction.SubmitPassword -> submitPassword(action.password, action.remember)
 

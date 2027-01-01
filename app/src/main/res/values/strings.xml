@@ -2262,4 +2262,10 @@
     <string name="area_highlight_saved">Area highlight saved</string>
     <string name="split_view_zoom_in">Zoom in</string>
     <string name="split_view_zoom_out">Zoom out</string>
+    <string name="book_mode_title">Realistic Book Mode</string>
+    <string name="book_mode_desc">3D page-turn animation with hardcover first page</string>
+    <string name="book_turn_sound_title">Page Turn Sound</string>
+    <string name="book_turn_sound_desc">Play realistic paper rustle sound when turning pages</string>
+    <string name="book_cover_open_hint">Swipe or tap to open book</string>
+    <string name="book_mode_toggle_cd">Toggle realistic book mode</string>
 </resources>

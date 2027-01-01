@@ -15,6 +15,7 @@ import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentHighli
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.DocumentStickyNote
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TappedHighlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TextSelection
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TrackedHighlightAnchor
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.json.JSONObject
@@ -271,6 +272,19 @@ internal class WebInterface(private val pdfViewer: PdfViewer) {
         }
 
         pdfViewer.listeners.forEach { it.onDocumentStickyNotesLoaded(notes) }
+    }
+
+    /** @param payload A JSON array of [TrackedHighlightAnchor]. */
+    @JavascriptInterface
+    fun onTrackedHighlightAnchors(payload: String) = post {
+        val anchors = try {
+            Json.decodeFromString<List<TrackedHighlightAnchor>>(payload)
+        } catch (e: SerializationException) {
+            emptyList()
+        } catch (e: IllegalArgumentException) {
+            emptyList()
+        }
+        pdfViewer.listeners.forEach { it.onTrackedHighlightAnchors(anchors) }
     }
 
     /**

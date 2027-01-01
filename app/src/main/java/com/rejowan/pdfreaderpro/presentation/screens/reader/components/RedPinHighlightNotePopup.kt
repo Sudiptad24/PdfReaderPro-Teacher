@@ -7,6 +7,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -62,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -87,6 +89,7 @@ import androidx.compose.ui.zIndex
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.Highlight
 import com.rejowan.pdfreaderpro.presentation.components.pdf.model.SelectionAnchor
+import com.rejowan.pdfreaderpro.presentation.components.pdf.model.TrackedHighlightAnchor
 import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
 import com.rejowan.pdfreaderpro.util.BengaliTextRepairUtil
 import kotlinx.coroutines.delay
@@ -111,6 +114,7 @@ fun RedPinHighlightNotePopup(
     onEditNote: (Highlight) -> Unit,
     onDeleteNote: (Highlight) -> Unit,
     onDismiss: () -> Unit,
+    liveAnchor: TrackedHighlightAnchor? = null,
     onSpeakNote: ((String) -> Unit)? = null,
     staggerIndex: Int = 0,
     modifier: Modifier = Modifier
@@ -165,58 +169,91 @@ fun RedPinHighlightNotePopup(
         val maxW = maxWidth.value
         val maxH = maxHeight.value
 
-        val hasValidAnchor = anchor != null && viewerWidthDp > 0f && viewerHeightDp > 0f
-        val anchorLeftDp = if (hasValidAnchor) {
+        // Use initial anchor for calm, steady note card placement so the card never jumps
+        // erratically off-screen during scroll, while the red frame + thread follow liveAnchor.
+        val hasInitialAnchor = anchor != null && viewerWidthDp > 0f && viewerHeightDp > 0f
+        val initLeftDp = if (hasInitialAnchor) {
             ((anchor!!.x / viewerWidthDp) * maxW - 5f).coerceIn(2f, (maxW - 24f).coerceAtLeast(2f))
         } else maxW * 0.4f
-        val anchorTopDp = if (hasValidAnchor) {
+        val initTopDp = if (hasInitialAnchor) {
             ((anchor!!.y / viewerHeightDp) * maxH - 3f).coerceIn(2f, (maxH - 20f).coerceAtLeast(2f))
         } else maxH * 0.4f
-        val anchorWidthDp = if (hasValidAnchor) {
-            ((anchor!!.w / viewerWidthDp) * maxW + 10f).coerceIn(24f, (maxW - anchorLeftDp - 2f).coerceAtLeast(24f))
+        val initWidthDp = if (hasInitialAnchor) {
+            ((anchor!!.w / viewerWidthDp) * maxW + 10f).coerceIn(24f, (maxW - initLeftDp - 2f).coerceAtLeast(24f))
         } else 64f
-        val anchorHeightDp = if (hasValidAnchor) {
-            ((anchor!!.h / viewerHeightDp) * maxH + 6f).coerceIn(18f, (maxH - anchorTopDp - 2f).coerceAtLeast(18f))
+        val initHeightDp = if (hasInitialAnchor) {
+            ((anchor!!.h / viewerHeightDp) * maxH + 6f).coerceIn(18f, (maxH - initTopDp - 2f).coerceAtLeast(18f))
         } else 22f
 
-        val anchorCenterXDp = anchorLeftDp + anchorWidthDp / 2f
-        val anchorCenterYDp = anchorTopDp + anchorHeightDp / 2f
+        val initCenterXDp = initLeftDp + initWidthDp / 2f
+        val initCenterYDp = initTopDp + initHeightDp / 2f
 
-        val placeOnRight = anchorCenterXDp <= maxW * 0.52f
-        val placeBelow = anchorCenterYDp <= maxH * 0.46f
+        val placeOnRight = initCenterXDp <= maxW * 0.52f
+        val placeBelow = initCenterYDp <= maxH * 0.46f
 
         val cardWidthDp = if (maxW >= 600f) 304.dp else 264.dp
         val cascadeOffsetX = (staggerIndex % 3) * 14f * if (placeOnRight) -1f else 1f
         val cascadeOffsetY = (staggerIndex % 4) * 20f
 
         val baseOffsetX = if (placeOnRight) {
-            (anchorLeftDp + anchorWidthDp + 20f + cascadeOffsetX).coerceIn(10f, (maxW - cardWidthDp.value - 10f).coerceAtLeast(10f))
+            (initLeftDp + initWidthDp + 20f + cascadeOffsetX).coerceIn(10f, (maxW - cardWidthDp.value - 10f).coerceAtLeast(10f))
         } else {
-            (anchorLeftDp - cardWidthDp.value - 20f + cascadeOffsetX).coerceIn(10f, (maxW - cardWidthDp.value - 10f).coerceAtLeast(10f))
+            (initLeftDp - cardWidthDp.value - 20f + cascadeOffsetX).coerceIn(10f, (maxW - cardWidthDp.value - 10f).coerceAtLeast(10f))
         }
 
         val baseOffsetY = if (placeBelow) {
-            (anchorTopDp - 6f + cascadeOffsetY).coerceIn(12f, (maxH - 220f).coerceAtLeast(12f))
+            (initTopDp - 6f + cascadeOffsetY).coerceIn(12f, (maxH - 220f).coerceAtLeast(12f))
         } else {
-            (anchorTopDp - 145f - cascadeOffsetY).coerceIn(12f, (maxH - 220f).coerceAtLeast(12f))
+            (initTopDp - 145f - cascadeOffsetY).coerceIn(12f, (maxH - 220f).coerceAtLeast(12f))
         }
 
         val effectiveX = (baseOffsetX + userOffsetXDp).coerceIn(8f, (maxW - cardWidthDp.value - 8f).coerceAtLeast(8f))
         val effectiveY = (baseOffsetY + userOffsetYDp).coerceIn(8f, (maxH - 150f).coerceAtLeast(8f))
         val isMoved = abs(userOffsetXDp) > 2f || abs(userOffsetYDp) > 2f || abs(userScale - 1f) > 0.04f
 
+        // Live anchor geometry for the red highlight box & silk thread (NO edge clamping so it
+        // rides smoothly on the exact word as the page scrolls, zooms, pans, or rotates).
+        val effectiveRefW = if (liveAnchor != null && liveAnchor.vw > 0f) liveAnchor.vw else viewerWidthDp
+        val effectiveRefH = if (liveAnchor != null && liveAnchor.vh > 0f) liveAnchor.vh else viewerHeightDp
+        val hasTrackedAnchor = (liveAnchor != null || anchor != null) && effectiveRefW > 0f && effectiveRefH > 0f
+        val isTrackedVisible = liveAnchor?.visible ?: hasInitialAnchor
+        val connectorAlpha by animateFloatAsState(
+            targetValue = if (hasTrackedAnchor && isTrackedVisible) 1f else 0f,
+            animationSpec = tween(durationMillis = 150),
+            label = "connector_visibility"
+        )
+
+        val rawAnchor = liveAnchor?.anchor ?: anchor
+        val liveLeftDp = if (rawAnchor != null && effectiveRefW > 0f) {
+            (rawAnchor.x / effectiveRefW) * maxW - 5f
+        } else initLeftDp
+        val liveTopDp = if (rawAnchor != null && effectiveRefH > 0f) {
+            (rawAnchor.y / effectiveRefH) * maxH - 3f
+        } else initTopDp
+        val liveWidthDp = if (rawAnchor != null && effectiveRefW > 0f) {
+            ((rawAnchor.w / effectiveRefW) * maxW + 10f).coerceAtLeast(20f)
+        } else initWidthDp
+        val liveHeightDp = if (rawAnchor != null && effectiveRefH > 0f) {
+            ((rawAnchor.h / effectiveRefH) * maxH + 6f).coerceAtLeast(16f)
+        } else initHeightDp
+
         // Non-obscuring rounded focus frame around the highlighted word + animated red silk thread
-        if (hasValidAnchor) {
+        if (hasTrackedAnchor && connectorAlpha > 0.01f) {
             val threadMeasure = remember { PathMeasure() }
             val fullPath = remember { Path() }
             val animatedPath = remember { Path() }
 
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .graphicsLayer { alpha = connectorAlpha }
+            ) {
                 val pxPerDp = density.density
-                val boxLeft = anchorLeftDp * pxPerDp
-                val boxTop = anchorTopDp * pxPerDp
-                val boxW = anchorWidthDp * pxPerDp
-                val boxH = anchorHeightDp * pxPerDp
+                val boxLeft = liveLeftDp * pxPerDp
+                val boxTop = liveTopDp * pxPerDp
+                val boxW = liveWidthDp * pxPerDp
+                val boxH = liveHeightDp * pxPerDp
                 val boxRight = boxLeft + boxW
                 val boxCenterX = boxLeft + boxW / 2f
                 val boxCenterY = boxTop + boxH / 2f

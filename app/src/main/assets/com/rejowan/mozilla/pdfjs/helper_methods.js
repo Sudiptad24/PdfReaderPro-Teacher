@@ -1661,6 +1661,9 @@ function setupSelectionReporting() {
 const storedHighlights = new Map();
 // Baked/native document highlights carrying a note, keyed by 1-based page number.
 const storedDocumentHighlights = new Map();
+// Highlight IDs with open note connector cards that need live viewport coordinates.
+const trackedHighlightIds = new Set();
+let trackedAnchorRaf = 0;
 
 const HIGHLIGHT_LAYER_CLASS = "jwi-highlight-layer";
 const HIGHLIGHT_CLASS = "jwi-highlight";
@@ -1922,6 +1925,147 @@ function highlightAnchorAtPoint(x, y) {
     return "";
 }
 
+/**
+ * Computes the live union bounding rect (in #viewerContainer CSS pixels) for one highlight id,
+ * handling both app overlay highlights and baked/native PDF highlight annotations.
+ */
+function computeTrackedHighlightAnchor(id, containerBounds) {
+    const idStr = String(id);
+    const elements = document.querySelectorAll(`.${HIGHLIGHT_CLASS}[data-highlight-id="${idStr}"]`);
+
+    if (elements.length > 0) {
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        for (const element of elements) {
+            const b = element.getBoundingClientRect();
+            if (b.width <= 0 && b.height <= 0) continue;
+            left = Math.min(left, b.left);
+            top = Math.min(top, b.top);
+            right = Math.max(right, b.right);
+            bottom = Math.max(bottom, b.bottom);
+        }
+        if (left !== Infinity) {
+            const relLeft = left - containerBounds.left;
+            const relTop = top - containerBounds.top;
+            const relW = right - left;
+            const relH = bottom - top;
+            const visible = (relTop + relH) > 0 && relTop < containerBounds.height &&
+                (relLeft + relW) > 0 && relLeft < containerBounds.width;
+            return {
+                id: Number(id),
+                x: relLeft,
+                y: relTop,
+                w: relW,
+                h: relH,
+                vw: containerBounds.width,
+                vh: containerBounds.height,
+                visible: visible
+            };
+        }
+    }
+
+    // Fallback for baked/native PDF highlight annotations.
+    for (const [pageNumber, items] of storedDocumentHighlights.entries()) {
+        const item = items.find((entry) => String(entry.id) === idStr);
+        if (!item || !item.quads || item.quads.length === 0) continue;
+        const pageView = getHighlightPageView(pageNumber);
+        if (!pageView || !pageView.div || !pageView.pdfPage || !pageView.viewport) continue;
+        const pageBounds = pageView.div.getBoundingClientRect();
+        const pageOrigin = contentBoxOrigin(pageView.div, pageBounds);
+        const view = pageView.pdfPage.view;
+        const viewport = pageView.viewport;
+        const cssScaleX = viewport.width > 0 ? (pageBounds.width / viewport.width) : 1;
+        const cssScaleY = viewport.height > 0 ? (pageBounds.height / viewport.height) : 1;
+
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        for (const q of item.quads) {
+            const topLeft = fromNormalisedPoint(view, q.x, q.y);
+            const bottomRight = fromNormalisedPoint(view, q.x + q.w, q.y + q.h);
+            const a = viewport.convertToViewportPoint(topLeft[0], topLeft[1]);
+            const b = viewport.convertToViewportPoint(bottomRight[0], bottomRight[1]);
+            const rLeft = pageOrigin.x + Math.min(a[0], b[0]) * cssScaleX;
+            const rTop = pageOrigin.y + Math.min(a[1], b[1]) * cssScaleY;
+            const rRight = pageOrigin.x + Math.max(a[0], b[0]) * cssScaleX;
+            const rBottom = pageOrigin.y + Math.max(a[1], b[1]) * cssScaleY;
+            left = Math.min(left, rLeft);
+            top = Math.min(top, rTop);
+            right = Math.max(right, rRight);
+            bottom = Math.max(bottom, rBottom);
+        }
+        if (left !== Infinity) {
+            const relLeft = left - containerBounds.left;
+            const relTop = top - containerBounds.top;
+            const relW = right - left;
+            const relH = bottom - top;
+            const visible = (relTop + relH) > 0 && relTop < containerBounds.height &&
+                (relLeft + relW) > 0 && relLeft < containerBounds.width;
+            return {
+                id: Number(id),
+                x: relLeft,
+                y: relTop,
+                w: relW,
+                h: relH,
+                vw: containerBounds.width,
+                vh: containerBounds.height,
+                visible: visible
+            };
+        }
+    }
+
+    // Highlight is on a virtualised page currently scrolled out of the DOM.
+    return {
+        id: Number(id),
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        vw: containerBounds.width,
+        vh: containerBounds.height,
+        visible: false
+    };
+}
+
+function emitTrackedHighlightAnchors() {
+    if (typeof JWI === "undefined" || typeof JWI.onTrackedHighlightAnchors !== "function") return;
+    if (trackedHighlightIds.size === 0) {
+        JWI.onTrackedHighlightAnchors("[]");
+        return;
+    }
+    const container = document.getElementById("viewerContainer");
+    if (!container) return;
+    const containerBounds = container.getBoundingClientRect();
+    if (containerBounds.width <= 0 || containerBounds.height <= 0) return;
+
+    const results = [];
+    for (const id of trackedHighlightIds) {
+        const entry = computeTrackedHighlightAnchor(id, containerBounds);
+        if (entry) results.push(entry);
+    }
+    JWI.onTrackedHighlightAnchors(JSON.stringify(results));
+}
+
+function scheduleTrackedHighlightAnchors() {
+    if (trackedHighlightIds.size === 0) return;
+    if (trackedAnchorRaf) return;
+    trackedAnchorRaf = requestAnimationFrame(() => {
+        trackedAnchorRaf = 0;
+        emitTrackedHighlightAnchors();
+    });
+}
+
+function setTrackedHighlightNotes(idsJson) {
+    trackedHighlightIds.clear();
+    try {
+        const ids = JSON.parse(idsJson) || [];
+        for (const id of ids) {
+            const num = Number(id);
+            if (!Number.isNaN(num)) trackedHighlightIds.add(num);
+        }
+    } catch (e) {
+        console.error("Error parsing tracked highlight ids:", e);
+    }
+    emitTrackedHighlightAnchors();
+}
+
 // #endregion
 
 // #region horizontal scroll lock (#74)
@@ -2012,12 +2156,38 @@ function setupHighlightRendering() {
     if (!eventBus) return;
 
     // Pages are virtualised, so this fires again every time a page scrolls back in.
-    eventBus.on("pagerendered", (event) => renderHighlightsForPage(event.pageNumber));
+    eventBus.on("pagerendered", (event) => {
+        renderHighlightsForPage(event.pageNumber);
+        scheduleTrackedHighlightAnchors();
+    });
 
     // Zoom and rotation both change the viewport transform, so every quad has to be
     // reprojected. Deferred a tick so the new viewport is in place before we read it.
-    eventBus.on("scalechanging", () => setTimeout(refreshRenderedHighlights, 0));
-    eventBus.on("rotationchanging", () => setTimeout(refreshRenderedHighlights, 0));
+    eventBus.on("scalechanging", () => {
+        setTimeout(() => {
+            refreshRenderedHighlights();
+            scheduleTrackedHighlightAnchors();
+        }, 0);
+    });
+    eventBus.on("scalechanged", () => scheduleTrackedHighlightAnchors());
+    eventBus.on("rotationchanging", () => {
+        setTimeout(() => {
+            refreshRenderedHighlights();
+            scheduleTrackedHighlightAnchors();
+        }, 0);
+    });
+    eventBus.on("scrollmodechanged", () => scheduleTrackedHighlightAnchors());
+
+    const container = document.getElementById("viewerContainer");
+    if (container) {
+        container.addEventListener("scroll", () => scheduleTrackedHighlightAnchors(), { passive: true });
+        container.addEventListener("touchmove", () => scheduleTrackedHighlightAnchors(), { passive: true });
+    }
+    window.addEventListener("resize", () => scheduleTrackedHighlightAnchors(), { passive: true });
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", () => scheduleTrackedHighlightAnchors(), { passive: true });
+        window.visualViewport.addEventListener("scroll", () => scheduleTrackedHighlightAnchors(), { passive: true });
+    }
 }
 // #endregion
 

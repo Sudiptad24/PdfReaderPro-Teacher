@@ -39,4 +39,6 @@ interface PreferencesRepository {
     suspend fun setReaderKeepImageColors(enabled: Boolean)
     suspend fun setReaderScreenOrientation(orientation: ScreenOrientation)
     suspend fun setReaderTapToTurnPage(enabled: Boolean)
+    suspend fun setReaderBookMode(enabled: Boolean)
+    suspend fun setReaderBookTurnSound(enabled: Boolean)
 }

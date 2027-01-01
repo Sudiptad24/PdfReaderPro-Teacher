@@ -25,7 +25,9 @@ data class AppPreferences(
     val readerScrubberOnScroll: Boolean = false,
     val readerKeepImageColors: Boolean = false,
     val readerScreenOrientation: ScreenOrientation = ScreenOrientation.AUTO,
-    val readerTapToTurnPage: Boolean = false
+    val readerTapToTurnPage: Boolean = false,
+    val readerBookMode: Boolean = true,
+    val readerBookTurnSound: Boolean = true
 )
 
 enum class ThemeMode {
