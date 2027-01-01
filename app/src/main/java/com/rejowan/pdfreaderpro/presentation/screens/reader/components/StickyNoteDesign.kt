@@ -81,8 +81,26 @@ import androidx.compose.ui.window.DialogProperties
 import com.rejowan.pdfreaderpro.R
 import com.rejowan.pdfreaderpro.domain.model.StickyNote
 import com.rejowan.pdfreaderpro.presentation.theme.resolveFontFamilyForText
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.BrokenImage
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import coil.compose.SubcomposeAsyncImage
 import com.rejowan.pdfreaderpro.util.TextToSpeechHelper
 import kotlinx.coroutines.delay
+import java.io.File
 import kotlin.math.abs
 
 private val PinRedLight = Color(0xFFFF8A80)
@@ -187,6 +205,15 @@ fun ModernStickyNotePaperDialog(
     onEdit: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
+    if (note.hasImage) {
+        FullScreenImageNoteDialog(
+            note = note,
+            onEdit = onEdit,
+            onDismiss = onDismiss
+        )
+        return
+    }
+
     val context = LocalContext.current
     val density = LocalDensity.current
     val tts = remember(context) { TextToSpeechHelper(context) }
@@ -484,6 +511,370 @@ fun ModernStickyNotePaperDialog(
                     animateIn = true
                 )
             }
+        }
+    }
+}
+
+/**
+ * Premium gallery-style full-screen image viewer for PDF sticky notes with attached images.
+ * Fits the image strictly to its natural aspect ratio inside the safe viewport with zero crop,
+ * smooth pinch/double-tap zoom, clamped 1-finger pan when zoomed, and tap-to-toggle glass bars.
+ */
+@Composable
+fun FullScreenImageNoteDialog(
+    note: StickyNote,
+    onEdit: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val tts = remember(context) { TextToSpeechHelper(context) }
+    DisposableEffect(Unit) { onDispose { tts.shutdown() } }
+
+    var showChrome by remember(note.id) { mutableStateOf(true) }
+    var scale by remember(note.id) { mutableFloatStateOf(1f) }
+    var offsetX by remember(note.id) { mutableFloatStateOf(0f) }
+    var offsetY by remember(note.id) { mutableFloatStateOf(0f) }
+    val currentScale by rememberUpdatedState(scale)
+    val currentOffsetX by rememberUpdatedState(offsetX)
+    val currentOffsetY by rememberUpdatedState(offsetY)
+
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
+        )
+    }
+
+    val imageFile = remember(note.imagePath) {
+        note.imagePath?.takeIf { it.isNotBlank() }?.let { File(it) }
+    }
+    val hasCaption = note.text.isNotBlank()
+    val isZoomed = scale > 1.03f
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF06090F).copy(alpha = 0.96f * enter.value.coerceIn(0f, 1f)))
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .testTag("sticky_note_fullscreen_image_dialog")
+        ) {
+            // Interactive full-screen image stage — strictly fits original aspect ratio
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(note.id) {
+                        detectTapGestures(
+                            onTap = { showChrome = !showChrome },
+                            onDoubleTap = {
+                                if (currentScale > 1.05f) {
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                } else {
+                                    scale = 2.5f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                }
+                            }
+                        )
+                    }
+                    .pointerInput(note.id) {
+                        awaitEachGesture {
+                            do {
+                                val event = awaitPointerEvent()
+                                val pressedCount = event.changes.count { it.pressed }
+                                if (pressedCount >= 2) {
+                                    val zoomDelta = event.calculateZoom()
+                                    val panDelta = event.calculatePan()
+                                    val nextScale = (currentScale * zoomDelta).coerceIn(1f, 4f)
+                                    scale = nextScale
+                                    if (nextScale > 1.02f) {
+                                        val maxX = (nextScale - 1f) * size.width * 0.5f
+                                        val maxY = (nextScale - 1f) * size.height * 0.5f
+                                        offsetX = (currentOffsetX + panDelta.x).coerceIn(-maxX, maxX)
+                                        offsetY = (currentOffsetY + panDelta.y).coerceIn(-maxY, maxY)
+                                    } else {
+                                        offsetX = 0f
+                                        offsetY = 0f
+                                    }
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                } else if (pressedCount == 1 && currentScale > 1.02f) {
+                                    val panDelta = event.calculatePan()
+                                    val maxX = (currentScale - 1f) * size.width * 0.5f
+                                    val maxY = (currentScale - 1f) * size.height * 0.5f
+                                    offsetX = (currentOffsetX + panDelta.x).coerceIn(-maxX, maxX)
+                                    offsetY = (currentOffsetY + panDelta.y).coerceIn(-maxY, maxY)
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (imageFile != null && imageFile.exists()) {
+                    SubcomposeAsyncImage(
+                        model = imageFile,
+                        contentDescription = note.text.ifBlank { stringResource(R.string.sticky_note_image_badge) },
+                        contentScale = ContentScale.Fit,
+                        loading = {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(
+                                    color = Color(0xFF38BDF8),
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                        },
+                        error = {
+                            MissingImageNotePlaceholder(message = stringResource(R.string.sticky_note_image_load_failed))
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 6.dp, vertical = 10.dp)
+                            .graphicsLayer {
+                                val t = enter.value
+                                val animScale = (0.90f + 0.10f * t) * scale
+                                scaleX = animScale
+                                scaleY = animScale
+                                translationX = offsetX
+                                translationY = offsetY
+                                alpha = t.coerceIn(0f, 1f)
+                            }
+                            .testTag("sticky_note_fullscreen_image")
+                    )
+                } else {
+                    MissingImageNotePlaceholder(message = stringResource(R.string.sticky_note_image_load_failed))
+                }
+            }
+
+            // Sleek floating glass top bar
+            AnimatedVisibility(
+                visible = showChrome,
+                enter = fadeIn() + slideInVertically { -it / 2 },
+                exit = fadeOut() + slideOutVertically { -it / 2 },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color(0xCC0F172A),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 640.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0x3338BDF8),
+                            border = BorderStroke(0.5.dp, Color(0x6638BDF8))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Image,
+                                    contentDescription = null,
+                                    tint = Color(0xFF7DD3FC),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.sticky_note_image_badge),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color(0xFFE0F2FE)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.page_current, note.pageNumber + 1),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White.copy(alpha = 0.78f),
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .weight(1f)
+                        )
+
+                        if (isZoomed) {
+                            IconButton(
+                                onClick = {
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                },
+                                modifier = Modifier.testTag("sticky_note_image_reset_zoom")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.reset),
+                                    tint = Color(0xFF7DD3FC),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        if (note.isEditable && onEdit != null) {
+                            IconButton(
+                                onClick = onEdit,
+                                modifier = Modifier.testTag("sticky_note_viewer_edit")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.edit_note),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("sticky_note_viewer_close")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Sleek bottom caption & zoom hint overlay
+            AnimatedVisibility(
+                visible = showChrome,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (hasCaption) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xD90F172A),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                            shadowElevation = 10.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 620.dp)
+                                .heightIn(max = 150.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    Text(
+                                        text = note.text.trim(),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = 15.sp,
+                                            lineHeight = 23.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            fontFamily = resolveFontFamilyForText(note.text)
+                                        ),
+                                        color = Color.White.copy(alpha = 0.94f),
+                                        modifier = Modifier.testTag("sticky_note_image_caption")
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { tts.speak(note.text.trim()) },
+                                    modifier = Modifier.testTag("sticky_note_image_tts")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                        contentDescription = stringResource(R.string.listen_note),
+                                        tint = Color(0xFF7DD3FC),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0x990F172A),
+                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f))
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sticky_note_image_tap_hint),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            color = Color.White.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MissingImageNotePlaceholder(message: String) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF111827),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x26F87171)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.BrokenImage,
+                    contentDescription = null,
+                    tint = Color(0xFFFCA5A5),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = Color.White.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

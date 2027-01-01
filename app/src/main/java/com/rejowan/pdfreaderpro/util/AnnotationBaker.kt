@@ -161,7 +161,8 @@ object AnnotationBaker {
                         val rect = Rectangle(left, bottom, 24f, 24f)
 
                         val textAnnot = PdfTextAnnotation(rect).apply {
-                            setContents(PdfString(note.text, PdfEncodings.UNICODE_BIG))
+                            val bakedText = if (note.text.isBlank() && note.hasImage) "[Image note]" else note.text
+                            setContents(PdfString(bakedText, PdfEncodings.UNICODE_BIG))
                             setName(PdfString("Comment"))
                             setColor(DeviceRgb(255, 193, 7))
                             setOpen(false)

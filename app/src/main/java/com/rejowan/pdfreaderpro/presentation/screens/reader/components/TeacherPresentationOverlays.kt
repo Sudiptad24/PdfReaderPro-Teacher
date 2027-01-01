@@ -75,14 +75,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.rejowan.pdfreaderpro.util.StickyNoteImageStore
+import kotlinx.coroutines.launch
+import java.io.File
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -844,13 +858,15 @@ fun ImeSafeNoteDialog(
     subtitleQuote: String? = null,
     showDelete: Boolean,
     allowEmptySave: Boolean = false,
+    extraContentValid: Boolean = false,
     deleteContentDescription: String = stringResource(R.string.delete_note),
+    headerContent: (@Composable () -> Unit)? = null,
     onSave: (String) -> Unit,
     onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var draft by remember(initialText) { mutableStateOf(initialText) }
-    val canSave = allowEmptySave || draft.isNotBlank()
+    val canSave = allowEmptySave || draft.isNotBlank() || extraContentValid
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -918,7 +934,7 @@ fun ImeSafeNoteDialog(
                         Button(
                             onClick = {
                                 val trimmed = draft.trim()
-                                if (allowEmptySave || trimmed.isNotEmpty()) {
+                                if (allowEmptySave || trimmed.isNotEmpty() || extraContentValid) {
                                     onSave(trimmed)
                                 }
                             },
@@ -940,7 +956,7 @@ fun ImeSafeNoteDialog(
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if (!subtitleQuote.isNullOrBlank()) {
                             Text(
@@ -951,6 +967,8 @@ fun ImeSafeNoteDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+
+                        headerContent?.invoke()
 
                         OutlinedTextField(
                             value = draft,
@@ -973,22 +991,210 @@ fun ImeSafeNoteDialog(
 @Composable
 fun StickyNoteEditorDialog(
     initialText: String,
+    initialImagePath: String? = null,
     isEditing: Boolean,
-    onSave: (String) -> Unit,
+    onSave: (text: String, imagePath: String?) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedImagePath by remember(initialImagePath) { mutableStateOf(initialImagePath?.takeIf { it.isNotBlank() }) }
+    var isImportingImage by remember { mutableStateOf(false) }
+    var imageError by remember { mutableStateOf<String?>(null) }
+    val copyFailedMessage = stringResource(R.string.sticky_note_image_copy_failed)
+    // Track temporary image files copied during this dialog session so Cancel cleans them up.
+    val sessionAddedPaths = remember { mutableListOf<String>() }
+
+    val cleanupUnsavedCopies: (String?) -> Unit = { keepPath ->
+        sessionAddedPaths.forEach { tempPath ->
+            if (tempPath != keepPath) {
+                StickyNoteImageStore.deleteIfManaged(context, tempPath)
+            }
+        }
+        sessionAddedPaths.clear()
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        isImportingImage = true
+        imageError = null
+        scope.launch {
+            val savedPath = StickyNoteImageStore.importFromUri(context, uri)
+            isImportingImage = false
+            if (savedPath != null) {
+                val previous = selectedImagePath
+                if (previous != null && previous in sessionAddedPaths) {
+                    StickyNoteImageStore.deleteIfManaged(context, previous)
+                    sessionAddedPaths.remove(previous)
+                }
+                sessionAddedPaths.add(savedPath)
+                selectedImagePath = savedPath
+            } else {
+                imageError = copyFailedMessage
+            }
+        }
+    }
+
+    val launchPicker = {
+        photoPickerLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
+    val fieldLabel = if (selectedImagePath != null) {
+        stringResource(R.string.sticky_note_caption_optional)
+    } else {
+        stringResource(R.string.sticky_note_title)
+    }
+
     ImeSafeNoteDialog(
         title = stringResource(R.string.sticky_note_title),
         initialText = initialText,
-        label = stringResource(R.string.sticky_note_title),
+        label = fieldLabel,
         placeholder = stringResource(R.string.sticky_note_placeholder),
         showDelete = isEditing && onDelete != null,
         allowEmptySave = false,
+        extraContentValid = selectedImagePath != null && !isImportingImage,
         deleteContentDescription = stringResource(R.string.delete_note),
-        onSave = onSave,
-        onDelete = onDelete,
-        onDismiss = onDismiss
+        headerContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val currentPath = selectedImagePath
+                if (currentPath != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF0F172A)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AsyncImage(
+                                    model = File(currentPath),
+                                    contentDescription = stringResource(R.string.sticky_note_image_attached),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Image,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.sticky_note_image_attached),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                TextButton(
+                                    onClick = launchPicker,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.testTag("sticky_note_change_image")
+                                ) {
+                                    Text(stringResource(R.string.sticky_note_change_image))
+                                }
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    val prev = selectedImagePath
+                                    if (prev != null && prev in sessionAddedPaths) {
+                                        StickyNoteImageStore.deleteIfManaged(context, prev)
+                                        sessionAddedPaths.remove(prev)
+                                    }
+                                    selectedImagePath = null
+                                },
+                                modifier = Modifier.testTag("sticky_note_remove_image")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.sticky_note_remove_image),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = launchPicker,
+                        enabled = !isImportingImage,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("sticky_note_add_image")
+                    ) {
+                        if (isImportingImage) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AddPhotoAlternate,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.sticky_note_add_image),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                imageError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        onSave = { text ->
+            val keptPath = selectedImagePath
+            cleanupUnsavedCopies(keptPath)
+            onSave(text, keptPath)
+        },
+        onDelete = if (onDelete != null) {
+            {
+                cleanupUnsavedCopies(null)
+                onDelete()
+            }
+        } else null,
+        onDismiss = {
+            cleanupUnsavedCopies(null)
+            onDismiss()
+        }
     )
 }
 

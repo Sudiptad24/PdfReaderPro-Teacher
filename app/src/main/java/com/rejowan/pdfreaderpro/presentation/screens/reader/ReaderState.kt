@@ -567,9 +567,19 @@ sealed class ReaderAction {
     data class DeleteHighlight(val highlightId: Long) : ReaderAction()
     data class SetHighlightLabel(val highlightId: Long, val label: String?) : ReaderAction()
     data class SetHighlightNote(val highlightId: Long, val note: String?) : ReaderAction()
-    /** Add a note at normalized page coordinates (0..1). */
-    data class AddStickyNote(val pageNumber: Int, val text: String, val x: Float, val y: Float) : ReaderAction()
-    data class EditStickyNote(val noteId: Long, val text: String) : ReaderAction()
+    /** Add a text and/or image note at normalized page coordinates (0..1). */
+    data class AddStickyNote(
+        val pageNumber: Int,
+        val text: String,
+        val x: Float,
+        val y: Float,
+        val imagePath: String? = null
+    ) : ReaderAction()
+    data class EditStickyNote(
+        val noteId: Long,
+        val text: String,
+        val imagePath: String? = null
+    ) : ReaderAction()
     data class DeleteStickyNote(val noteId: Long) : ReaderAction()
     data class StickyNoteTapped(val noteId: Long) : ReaderAction()
     data object CloseStickyNoteViewer : ReaderAction()

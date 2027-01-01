@@ -55,7 +55,8 @@ data class RenderedStickyNote(
     val x: Float,
     val y: Float,
     val text: String,
-    val isEditable: Boolean = true
+    val isEditable: Boolean = true,
+    val hasImage: Boolean = false
 )
 
 /**

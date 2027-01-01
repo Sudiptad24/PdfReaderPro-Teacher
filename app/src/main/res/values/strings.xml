@@ -1819,6 +1819,15 @@
     <string name="place_sticky_note_hint">Tap anywhere on the page to place a note</string>
     <string name="sticky_note_title">Sticky note</string>
     <string name="sticky_note_placeholder">Write a teaching note for this page…</string>
+    <string name="sticky_note_add_image">Add image</string>
+    <string name="sticky_note_change_image">Change</string>
+    <string name="sticky_note_remove_image">Remove image</string>
+    <string name="sticky_note_image_attached">Image attached</string>
+    <string name="sticky_note_image_badge">Image note</string>
+    <string name="sticky_note_image_load_failed">Could not load image</string>
+    <string name="sticky_note_image_tap_hint">Pinch or double-tap to zoom • Tap to toggle bars</string>
+    <string name="sticky_note_image_copy_failed">Could not attach selected image</string>
+    <string name="sticky_note_caption_optional">Caption (optional)</string>
     <string name="delete_note">Delete</string>
     <string name="save_note">Save</string>
     <string name="pen_color_red">Red pen</string>

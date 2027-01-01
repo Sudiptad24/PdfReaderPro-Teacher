@@ -2611,15 +2611,70 @@ function ensureStickyLayer(pageElement) {
     return layer;
 }
 
-function createStickyPinElement(note, leftPx, topPx) {
+let stickySvgUidCounter = 0;
+
+function buildPremiumStickyNoteSvg(uid, hasImage) {
+    const safeUid = String(uid).replace(/[^a-zA-Z0-9_-]/g, "");
+    const bgId = `jwiSnBg_${safeUid}`;
+    const sheenId = `jwiSnSh_${safeUid}`;
+    const foldId = `jwiSnFd_${safeUid}`;
+    const shadowId = `jwiSnSd_${safeUid}`;
+
+    const stops = hasImage
+        ? `<stop offset="0%" stop-color="#38BDF8"/><stop offset="48%" stop-color="#0284C7"/><stop offset="100%" stop-color="#4338CA"/>`
+        : `<stop offset="0%" stop-color="#FFE066"/><stop offset="48%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#EA580C"/>`;
+
+    const innerIcon = hasImage
+        ? // Minimalist modern white framed photo icon inside sapphire-cyan badge
+          `<rect x="11.2" y="12.6" width="21.6" height="18.2" rx="4.0" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="0.6"/>` +
+          `<rect x="13.2" y="14.6" width="17.6" height="14.2" rx="2.4" fill="#E0F2FE"/>` +
+          `<circle cx="17.7" cy="18.7" r="2.0" fill="#F59E0B"/>` +
+          `<path d="M13.2 26.8L18.1 21.8L21.7 25.3L24.8 22.3L30.8 28.0V26.4C30.8 27.73 29.73 28.8 28.4 28.8H15.6C14.27 28.8 13.2 27.73 13.2 26.8Z" fill="#0284C7"/>` +
+          `<path d="M20.4 28.8L24.8 22.3L30.8 28.0V26.9C30.8 27.95 29.95 28.8 28.9 28.8H20.4Z" fill="#1D4ED8" fill-opacity="0.68"/>`
+        : // Crisp minimalist white folded-note card inside warm amber-gold badge
+          `<path d="M15.4 12.1H25.2L30.2 17.1V28.9C30.2 30.39 28.99 31.6 27.5 31.6H15.4C13.91 31.6 12.7 30.39 12.7 28.9V14.8C12.7 13.31 13.91 12.1 15.4 12.1Z" fill="#FFFFFF" stroke="rgba(120,53,15,0.14)" stroke-width="0.6"/>` +
+          `<path d="M25.2 12.1V15.7C25.2 16.47 25.83 17.1 26.6 17.1H30.2L25.2 12.1Z" fill="url(#${foldId})"/>` +
+          `<line x1="16.2" y1="19.6" x2="26.5" y2="19.6" stroke="#D97706" stroke-width="2.0" stroke-linecap="round"/>` +
+          `<line x1="16.2" y1="23.5" x2="26.5" y2="23.5" stroke="#D97706" stroke-width="2.0" stroke-linecap="round" stroke-opacity="0.82"/>` +
+          `<line x1="16.2" y1="27.4" x2="22.4" y2="27.4" stroke="#B45309" stroke-width="2.0" stroke-linecap="round" stroke-opacity="0.72"/>`;
+
+    return `<svg viewBox="0 0 44 44" aria-hidden="true" focusable="false">` +
+        `<defs>` +
+        `<linearGradient id="${bgId}" x1="12%" y1="6%" x2="88%" y2="94%">${stops}</linearGradient>` +
+        `<linearGradient id="${sheenId}" x1="0%" y1="0%" x2="0%" y2="100%">` +
+        `<stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>` +
+        `<stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>` +
+        `</linearGradient>` +
+        `<linearGradient id="${foldId}" x1="0%" y1="0%" x2="100%" y2="100%">` +
+        `<stop offset="0%" stop-color="#FDE68A"/>` +
+        `<stop offset="100%" stop-color="#F59E0B" stop-opacity="0.55"/>` +
+        `</linearGradient>` +
+        `<radialGradient id="${shadowId}" cx="50%" cy="50%" r="50%">` +
+        `<stop offset="0%" stop-color="#0F172A" stop-opacity="0.30"/>` +
+        `<stop offset="70%" stop-color="#0F172A" stop-opacity="0.10"/>` +
+        `<stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>` +
+        `</radialGradient>` +
+        `</defs>` +
+        `<ellipse cx="22" cy="40.2" rx="14.5" ry="2.8" fill="url(#${shadowId})"/>` +
+        `<rect x="3" y="2.5" width="38" height="38" rx="12.2" fill="#FFFFFF" stroke="rgba(15,23,42,0.14)" stroke-width="0.9"/>` +
+        `<rect x="5.4" y="4.9" width="33.2" height="33.2" rx="9.8" fill="url(#${bgId})"/>` +
+        `<path d="M15.2 4.9H28.8C34.2 4.9 38.6 9.3 38.6 14.7V16.2C33.4 18.8 27.9 20.1 22 20.1C16.1 20.1 10.6 18.8 5.4 16.2V14.7C5.4 9.3 9.8 4.9 15.2 4.9Z" fill="url(#${sheenId})"/>` +
+        innerIcon +
+        `</svg>`;
+}
+
+function createStickyPinElement(note, leftPct, topPct, widthPct) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "jwi-sticky-pin";
     btn.dataset.stickyId = String(note.id);
-    btn.setAttribute("aria-label", note.text || "Sticky note");
-    btn.style.left = `${leftPx.toFixed(2)}px`;
-    btn.style.top = `${topPx.toFixed(2)}px`;
-    btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8l6-6V5c0-1.1-.9-2-2-2zm-7 13H7v-2h5v2zm5-4H7v-2h10v2zm0-4H7V6h10v2z"/></svg>`;
+    if (note.hasImage) btn.dataset.hasImage = "true";
+    btn.setAttribute("aria-label", note.text || (note.hasImage ? "Image note" : "Sticky note"));
+    btn.style.left = `${leftPct.toFixed(4)}%`;
+    btn.style.top = `${topPct.toFixed(4)}%`;
+    btn.style.width = `${widthPct.toFixed(4)}%`;
+    const uid = `${note.id}_${++stickySvgUidCounter}`;
+    btn.innerHTML = buildPremiumStickyNoteSvg(uid, Boolean(note.hasImage));
     return btn;
 }
 
@@ -2635,11 +2690,24 @@ function renderStickyNotesForPage(pageNumber) {
 
     const view = pageView.pdfPage.view;
     const viewport = pageView.viewport;
+    const vpW = viewport.width || 1;
+    const vpH = viewport.height || 1;
+
+    // Lock pin size strictly in PDF page space so zooming in/out keeps size & spacing
+    // proportional to page text (zero overlap/clutter when zooming out, crisp vector when zooming in).
+    const pageW = Math.abs(view[2] - view[0]) || 595;
+    const pageH = Math.abs(view[3] - view[1]) || 842;
+    const rot = ((viewport.rotation || 0) % 360 + 360) % 360;
+    const unscaledVpW = (rot === 90 || rot === 270) ? pageH : pageW;
+    const basePinPt = Math.max(16, Math.min(30, Math.min(pageW, pageH) * 0.044));
+    const widthPct = (basePinPt / unscaledVpW) * 100;
 
     for (const item of items) {
         const pdfPt = fromNormalisedPoint(view, item.x, item.y);
         const vp = viewport.convertToViewportPoint(pdfPt[0], pdfPt[1]);
-        layer.appendChild(createStickyPinElement(item, vp[0], vp[1]));
+        const leftPct = (vp[0] / vpW) * 100;
+        const topPct = (vp[1] / vpH) * 100;
+        layer.appendChild(createStickyPinElement(item, leftPct, topPct, widthPct));
     }
 }
 
@@ -2701,16 +2769,25 @@ function mapScreenPointToPdfPage(xFrac, yFrac) {
 
     const pageBounds = pageView.div.getBoundingClientRect();
     const origin = contentBoxOrigin(pageView.div, pageBounds);
+    const style = getComputedStyle(pageView.div);
+    const borderX = (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
+    const borderY = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+    const contentW = Math.max(1, pageBounds.width - borderX);
+    const contentH = Math.max(1, pageBounds.height - borderY);
+
     const view = pageView.pdfPage.view;
     const viewport = pageView.viewport;
+    // Scale screen offset by actual rendered content box so taps during live CSS zoom stay exact.
+    const vpX = ((clientX - origin.x) / contentW) * viewport.width;
+    const vpY = ((clientY - origin.y) / contentH) * viewport.height;
 
-    const pdfPt = viewport.convertToPdfPoint(clientX - origin.x, clientY - origin.y);
+    const pdfPt = viewport.convertToPdfPoint(vpX, vpY);
     const norm = toNormalisedPoint(view, pdfPt[0], pdfPt[1]);
 
     return JSON.stringify({
         page: pageNumber,
-        x: Math.max(0.03, Math.min(0.97, norm.x)),
-        y: Math.max(0.03, Math.min(0.97, norm.y))
+        x: Math.max(0.025, Math.min(0.975, norm.x)),
+        y: Math.max(0.025, Math.min(0.975, norm.y))
     });
 }
 

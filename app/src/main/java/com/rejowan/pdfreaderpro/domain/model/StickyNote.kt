@@ -9,7 +9,10 @@ data class StickyNote(
     val text: String,
     val x: Float,
     val y: Float,
+    val imagePath: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val isEditable: Boolean = true
-)
+) {
+    val hasImage: Boolean get() = !imagePath.isNullOrBlank()
+}

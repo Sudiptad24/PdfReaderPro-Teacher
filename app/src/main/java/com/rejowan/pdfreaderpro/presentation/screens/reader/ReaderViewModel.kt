@@ -339,7 +339,8 @@ class ReaderViewModel(
                 x = note.x,
                 y = note.y,
                 text = note.text,
-                isEditable = note.isEditable
+                isEditable = note.isEditable,
+                hasImage = note.hasImage
             )
         })
     }
@@ -1684,7 +1685,8 @@ class ReaderViewModel(
 
             is ReaderAction.AddStickyNote -> {
                 val text = action.text.trim()
-                if (text.isNotEmpty() && action.pageNumber >= 0) {
+                val imgPath = action.imagePath?.takeIf { it.isNotBlank() }
+                if ((text.isNotEmpty() || imgPath != null) && action.pageNumber >= 0) {
                     viewModelScope.launch {
                         annotationDao.insert(
                             StickyNote(
@@ -1692,7 +1694,8 @@ class ReaderViewModel(
                                 pageNumber = action.pageNumber,
                                 text = text,
                                 x = action.x.coerceIn(0f, 1f),
-                                y = action.y.coerceIn(0f, 1f)
+                                y = action.y.coerceIn(0f, 1f),
+                                imagePath = imgPath
                             ).toAnnotationEntity()
                         )
                     }
@@ -1702,14 +1705,35 @@ class ReaderViewModel(
                 viewModelScope.launch {
                     val existing = annotationDao.getById(action.noteId) ?: return@launch
                     if (existing.type == "sticky_note") {
-                        annotationDao.update(existing.copy(content = action.text.trim(), updatedAt = System.currentTimeMillis()))
+                        val oldImg = existing.selectedText?.takeIf { it.isNotBlank() }
+                        val newImg = action.imagePath?.takeIf { it.isNotBlank() }
+                        val trimmed = action.text.trim()
+                        if (trimmed.isEmpty() && newImg == null) {
+                            annotationDao.deleteById(action.noteId)
+                            com.rejowan.pdfreaderpro.util.StickyNoteImageStore.deleteIfManaged(applicationContext, oldImg)
+                        } else {
+                            annotationDao.update(
+                                existing.copy(
+                                    content = trimmed,
+                                    selectedText = newImg,
+                                    updatedAt = System.currentTimeMillis()
+                                )
+                            )
+                            if (oldImg != null && oldImg != newImg) {
+                                com.rejowan.pdfreaderpro.util.StickyNoteImageStore.deleteIfManaged(applicationContext, oldImg)
+                            }
+                        }
                     }
                 }
             }
             is ReaderAction.DeleteStickyNote -> {
                 viewModelScope.launch {
                     val existing = annotationDao.getById(action.noteId) ?: return@launch
-                    if (existing.type == "sticky_note") annotationDao.deleteById(action.noteId)
+                    if (existing.type == "sticky_note") {
+                        val oldImg = existing.selectedText
+                        annotationDao.deleteById(action.noteId)
+                        com.rejowan.pdfreaderpro.util.StickyNoteImageStore.deleteIfManaged(applicationContext, oldImg)
+                    }
                 }
             }
             is ReaderAction.StickyNoteTapped -> {

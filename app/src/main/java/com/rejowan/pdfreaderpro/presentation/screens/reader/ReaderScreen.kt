@@ -1304,9 +1304,10 @@ fun ReaderScreen(
     pendingStickyCoords?.let { (pageIdx, x, y) ->
         StickyNoteEditorDialog(
             initialText = "",
+            initialImagePath = null,
             isEditing = false,
-            onSave = { text ->
-                viewModel.onAction(ReaderAction.AddStickyNote(pageIdx, text, x, y))
+            onSave = { text, imagePath ->
+                viewModel.onAction(ReaderAction.AddStickyNote(pageIdx, text, x, y, imagePath))
                 pendingStickyCoords = null
                 viewModel.onAction(ReaderAction.CancelStickyNotePlacement)
             },
@@ -1336,9 +1337,10 @@ fun ReaderScreen(
     editingStickyNote?.let { note ->
         StickyNoteEditorDialog(
             initialText = note.text,
+            initialImagePath = note.imagePath,
             isEditing = true,
-            onSave = { text ->
-                viewModel.onAction(ReaderAction.EditStickyNote(note.id, text))
+            onSave = { text, imagePath ->
+                viewModel.onAction(ReaderAction.EditStickyNote(note.id, text, imagePath))
                 editingStickyNote = null
             },
             onDelete = {

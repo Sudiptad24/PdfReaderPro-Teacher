@@ -1684,6 +1684,15 @@
     <string name="place_sticky_note_hint">নোট বসাতে পেজের যেকোনো জায়গায় ট্যাপ করুন</string>
     <string name="sticky_note_title">স্টিকি নোট</string>
     <string name="sticky_note_placeholder">এই পেজের জন্য নোট লিখুন…</string>
+    <string name="sticky_note_add_image">ছবি যোগ করুন</string>
+    <string name="sticky_note_change_image">পরিবর্তন</string>
+    <string name="sticky_note_remove_image">ছবি সরান</string>
+    <string name="sticky_note_image_attached">ছবি সংযুক্ত</string>
+    <string name="sticky_note_image_badge">ছবি নোট</string>
+    <string name="sticky_note_image_load_failed">ছবি লোড করা যায়নি</string>
+    <string name="sticky_note_image_tap_hint">জুম করতে পিঞ্চ বা ডাবল-ট্যাপ করুন • বার লুকাতে ট্যাপ করুন</string>
+    <string name="sticky_note_image_copy_failed">ছবিটি সংযুক্ত করা যায়নি</string>
+    <string name="sticky_note_caption_optional">ক্যাপশন / টেক্সট (ঐচ্ছিক)</string>
     <string name="delete_note">মুছুন</string>
     <string name="save_note">সেভ</string>
     <string name="pen_color_red">লাল পেন</string>
