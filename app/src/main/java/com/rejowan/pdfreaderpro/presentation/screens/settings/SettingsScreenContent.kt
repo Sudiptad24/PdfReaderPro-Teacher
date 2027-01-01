@@ -86,17 +86,21 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -107,6 +111,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +122,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -146,10 +152,12 @@ import org.koin.compose.koinInject
 import com.rejowan.pdfreaderpro.presentation.components.DownloadProgressSheet
 import com.rejowan.pdfreaderpro.presentation.components.UpdateAvailableSheet
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
+import com.rejowan.pdfreaderpro.util.AppUpdateController
 import com.rejowan.licensy.LicenseContent
 import com.rejowan.licensy.Licenses
 import com.rejowan.licensy.compose.LicensyList
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import androidx.compose.material.icons.rounded.Translate
 import com.rejowan.pdfreaderpro.util.AppLanguage
@@ -233,6 +241,7 @@ fun SettingsScreenContent(
     var showCreatorSheet by remember { mutableStateOf(false) }
     var showAppLicenseSheet by remember { mutableStateOf(false) }
     var showUpdateIntervalSheet by remember { mutableStateOf(false) }
+    var showGithubRepoDialog by remember { mutableStateOf(false) }
     var showAiApiSheet by remember { mutableStateOf(false) }
     var showGradeAudioSheet by remember { mutableStateOf(false) }
     var showCustomFontSheet by remember { mutableStateOf(false) }
@@ -240,6 +249,11 @@ fun SettingsScreenContent(
     val gradeAudioConfig by gradeAudioStore.configFlow.collectAsState(initial = GradeAudioConfig())
     val customFontStore: CustomFontStore = koinInject()
     val customFontConfig by customFontStore.configFlow.collectAsState(initial = CustomFontConfig())
+    val appUpdateController: AppUpdateController = koinInject()
+    val isCheckingUpdateGlobal by appUpdateController.isChecking.collectAsState()
+    val availableReleaseGlobal by appUpdateController.availableRelease.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
+    var manualUpdateStatus by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -517,15 +531,38 @@ fun SettingsScreenContent(
         SettingsOptionItem(
             icon = Icons.Rounded.SystemUpdate,
             title = stringResource(R.string.check_for_updates),
-            subtitle = when (updateState) {
-                is UpdateState.Idle -> stringResource(R.string.tap_to_check)
-                is UpdateState.Checking -> stringResource(R.string.checking)
-                is UpdateState.Available -> stringResource(R.string.update_available_version, (updateState as UpdateState.Available).release.version)
-                is UpdateState.UpToDate -> stringResource(R.string.up_to_date)
-                is UpdateState.Error -> stringResource(R.string.error_message, (updateState as UpdateState.Error).message)
+            subtitle = when {
+                isCheckingUpdateGlobal -> stringResource(R.string.checking)
+                availableReleaseGlobal != null -> stringResource(
+                    R.string.update_available_version,
+                    availableReleaseGlobal!!.version
+                )
+                manualUpdateStatus != null -> manualUpdateStatus!!
+                else -> stringResource(R.string.tap_to_check)
             },
             accentColor = AccentAmber,
-            onClick = { viewModel.checkForUpdates() },
+            onClick = {
+                if (!isCheckingUpdateGlobal) {
+                    coroutineScope.launch {
+                        val result = appUpdateController.checkManually()
+                        result.fold(
+                            onSuccess = { release ->
+                                manualUpdateStatus = if (release == null) {
+                                    context.getString(R.string.up_to_date)
+                                } else {
+                                    null
+                                }
+                            },
+                            onFailure = { error ->
+                                manualUpdateStatus = context.getString(
+                                    R.string.error_message,
+                                    error.message ?: "Unknown error"
+                                )
+                            }
+                        )
+                    }
+                }
+            },
             animationDelay = 550
         )
 
@@ -566,6 +603,17 @@ fun SettingsScreenContent(
             accentColor = AccentBlue,
             onClick = { showUpdateIntervalSheet = true },
             animationDelay = 600
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingsOptionItem(
+            icon = Icons.Rounded.Link,
+            title = stringResource(R.string.update_github_repo_title),
+            subtitle = preferences.updateGithubRepo.ifBlank { AppUpdateController.DEFAULT_GITHUB_REPO },
+            accentColor = AccentTeal,
+            onClick = { showGithubRepoDialog = true },
+            animationDelay = 620
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -890,6 +938,80 @@ fun SettingsScreenContent(
                 showUpdateIntervalSheet = false
             },
             onDismiss = { showUpdateIntervalSheet = false }
+        )
+    }
+
+    if (showGithubRepoDialog) {
+        var repoInput by remember(preferences.updateGithubRepo) {
+            mutableStateOf(preferences.updateGithubRepo)
+        }
+        var showError by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showGithubRepoDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Link,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(text = stringResource(R.string.update_github_repo_title))
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.update_github_repo_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = repoInput,
+                        onValueChange = {
+                            repoInput = it
+                            showError = false
+                        },
+                        singleLine = true,
+                        isError = showError,
+                        placeholder = { Text(AppUpdateController.DEFAULT_GITHUB_REPO) },
+                        supportingText = if (showError) {
+                            { Text(stringResource(R.string.update_github_repo_invalid)) }
+                        } else null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("github_repo_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (viewModel.setUpdateGithubRepo(repoInput)) {
+                            manualUpdateStatus = null
+                            showGithubRepoDialog = false
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.update_github_repo_saved),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            showError = true
+                        }
+                    },
+                    modifier = Modifier.testTag("github_repo_save_button")
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showGithubRepoDialog = false },
+                    modifier = Modifier.testTag("github_repo_cancel_button")
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
         )
     }
 

@@ -34,6 +34,7 @@ class PreferencesRepositoryImpl(
         val SHOW_TOOLS_TAB = booleanPreferencesKey("show_tools_tab")
         val HIDE_HIDDEN_FILES = booleanPreferencesKey("hide_hidden_files")
         val UPDATE_CHECK_INTERVAL = stringPreferencesKey("update_check_interval")
+        val UPDATE_GITHUB_REPO = stringPreferencesKey("update_github_repo")
 
         // Reader settings
         val READER_BRIGHTNESS = floatPreferencesKey("reader_brightness")
@@ -61,7 +62,8 @@ class PreferencesRepositoryImpl(
             rememberPasswords = prefs[Keys.REMEMBER_PASSWORDS] ?: true,
             showToolsTab = prefs[Keys.SHOW_TOOLS_TAB] ?: true,
             hideHiddenFiles = prefs[Keys.HIDE_HIDDEN_FILES] ?: false,
-            updateCheckInterval = prefs[Keys.UPDATE_CHECK_INTERVAL]?.let { UpdateCheckInterval.valueOf(it) } ?: UpdateCheckInterval.WEEKLY,
+            updateCheckInterval = prefs[Keys.UPDATE_CHECK_INTERVAL]?.let { UpdateCheckInterval.valueOf(it) } ?: UpdateCheckInterval.DAILY,
+            updateGithubRepo = prefs[Keys.UPDATE_GITHUB_REPO]?.takeIf { it.isNotBlank() } ?: "ahmmedrejowan/PdfReaderPro",
 
             // Reader settings
             readerBrightness = prefs[Keys.READER_BRIGHTNESS] ?: -1f,
@@ -114,6 +116,10 @@ class PreferencesRepositoryImpl(
 
     override suspend fun setUpdateCheckInterval(interval: UpdateCheckInterval) {
         dataStore.edit { it[Keys.UPDATE_CHECK_INTERVAL] = interval.name }
+    }
+
+    override suspend fun setUpdateGithubRepo(repo: String) {
+        dataStore.edit { it[Keys.UPDATE_GITHUB_REPO] = repo.trim() }
     }
 
     // Reader settings

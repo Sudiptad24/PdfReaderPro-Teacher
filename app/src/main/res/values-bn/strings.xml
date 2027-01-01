@@ -248,6 +248,16 @@
     <string name="whats_new">নতুন কী আছে</string>
     <string name="skip_version">এই ভার্সনটি স্কিপ করুন</string>
     <string name="download_update">আপডেট ডাউনলোড করুন</string>
+    <string name="update_badge_github">গিটহাব আপডেট</string>
+    <string name="update_available_title">নতুন আপডেট এসেছে!</string>
+    <string name="update_now">এখনই আপডেট করুন</string>
+    <string name="update_now_with_size">আপডেট করুন (%s)</string>
+    <string name="open_github_release">গিটহাবে দেখুন</string>
+    <string name="update_smooth_auto_install_hint">ডাউনলোড শেষ হলেই অটোমেটিক ইনস্টলার খুলে যাবে</string>
+    <string name="update_github_repo_title">গিটহাব আপডেট রিপোজিটরি</string>
+    <string name="update_github_repo_hint">username/repository অথবা GitHub লিংক</string>
+    <string name="update_github_repo_invalid">সঠিক owner/repo দিন (যেমন: user/MyApp)</string>
+    <string name="update_github_repo_saved">আপডেট রিপোজিটরি সেভ হয়েছে</string>
     <!-- Download Progress -->
     <string name="downloading">ডাউনলোড হচ্ছে…</string>
     <string name="download_complete">ডাউনলোড হয়ে গেছে</string>

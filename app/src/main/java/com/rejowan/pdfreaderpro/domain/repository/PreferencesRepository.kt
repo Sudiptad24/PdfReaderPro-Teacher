@@ -24,6 +24,7 @@ interface PreferencesRepository {
     suspend fun setShowToolsTab(enabled: Boolean)
     suspend fun setHideHiddenFiles(enabled: Boolean)
     suspend fun setUpdateCheckInterval(interval: UpdateCheckInterval)
+    suspend fun setUpdateGithubRepo(repo: String)
 
     // Reader settings
     suspend fun setReaderBrightness(brightness: Float)

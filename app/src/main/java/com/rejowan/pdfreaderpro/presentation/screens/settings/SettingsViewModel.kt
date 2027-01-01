@@ -18,6 +18,7 @@ import com.rejowan.pdfreaderpro.domain.model.UpdateState
 import com.rejowan.pdfreaderpro.domain.repository.PreferencesRepository
 import com.rejowan.pdfreaderpro.domain.repository.UpdateRepository
 import com.rejowan.pdfreaderpro.util.ApkDownloadManager
+import com.rejowan.pdfreaderpro.util.AppUpdateController
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,8 +38,6 @@ class SettingsViewModel(
 
     companion object {
         private const val TAG = "UpdateChecker"
-        private const val GITHUB_OWNER = "ahmmedrejowan"
-        private const val GITHUB_REPO = "PdfReaderPro"
     }
 
     val preferences: StateFlow<AppPreferences> = preferencesRepository.preferences
@@ -67,7 +66,6 @@ class SettingsViewModel(
 
     init {
         loadLastCheckTime()
-        checkForUpdatesIfNeeded()
         checkPendingApk()
     }
 
@@ -121,10 +119,17 @@ class SettingsViewModel(
             _updateState.value = UpdateState.Checking
             Timber.d("Checking for updates...")
 
+            val repoPair = AppUpdateController.parseGithubRepo(preferences.value.updateGithubRepo)
+            if (repoPair == null) {
+                _updateState.value = UpdateState.Error("Invalid GitHub repository format (use owner/repo)")
+                return@launch
+            }
+            val (owner, repo) = repoPair
+
             val currentVersion = BuildConfig.VERSION_NAME
             val result = updateRepository.checkForUpdate(
-                owner = GITHUB_OWNER,
-                repo = GITHUB_REPO,
+                owner = owner,
+                repo = repo,
                 currentVersion = currentVersion
             )
 
@@ -211,6 +216,7 @@ class SettingsViewModel(
         Timber.tag(TAG).d("Cancelling download")
         downloadJob?.cancel()
         downloadJob = null
+        apkDownloadManager.cancelActiveDownload()
         _downloadState.value = ApkDownloadManager.DownloadState.Cancelled
     }
 
@@ -291,6 +297,15 @@ class SettingsViewModel(
         viewModelScope.launch {
             preferencesRepository.setUpdateCheckInterval(interval)
         }
+    }
+
+    fun setUpdateGithubRepo(rawRepo: String): Boolean {
+        val parsed = AppUpdateController.parseGithubRepo(rawRepo) ?: return false
+        val normalized = "${parsed.first}/${parsed.second}"
+        viewModelScope.launch {
+            preferencesRepository.setUpdateGithubRepo(normalized)
+        }
+        return true
     }
 
     fun setShowToolsTab(enabled: Boolean) {

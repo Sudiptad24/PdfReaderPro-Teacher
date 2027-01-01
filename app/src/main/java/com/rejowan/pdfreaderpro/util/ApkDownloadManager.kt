@@ -32,6 +32,8 @@ class ApkDownloadManager(private val context: Context) {
     }
 
     private val downloadManager: DownloadManager? = context.getSystemService()
+    @Volatile
+    private var activeDownloadId: Long? = null
 
     /**
      * Represents the current state of an APK download.
@@ -87,9 +89,12 @@ class ApkDownloadManager(private val context: Context) {
         }
 
         // Create download request
+        val appLabel = runCatching { context.getString(com.rejowan.pdfreaderpro.R.string.app_name) }
+            .getOrDefault("PDF Reader Pro")
+        val versionLabel = version?.takeIf { it.isNotBlank() } ?: VersionUtils.extractVersionFromFileName(fileName)
         val request = DownloadManager.Request(Uri.parse(url)).apply {
             setTitle("Downloading Update")
-            setDescription("PDF Reader Pro v${VersionUtils.extractVersionFromFileName(fileName)}")
+            setDescription("$appLabel v$versionLabel")
             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             setDestinationInExternalFilesDir(context, null, "$UPDATES_DIR/$fileName")
             setAllowedOverMetered(true)
@@ -98,6 +103,7 @@ class ApkDownloadManager(private val context: Context) {
 
         // Start download
         val downloadId = downloadManager.enqueue(request)
+        activeDownloadId = downloadId
         Timber.tag(TAG).d("Download started with ID: $downloadId")
 
         // Register completion receiver
@@ -120,7 +126,7 @@ class ApkDownloadManager(private val context: Context) {
                                     val localUri = cursor.getString(localUriIndex)
                                     val actualFile = localUri?.let { uri ->
                                         Uri.parse(uri).path?.let { File(it) }
-                                    } ?: targetFile
+                                    }?.takeIf { it.exists() && it.length() > 0L } ?: targetFile
 
                                     Timber.tag(TAG).d("=== DOWNLOAD COMPLETE ===")
                                     Timber.tag(TAG).d("File: ${actualFile.absolutePath}")
@@ -177,7 +183,7 @@ class ApkDownloadManager(private val context: Context) {
                             val localUri = cursor.getString(localUriIndex)
                             val actualFile = localUri?.let { uri ->
                                 Uri.parse(uri).path?.let { File(it) }
-                            } ?: targetFile
+                            }?.takeIf { it.exists() && it.length() > 0L } ?: targetFile
 
                             Timber.tag(TAG).d("=== DOWNLOAD COMPLETE (polled) ===")
                             Timber.tag(TAG).d("File: ${actualFile.absolutePath}")
@@ -218,11 +224,18 @@ class ApkDownloadManager(private val context: Context) {
         }
     }
 
+    fun cancelActiveDownload() {
+        val id = activeDownloadId ?: return
+        cancelDownload(id)
+        activeDownloadId = null
+    }
+
     /**
      * Cancels an ongoing download.
      */
     fun cancelDownload(downloadId: Long) {
         downloadManager?.remove(downloadId)
+        if (activeDownloadId == downloadId) activeDownloadId = null
         Timber.tag(TAG).d("Download cancelled: $downloadId")
     }
 

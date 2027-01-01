@@ -10,7 +10,8 @@ data class AppPreferences(
     val rememberPasswords: Boolean = true,
     val showToolsTab: Boolean = true,
     val hideHiddenFiles: Boolean = false,
-    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.WEEKLY,
+    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
+    val updateGithubRepo: String = "ahmmedrejowan/PdfReaderPro",
 
     // Reader settings (global)
     val readerBrightness: Float = -1f, // -1 = system default, 0-1 = custom

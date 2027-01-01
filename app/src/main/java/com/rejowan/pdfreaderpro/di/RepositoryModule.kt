@@ -39,6 +39,7 @@ val repositoryModule = module {
         com.rejowan.pdfreaderpro.data.repository.CategoryRepositoryImpl(get())
     }
     single { ApkDownloadManager(androidContext()) }
+    single { com.rejowan.pdfreaderpro.util.AppUpdateController(androidContext(), get(), get(), get()) }
     single { McqExamStore(androidContext()) }
     single { FlashcardStore(androidContext()) }
     single { CustomFontStore(androidContext()) }

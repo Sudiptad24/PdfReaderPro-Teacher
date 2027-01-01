@@ -42,11 +42,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import com.rejowan.pdfreaderpro.util.AppLanguage
+import com.rejowan.pdfreaderpro.util.AppUpdateController
 import com.rejowan.pdfreaderpro.util.configureAppCheck
+import com.rejowan.pdfreaderpro.presentation.components.PremiumAppUpdateDialog
 
 class MainActivity : AppCompatActivity() {
 
     private val preferencesRepository: PreferencesRepository by inject()
+    private val appUpdateController: AppUpdateController by inject()
 
     /**
      * Checks if the app has storage permission.
@@ -112,6 +115,9 @@ class MainActivity : AppCompatActivity() {
                 else -> Onboarding
             }
             isReady = true
+            if (hasCompletedOnboarding && intentPdfPath == null) {
+                appUpdateController.checkOnLaunchOnce()
+            }
         }
 
         // Re-check permission when returning from settings
@@ -122,6 +128,7 @@ class MainActivity : AppCompatActivity() {
                     if (hasPermission) {
                         showPermissionSheet = false
                     }
+                    appUpdateController.onHostResumed()
                 }
             }
         }
@@ -174,6 +181,39 @@ class MainActivity : AppCompatActivity() {
                                     sheetState = sheetState,
                                     onDismiss = { showPermissionSheet = false },
                                     onGrantClick = { /* Settings will open, permission checked on resume */ }
+                                )
+                            }
+
+                            val showUpdatePopup by appUpdateController.isPopupVisible.collectAsState()
+                            val availableRelease by appUpdateController.availableRelease.collectAsState()
+                            val currentAppVersion by appUpdateController.currentVersion.collectAsState()
+                            val updateDownloadState by appUpdateController.downloadState.collectAsState()
+
+                            val releaseForPopup = availableRelease
+                            if (showUpdatePopup && releaseForPopup != null) {
+                                PremiumAppUpdateDialog(
+                                    release = releaseForPopup,
+                                    currentVersion = currentAppVersion,
+                                    downloadState = updateDownloadState,
+                                    canInstall = appUpdateController.canInstallApks(),
+                                    onUpdateNow = { appUpdateController.startUpdate() },
+                                    onRetry = { appUpdateController.retryUpdate() },
+                                    onCancelDownload = { appUpdateController.cancelDownload() },
+                                    onInstallNow = {
+                                        val launched = appUpdateController.installNow()
+                                        if (!launched && !appUpdateController.canInstallApks()) {
+                                            appUpdateController.getInstallPermissionIntent()?.let { permIntent ->
+                                                runCatching { startActivity(permIntent) }
+                                            }
+                                        }
+                                    },
+                                    onRequestPermission = {
+                                        appUpdateController.getInstallPermissionIntent()?.let { permIntent ->
+                                            runCatching { startActivity(permIntent) }
+                                        }
+                                    },
+                                    onSkipVersion = { appUpdateController.skipCurrentRelease() },
+                                    onDismiss = { appUpdateController.dismissPopup() }
                                 )
                             }
                         }

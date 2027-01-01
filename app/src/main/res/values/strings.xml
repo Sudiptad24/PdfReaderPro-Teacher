@@ -275,6 +275,16 @@
     <string name="whats_new">What\'s New</string>
     <string name="skip_version">Skip this version</string>
     <string name="download_update">Download Update</string>
+    <string name="update_badge_github">GITHUB UPDATE</string>
+    <string name="update_available_title">New Update Ready!</string>
+    <string name="update_now">Update Now</string>
+    <string name="update_now_with_size">Update Now (%s)</string>
+    <string name="open_github_release">Open GitHub</string>
+    <string name="update_smooth_auto_install_hint">Installer opens automatically as soon as the download completes</string>
+    <string name="update_github_repo_title">GitHub Update Repository</string>
+    <string name="update_github_repo_hint">username/repository or GitHub URL</string>
+    <string name="update_github_repo_invalid">Enter a valid owner/repo (e.g. user/MyApp)</string>
+    <string name="update_github_repo_saved">Update repository saved</string>
 
     <!-- Download Progress -->
     <string name="downloading">Downloading…</string>
