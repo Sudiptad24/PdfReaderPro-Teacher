@@ -1538,8 +1538,45 @@ function contentBoxOrigin(element, bounds) {
     const style = getComputedStyle(element);
 
     return {
-        x: bounds.left + (parseFloat(style.borderLeftWidth) || 0),
-        y: bounds.top + (parseFloat(style.borderTopWidth) || 0)
+        x: bounds.left + (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.paddingLeft) || 0),
+        y: bounds.top + (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.paddingTop) || 0)
+    };
+}
+
+/**
+ * Exact content box (client coordinates + rendered size) of a PDF.js page,
+ * excluding `.page`'s 9px transparent border (--page-border) and any padding.
+ * Using `.canvasWrapper` directly avoids border-box scale inflation that
+ * shifts tracked highlight rings progressively down and right.
+ */
+function pageContentBox(pageView) {
+    const div = pageView && pageView.div;
+    if (!div) return null;
+
+    const wrapper = div.querySelector(".canvasWrapper");
+    if (wrapper) {
+        const wb = wrapper.getBoundingClientRect();
+        if (wb.width > 0 && wb.height > 0) {
+            return { left: wb.left, top: wb.top, width: wb.width, height: wb.height };
+        }
+    }
+
+    const b = div.getBoundingClientRect();
+    const s = getComputedStyle(div);
+    const bl = parseFloat(s.borderLeftWidth) || 0;
+    const br = parseFloat(s.borderRightWidth) || 0;
+    const bt = parseFloat(s.borderTopWidth) || 0;
+    const bb = parseFloat(s.borderBottomWidth) || 0;
+    const pl = parseFloat(s.paddingLeft) || 0;
+    const pr = parseFloat(s.paddingRight) || 0;
+    const pt = parseFloat(s.paddingTop) || 0;
+    const pb = parseFloat(s.paddingBottom) || 0;
+
+    return {
+        left: b.left + bl + pl,
+        top: b.top + bt + pt,
+        width: Math.max(0, b.width - bl - br - pl - pr),
+        height: Math.max(0, b.height - bt - bb - pt - pb)
     };
 }
 
@@ -1884,9 +1921,12 @@ function highlightAnchorAtPoint(x, y) {
         const pageBounds = pageView.div.getBoundingClientRect();
         if (x < pageBounds.left || x > pageBounds.right || y < pageBounds.top || y > pageBounds.bottom) continue;
 
-        const pageOrigin = contentBoxOrigin(pageView.div, pageBounds);
+        const contentBox = pageContentBox(pageView);
+        if (!contentBox || contentBox.width <= 0 || contentBox.height <= 0) continue;
         const view = pageView.pdfPage.view;
         const viewport = pageView.viewport;
+        const cssScaleX = viewport.width > 0 ? (contentBox.width / viewport.width) : 1;
+        const cssScaleY = viewport.height > 0 ? (contentBox.height / viewport.height) : 1;
 
         for (const item of items) {
             if (!item.note || !item.note.trim() || !item.quads) continue;
@@ -1897,10 +1937,10 @@ function highlightAnchorAtPoint(x, y) {
                 const bottomRight = fromNormalisedPoint(view, q.x + q.w, q.y + q.h);
                 const a = viewport.convertToViewportPoint(topLeft[0], topLeft[1]);
                 const b = viewport.convertToViewportPoint(bottomRight[0], bottomRight[1]);
-                const rLeft = pageOrigin.x + Math.min(a[0], b[0]);
-                const rTop = pageOrigin.y + Math.min(a[1], b[1]);
-                const rRight = pageOrigin.x + Math.max(a[0], b[0]);
-                const rBottom = pageOrigin.y + Math.max(a[1], b[1]);
+                const rLeft = contentBox.left + Math.min(a[0], b[0]) * cssScaleX;
+                const rTop = contentBox.top + Math.min(a[1], b[1]) * cssScaleY;
+                const rRight = contentBox.left + Math.max(a[0], b[0]) * cssScaleX;
+                const rBottom = contentBox.top + Math.max(a[1], b[1]) * cssScaleY;
 
                 if (x >= rLeft - 4 && x <= rRight + 4 && y >= rTop - 4 && y <= rBottom + 4) {
                     hit = true;
@@ -1929,7 +1969,7 @@ function highlightAnchorAtPoint(x, y) {
  * Computes the live union bounding rect (in #viewerContainer CSS pixels) for one highlight id,
  * handling both app overlay highlights and baked/native PDF highlight annotations.
  */
-function computeTrackedHighlightAnchor(id, containerBounds) {
+function computeTrackedHighlightAnchor(id, viewportW, viewportH) {
     const idStr = String(id);
     const elements = document.querySelectorAll(`.${HIGHLIGHT_CLASS}[data-highlight-id="${idStr}"]`);
 
@@ -1944,20 +1984,17 @@ function computeTrackedHighlightAnchor(id, containerBounds) {
             bottom = Math.max(bottom, b.bottom);
         }
         if (left !== Infinity) {
-            const relLeft = left - containerBounds.left;
-            const relTop = top - containerBounds.top;
             const relW = right - left;
             const relH = bottom - top;
-            const visible = (relTop + relH) > 0 && relTop < containerBounds.height &&
-                (relLeft + relW) > 0 && relLeft < containerBounds.width;
+            const visible = bottom > 0 && top < viewportH && right > 0 && left < viewportW;
             return {
                 id: Number(id),
-                x: relLeft,
-                y: relTop,
+                x: left,
+                y: top,
                 w: relW,
                 h: relH,
-                vw: containerBounds.width,
-                vh: containerBounds.height,
+                vw: viewportW,
+                vh: viewportH,
                 visible: visible
             };
         }
@@ -1969,12 +2006,12 @@ function computeTrackedHighlightAnchor(id, containerBounds) {
         if (!item || !item.quads || item.quads.length === 0) continue;
         const pageView = getHighlightPageView(pageNumber);
         if (!pageView || !pageView.div || !pageView.pdfPage || !pageView.viewport) continue;
-        const pageBounds = pageView.div.getBoundingClientRect();
-        const pageOrigin = contentBoxOrigin(pageView.div, pageBounds);
+        const contentBox = pageContentBox(pageView);
+        if (!contentBox || contentBox.width <= 0 || contentBox.height <= 0) continue;
         const view = pageView.pdfPage.view;
         const viewport = pageView.viewport;
-        const cssScaleX = viewport.width > 0 ? (pageBounds.width / viewport.width) : 1;
-        const cssScaleY = viewport.height > 0 ? (pageBounds.height / viewport.height) : 1;
+        const cssScaleX = viewport.width > 0 ? (contentBox.width / viewport.width) : 1;
+        const cssScaleY = viewport.height > 0 ? (contentBox.height / viewport.height) : 1;
 
         let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
         for (const q of item.quads) {
@@ -1982,30 +2019,27 @@ function computeTrackedHighlightAnchor(id, containerBounds) {
             const bottomRight = fromNormalisedPoint(view, q.x + q.w, q.y + q.h);
             const a = viewport.convertToViewportPoint(topLeft[0], topLeft[1]);
             const b = viewport.convertToViewportPoint(bottomRight[0], bottomRight[1]);
-            const rLeft = pageOrigin.x + Math.min(a[0], b[0]) * cssScaleX;
-            const rTop = pageOrigin.y + Math.min(a[1], b[1]) * cssScaleY;
-            const rRight = pageOrigin.x + Math.max(a[0], b[0]) * cssScaleX;
-            const rBottom = pageOrigin.y + Math.max(a[1], b[1]) * cssScaleY;
+            const rLeft = contentBox.left + Math.min(a[0], b[0]) * cssScaleX;
+            const rTop = contentBox.top + Math.min(a[1], b[1]) * cssScaleY;
+            const rRight = contentBox.left + Math.max(a[0], b[0]) * cssScaleX;
+            const rBottom = contentBox.top + Math.max(a[1], b[1]) * cssScaleY;
             left = Math.min(left, rLeft);
             top = Math.min(top, rTop);
             right = Math.max(right, rRight);
             bottom = Math.max(bottom, rBottom);
         }
         if (left !== Infinity) {
-            const relLeft = left - containerBounds.left;
-            const relTop = top - containerBounds.top;
             const relW = right - left;
             const relH = bottom - top;
-            const visible = (relTop + relH) > 0 && relTop < containerBounds.height &&
-                (relLeft + relW) > 0 && relLeft < containerBounds.width;
+            const visible = bottom > 0 && top < viewportH && right > 0 && left < viewportW;
             return {
                 id: Number(id),
-                x: relLeft,
-                y: relTop,
+                x: left,
+                y: top,
                 w: relW,
                 h: relH,
-                vw: containerBounds.width,
-                vh: containerBounds.height,
+                vw: viewportW,
+                vh: viewportH,
                 visible: visible
             };
         }
@@ -2018,8 +2052,8 @@ function computeTrackedHighlightAnchor(id, containerBounds) {
         y: 0,
         w: 0,
         h: 0,
-        vw: containerBounds.width,
-        vh: containerBounds.height,
+        vw: viewportW,
+        vh: viewportH,
         visible: false
     };
 }
@@ -2031,13 +2065,15 @@ function emitTrackedHighlightAnchors() {
         return;
     }
     const container = document.getElementById("viewerContainer");
-    if (!container) return;
-    const containerBounds = container.getBoundingClientRect();
-    if (containerBounds.width <= 0 || containerBounds.height <= 0) return;
+    const containerBounds = container ? container.getBoundingClientRect() : null;
+    // Compose overlays fill the entire WebView, so prefer window CSS viewport dimensions.
+    const viewportW = window.innerWidth || (containerBounds ? containerBounds.width : 0);
+    const viewportH = window.innerHeight || (containerBounds ? containerBounds.height : 0);
+    if (viewportW <= 0 || viewportH <= 0) return;
 
     const results = [];
     for (const id of trackedHighlightIds) {
-        const entry = computeTrackedHighlightAnchor(id, containerBounds);
+        const entry = computeTrackedHighlightAnchor(id, viewportW, viewportH);
         if (entry) results.push(entry);
     }
     JWI.onTrackedHighlightAnchors(JSON.stringify(results));
@@ -2181,7 +2217,9 @@ function setupHighlightRendering() {
     const container = document.getElementById("viewerContainer");
     if (container) {
         container.addEventListener("scroll", () => scheduleTrackedHighlightAnchors(), { passive: true });
+        container.addEventListener("scrollend", () => scheduleTrackedHighlightAnchors(), { passive: true });
         container.addEventListener("touchmove", () => scheduleTrackedHighlightAnchors(), { passive: true });
+        container.addEventListener("touchend", () => scheduleTrackedHighlightAnchors(), { passive: true });
     }
     window.addEventListener("resize", () => scheduleTrackedHighlightAnchors(), { passive: true });
     if (window.visualViewport) {

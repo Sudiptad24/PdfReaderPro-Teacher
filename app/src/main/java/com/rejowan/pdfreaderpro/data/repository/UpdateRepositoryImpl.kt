@@ -33,6 +33,15 @@ class UpdateRepositoryImpl(
         private const val USER_AGENT = "PDFReaderPro-Sudipta-Android"
     }
 
+    private fun buildRateOrForbiddenMessage(response: io.ktor.client.statement.HttpResponse): String {
+        val remaining = response.headers["X-RateLimit-Remaining"]
+        return if (response.status == HttpStatusCode.TooManyRequests || remaining == "0") {
+            "GitHub rate limit reached. Please try again later."
+        } else {
+            "GitHub access denied (403). Make sure the repository is public."
+        }
+    }
+
     private object Keys {
         val LAST_CHECK_TIME = longPreferencesKey("update_last_check_time")
         val SKIPPED_VERSIONS = stringSetPreferencesKey("update_skipped_versions")
@@ -87,6 +96,11 @@ class UpdateRepositoryImpl(
                     Timber.tag(TAG).d("No formal latest release (404), trying /releases list")
                     fetchFirstNonDraftRelease(owner, repo)
                 }
+                HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests -> {
+                    val msg = buildRateOrForbiddenMessage(response)
+                    Timber.tag(TAG).e("GitHub API ${response.status.value}: $msg")
+                    Result.failure(Exception(msg))
+                }
                 else -> {
                     Timber.tag(TAG).e("Unexpected status: ${response.status}")
                     Result.failure(Exception("GitHub API returned ${response.status.value}"))
@@ -137,6 +151,10 @@ class UpdateRepositoryImpl(
                     // Empty repo or no commits yet.
                     Result.success(null)
                 }
+                HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests -> {
+                    val msg = buildRateOrForbiddenMessage(response)
+                    Result.failure(Exception(msg))
+                }
                 else -> Result.failure(Exception("GitHub API returned ${response.status.value}"))
             }
         } catch (e: Exception) {
@@ -172,6 +190,11 @@ class UpdateRepositoryImpl(
         if (latestRelease != null && VersionUtils.isNewerVersion(latestRelease.version, currentVersion)) {
             Timber.tag(TAG).d("Newer release detected: ${latestRelease.version}")
             return Result.success(latestRelease)
+        }
+        // Avoid burning extra requests when GitHub already returned rate-limit / forbidden.
+        val releaseErrorMsg = releaseResult.exceptionOrNull()?.message.orEmpty()
+        if (releaseResult.isFailure && (releaseErrorMsg.contains("rate limit", ignoreCase = true) || releaseErrorMsg.contains("403"))) {
+            return Result.failure(releaseResult.exceptionOrNull()!!)
         }
 
         // 2. Check latest commit on default branch.

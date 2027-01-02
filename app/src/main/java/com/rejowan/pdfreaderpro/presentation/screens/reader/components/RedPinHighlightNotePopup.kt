@@ -224,18 +224,16 @@ fun RedPinHighlightNotePopup(
         )
 
         val rawAnchor = liveAnchor?.anchor ?: anchor
-        val liveLeftDp = if (rawAnchor != null && effectiveRefW > 0f) {
-            (rawAnchor.x / effectiveRefW) * maxW - 5f
-        } else initLeftDp
-        val liveTopDp = if (rawAnchor != null && effectiveRefH > 0f) {
-            (rawAnchor.y / effectiveRefH) * maxH - 3f
-        } else initTopDp
-        val liveWidthDp = if (rawAnchor != null && effectiveRefW > 0f) {
-            ((rawAnchor.w / effectiveRefW) * maxW + 10f).coerceAtLeast(20f)
-        } else initWidthDp
-        val liveHeightDp = if (rawAnchor != null && effectiveRefH > 0f) {
-            ((rawAnchor.h / effectiveRefH) * maxH + 6f).coerceAtLeast(16f)
-        } else initHeightDp
+        val rawLeftDp = if (rawAnchor != null && effectiveRefW > 0f) (rawAnchor.x / effectiveRefW) * maxW else initLeftDp
+        val rawTopDp = if (rawAnchor != null && effectiveRefH > 0f) (rawAnchor.y / effectiveRefH) * maxH else initTopDp
+        val rawWidthDp = if (rawAnchor != null && effectiveRefW > 0f) (rawAnchor.w / effectiveRefW) * maxW else initWidthDp
+        val rawHeightDp = if (rawAnchor != null && effectiveRefH > 0f) (rawAnchor.h / effectiveRefH) * maxH else initHeightDp
+        val liveCenterXDp = rawLeftDp + rawWidthDp / 2f
+        val liveCenterYDp = rawTopDp + rawHeightDp / 2f
+        val liveWidthDp = (rawWidthDp + 8f).coerceAtLeast(20f)
+        val liveHeightDp = (rawHeightDp + 5f).coerceAtLeast(16f)
+        val liveLeftDp = liveCenterXDp - liveWidthDp / 2f
+        val liveTopDp = liveCenterYDp - liveHeightDp / 2f
 
         // Non-obscuring rounded focus frame around the highlighted word + animated red silk thread
         if (hasTrackedAnchor && connectorAlpha > 0.01f) {
